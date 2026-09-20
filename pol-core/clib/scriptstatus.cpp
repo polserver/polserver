@@ -40,6 +40,29 @@ bool ScriptStatus::snapshot( std::string& name, unsigned& pc ) const
   return true;
 }
 
+void ScriptStatus::snapshot_raw( char* name, std::size_t name_size, unsigned& pc ) const
+{
+  pc = pc_.load( std::memory_order_relaxed );
+
+  if ( name_size == 0 )
+    return;
+
+  const char* result;
+  std::unique_lock<std::mutex> guard( name_mutex_, std::try_to_lock );
+  if ( !guard.owns_lock() )
+    result = "(unavailable)";
+  else if ( name_[0] == '\0' )
+    result = "(none)";
+  else
+    result = name_;
+
+  std::size_t len = std::strlen( result );
+  if ( len >= name_size )
+    len = name_size - 1;
+  std::memcpy( name, result, len );
+  name[len] = '\0';
+}
+
 std::string ScriptStatus::script_name() const
 {
   std::string name;

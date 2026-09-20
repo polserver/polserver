@@ -140,6 +140,9 @@ void ProgramMain::start( int argc, char* argv[] )
 #endif
     PROG_CONFIG::configureProgramEnvironment( binaryPath );
 
+    // Only now is the executable name known, and the crash handler cannot go and ask for it.
+    Clib::ExceptionParser::preRenderCrashReport();
+
 #ifdef ENABLE_BENCHMARK
     benchmark::Initialize( &argc, argv );
 #endif

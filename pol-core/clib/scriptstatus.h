@@ -47,6 +47,17 @@ public:
    */
   bool snapshot( std::string& name, unsigned& pc ) const;
 
+  /**
+   * The same snapshot into a caller-provided buffer, for a crash handler.
+   *
+   * Allocates nothing and blocks on nothing, so it is usable from a signal handler; the
+   * try_lock is the same one snapshot() takes and can likewise come away with no name.
+   * @param name receives a NUL-terminated name, never an empty string.
+   * @param name_size the size of that buffer, which must not be zero.
+   * @param pc always receives the current PC.
+   */
+  void snapshot_raw( char* name, std::size_t name_size, unsigned& pc ) const;
+
   /// The name alone, or "(unavailable)" -- for log lines that just want to interpolate it.
   std::string script_name() const;
 

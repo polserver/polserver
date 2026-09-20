@@ -31,6 +31,16 @@ public:
   static void initGlobalExceptionCatching();
 
   /**
+   * @brief Renders the fixed part of the crash report into storage a signal handler may read.
+   *
+   * The handler cannot call anything that allocates, so the executable name, the build details
+   * and the start time are copied into plain buffers here, in ordinary context. Call it once
+   * the program name is known -- initGlobalExceptionCatching() runs before that, and calling
+   * it again later is free.
+   */
+  static void preRenderCrashReport();
+
+  /**
    * @brief Handles exceptions
    */
   static void handleExceptionSignal( int signal );
