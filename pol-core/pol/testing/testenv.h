@@ -134,6 +134,7 @@ void uop_test();
 void tokens_test();
 void symcont_test();
 void dynthreadpool_test();
+void polsem_wakeup_test();
 }  // namespace Testing
 }  // namespace Pol
 #endif
