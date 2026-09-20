@@ -1,4 +1,8 @@
 -- POL100.3.0 --
+12-05-2026 AsYlum:
+    Fixed: on Linux, crash reports were missing or cut short for stack overflows, bus errors and
+           crashes inside the memory allocator, and dumping all thread stacks could hang the shard.
+  Changed: Linux crash reports print the current time as epoch seconds and errno as a number.
 12-04-2026 AsYlum:
     Fixed: the script debugger showed the wrong source file, line, function name and variable
            names while execution was inside a function belonging to another script.
