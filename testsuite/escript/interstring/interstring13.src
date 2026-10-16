@@ -1,0 +1,2 @@
+// `}}` in a format spec is lexed as a separate FORMAT_STRING token. The parser accepts only one.
+print( $"{1:a}}b}" );

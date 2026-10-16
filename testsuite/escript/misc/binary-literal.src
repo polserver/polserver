@@ -1,0 +1,10 @@
+// Binary literals keep their value. A literal with all 32 bits set wraps to -1, as a hex literal
+// does.
+print( 0b0 );
+print( 0b1 );
+print( 0b1010 );
+print( 0B11 );
+print( 0b0000000000000000000000000000000000000101 );
+print( 0b11111111111111111111111111111111 );
+print( 0xFFFFFFFF );
+print( 0b1000 + 0b0001 );

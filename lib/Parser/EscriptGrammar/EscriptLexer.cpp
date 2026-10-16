@@ -643,6 +643,7 @@ void EscriptLexer::RBRACEAction(antlr4::RuleContext *context, size_t actionIndex
             if ( curlyLevels.top() == 0 )
             {
               curlyLevels.pop();
+              pendingConditionals.pop();
               skip();
               popMode();
             }
@@ -657,24 +658,14 @@ void EscriptLexer::RBRACEAction(antlr4::RuleContext *context, size_t actionIndex
 void EscriptLexer::COLONAction(antlr4::RuleContext *context, size_t actionIndex) {
   switch (actionIndex) {
     case 3: 
-            if (interpolatedStringLevel > 0)
+            // At the top brace level of an interpolated string part, a ':' that does not close a
+            // '?' starts the format spec. Deeper ':' belong to the code inside the braces.
+            if ( interpolatedStringLevel > 0 && curlyLevels.top() == 1 )
             {
-                int ind = 1;
-                bool switchToFormatString = true;
-
-                while ( _input->LA( ind ) != '}' && _input->LA( ind ) != CharStream::EOF )
-                {
-                    if (_input->LA(ind) == ':' || _input->LA(ind) == ')')
-                    {
-                        switchToFormatString = false;
-                        break;
-                    }
-                    ind++;
-                }
-                if (switchToFormatString)
-                {
+                if ( pendingConditionals.top() > 0 )
+                    --pendingConditionals.top();
+                else
                     setMode( INTERPOLATION_FORMAT );
-                }
             }
      break;
 
@@ -685,7 +676,7 @@ void EscriptLexer::COLONAction(antlr4::RuleContext *context, size_t actionIndex)
 
 void EscriptLexer::LBRACE_INSIDEAction(antlr4::RuleContext *context, size_t actionIndex) {
   switch (actionIndex) {
-    case 4:  curlyLevels.push(1);  break;
+    case 4:  curlyLevels.push(1); pendingConditionals.push(0);  break;
 
   default:
     break;
@@ -703,7 +694,7 @@ void EscriptLexer::DOUBLE_QUOTE_INSIDEAction(antlr4::RuleContext *context, size_
 
 void EscriptLexer::CLOSE_RBRACE_INSIDEAction(antlr4::RuleContext *context, size_t actionIndex) {
   switch (actionIndex) {
-    case 6:  curlyLevels.pop();  break;
+    case 6:  curlyLevels.pop(); pendingConditionals.pop();  break;
 
   default:
     break;

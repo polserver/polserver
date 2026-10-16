@@ -1,0 +1,7 @@
+// The conditional `?:` is left-associative, unlike C and JavaScript.
+// `x ? 1 : y ? 2 : 3` is `( x ? 1 : y ) ? 2 : 3`.
+include "astfile";
+
+var x, y;
+var r := x ? 1 : y ? 2 : 3;
+print_astfile( "ast006" );

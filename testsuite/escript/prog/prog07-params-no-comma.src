@@ -1,0 +1,5 @@
+// Program parameters may be listed without commas between them, for compatibility with old scripts.
+program p( a b )
+  print( a );
+  print( b );
+endprogram

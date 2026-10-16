@@ -1,0 +1,2 @@
+// A `?` without its `:` inside an interpolated string part is a syntax error.
+print( $"{1 ? 2}" );

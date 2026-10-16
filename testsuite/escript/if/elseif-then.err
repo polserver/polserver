@@ -1,0 +1,1 @@
+:4:14: error: extraneous input 'then' expecting {'elseif', 'endif', 'else'}

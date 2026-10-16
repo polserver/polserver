@@ -1,0 +1,4 @@
+// A `/` after a hexadecimal floating-point literal is a division. With two of them on one line, the
+// text between them must not be read as a regular expression literal.
+print( 0x1p4 / 2 / 2 );
+print( 0x1.8p1 / 3 / 2 );

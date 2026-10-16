@@ -1,0 +1,14 @@
+// After these tokens a `/` starts a regular expression literal, not a division.
+function re()
+  return /b/;
+endfunction
+
+var a := { /c/ };
+var s := struct{ r := /a/ };
+print( "abc".find( re() ) );
+print( "abc".find( a[1] ) );
+print( "abc".find( s.r ) );
+print( "abc".find( 1 ? /b/ : /c/ ) );
+var arr := array{ 0, /c/ };
+print( "abc".find( arr[2] ) );
+print( !/x/ );
