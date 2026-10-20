@@ -19,6 +19,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <utility>
 
 namespace fs = std::filesystem;
