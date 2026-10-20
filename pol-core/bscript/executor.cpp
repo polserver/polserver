@@ -63,9 +63,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
-#include <numeric>
 #include <ranges>
-#include <string_view>
 #include <typeinfo>
 #include <utility>
 
@@ -464,22 +462,22 @@ int Executor::paramAsLong( unsigned param )
 }
 BObject* Executor::getParam( unsigned param )
 {
-  passert_r( param < fparams.size(),
-             "Script Error in '" + scriptname() + ": Less Parameter than expected. " +
-                 "You should use *.em-files shipped with this Core and "
-                 "recompile ALL of your Scripts _now_! RTFM" +
-                 script_stack_block() );
+  passert_r( param < fparams.size(), "Script Error in '" + scriptname() +
+                                         ": Less Parameter than expected. " +
+                                         "You should use *.em-files shipped with this Core and "
+                                         "recompile ALL of your Scripts _now_! RTFM" +
+                                         script_stack_block() );
 
   return fparams[param].get();
 }
 
 BObjectImp* Executor::getParamImp( unsigned param )
 {
-  passert_r( param < fparams.size(),
-             "Script Error in '" + scriptname() + ": Less Parameter than expected. " +
-                 "You should use *.em-files shipped with this Core and "
-                 "recompile ALL of your Scripts _now_! RTFM" +
-                 script_stack_block() );
+  passert_r( param < fparams.size(), "Script Error in '" + scriptname() +
+                                         ": Less Parameter than expected. " +
+                                         "You should use *.em-files shipped with this Core and "
+                                         "recompile ALL of your Scripts _now_! RTFM" +
+                                         script_stack_block() );
 
   return fparams[param].get()->impptr();
 }
@@ -493,11 +491,11 @@ BObject* Executor::getParamObj( unsigned param )
 
 BObjectImp* Executor::getParamImp( unsigned param, BObjectImp::BObjectType type )
 {
-  passert_r( param < fparams.size(),
-             "Script Error in '" + scriptname() + ": Less Parameter than expected. " +
-                 "You should use *.em-files shipped with this Core and "
-                 "recompile ALL of your Scripts _now_! RTFM" +
-                 script_stack_block() );
+  passert_r( param < fparams.size(), "Script Error in '" + scriptname() +
+                                         ": Less Parameter than expected. " +
+                                         "You should use *.em-files shipped with this Core and "
+                                         "recompile ALL of your Scripts _now_! RTFM" +
+                                         script_stack_block() );
 
   BObjectImp* imp = fparams[param].get()->impptr();
 
@@ -524,11 +522,11 @@ BObjectImp* Executor::getParamImp( unsigned param, BObjectImp::BObjectType type 
 
 BObjectImp* Executor::getParamImp2( unsigned param, BObjectImp::BObjectType type )
 {
-  passert_r( param < fparams.size(),
-             "Script Error in '" + scriptname() + ": Less Parameter than expected. " +
-                 "You should use *.em-files shipped with this Core and "
-                 "recompile ALL of your Scripts _now_! RTFM" +
-                 script_stack_block() );
+  passert_r( param < fparams.size(), "Script Error in '" + scriptname() +
+                                         ": Less Parameter than expected. " +
+                                         "You should use *.em-files shipped with this Core and "
+                                         "recompile ALL of your Scripts _now_! RTFM" +
+                                         script_stack_block() );
 
   BObjectImp* imp = fparams[param].get()->impptr();
 
