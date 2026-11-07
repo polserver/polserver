@@ -519,7 +519,7 @@ Bscript::BObjectImp* DataFileExecutorModule::mf_OpenDataFile()
     }
     catch ( std::exception& ex )
     {
-      return new Bscript::BError( std::string( "An exception occurred" ) + ex.what() );
+      return new Bscript::BError( std::string( "An exception occurred: " ) + ex.what() );
     }
   }
   else

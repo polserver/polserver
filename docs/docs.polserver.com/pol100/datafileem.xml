@@ -20,7 +20,7 @@
     <explain>flags specifies if the keys of the new datafile are strings OR integers.</explain>
     <return>DataFile Reference. See the DataFile object documentation.</return>
     <error>"Error in descriptor"</error>
-    <error>"An exception occurred"</error>
+    <error>"An exception occurred: X", where X is the reason</error>
     <error>"Invalid parameter type"</error>
     <related>Datafile</related>
   </function>
@@ -33,7 +33,7 @@
     <return>DataFile Reference. See the DataFile object documentation.</return>
     <error>"Datafile does not exist"</error>
     <error>"Error in descriptor"</error>
-    <error>"An exception occurred"</error>
+    <error>"An exception occurred: X", where X is the reason</error>
     <error>"Invalid parameter type"</error>
     <related>Datafile</related>
   </function>
