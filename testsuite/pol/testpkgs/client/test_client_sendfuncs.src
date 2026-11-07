@@ -218,15 +218,42 @@ exported function sendfuncs_quest_arrow( resmgr )
   return 1;
 endfunction
 
-exported function sendfuncs_quest_arrow_needs_id()
-  // uo.em gives arrowid a default of 0, so it always arrives and the documented
-  // fallback to the script's pid cannot be reached. This pins today's behaviour.
+exported function sendfuncs_quest_arrow_default_id()
+  // Without an arrowid the arrow is named after the calling script, so a later call without
+  // an id takes the same arrow away.
+  drain_events();
   var res := SendQuestArrow( char, ARROW_X, ARROW_Y );
-  if ( res )
-    return ret_error( "an arrow with no id was accepted" );
+  if ( !res )
+    return ret_error( $"an arrow with no id was refused: {res}" );
   endif
+  var ev := wait_event( 0, EVT_QUEST_ARROW );
+  if ( !ev )
+    return ev;
+  endif
+  if ( CInt( ev.arrowid ) != GetPid() )
+    return ret_error( $"it carries id 0x{ev.arrowid:x}, expected the pid 0x{GetPid():x}" );
+  endif
+  if ( CInt( res ) != GetPid() )
+    return ret_error( $"the call returned 0x{CInt( res ):x}, expected the pid" );
+  endif
+
+  drain_events();
+  res := SendQuestArrow( char );
+  if ( !res )
+    return ret_error( $"the arrow could not be taken away: {res}" );
+  endif
+  ev := wait_event( 0, EVT_QUEST_ARROW );
+  if ( !ev )
+    return ev;
+  endif
+  if ( CInt( ev.active ) || CInt( ev.arrowid ) != GetPid() )
+    return ret_error( $"the removal was {ev}" );
+  endif
+
+  // a negative id is still refused
+  res := SendQuestArrow( char, ARROW_X, ARROW_Y, -5 );
   if ( res.errortext != "ArrowID out of range" )
-    return ret_error( $"it was refused with: {res.errortext}" );
+    return ret_error( $"a negative id gave: {res}" );
   endif
   return 1;
 endfunction

@@ -3878,14 +3878,12 @@ BObjectImp* UOExecutorModule::mf_SendQuestArrow()
       return new BError( "No client attached" );
     {
       int arrow_id;
-      if ( exec.getParam( 3, arrow_id ) )
-      {
-        if ( arrow_id < 1 )
-          return new BError( "ArrowID out of range" );
-        arrowid = static_cast<u32>( arrow_id );
-      }
-      else
-        arrowid = uoexec().pid();
+      if ( !exec.getParam( 3, arrow_id ) )
+        return nullptr;
+      // 0, the default uo.em declares, means "no id given": name the arrow after the script.
+      if ( arrow_id < 0 )
+        return new BError( "ArrowID out of range" );
+      arrowid = arrow_id ? static_cast<u32>( arrow_id ) : uoexec().pid();
     }
     bool usesNewPktSize = ( chr->client->ClientType & Network::CLIENTTYPE_7090 ) > 0;
 
@@ -3895,14 +3893,7 @@ BObjectImp* UOExecutorModule::mf_SendQuestArrow()
       msg->Write<u8>( PKTOUT_BA_ARROW_OFF );
       msg->offset += 4;  // u16 x_tgt,y_tgt
       if ( usesNewPktSize )
-      {
-        if ( !arrowid )
-        {
-          return new BError( "ArrowID must be supplied for cancelation." );
-        }
-
         msg->WriteFlipped<u32>( static_cast<u32>( arrowid & 0xFFFFFFFF ) );
-      }
     }
     else
     {
