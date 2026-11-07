@@ -2796,19 +2796,20 @@ BObjectImp* UOExecutorModule::mf_EnableEvents()
     auto& uoex = uoexec();
     if ( eventmask & ( EVID_ENTEREDAREA | EVID_LEFTAREA | EVID_SPOKE ) )
     {
-      unsigned short range;
-      if ( getParam( 1, range, 0, 32 ) )
+      // -1, the default uo.em declares, keeps the range the script already has.
+      int requested;
+      if ( !getParam( 1, requested ) )
+        return nullptr;
+      if ( requested != -1 )
       {
+        unsigned short range;
+        if ( !getParam( 1, range, 0, 32 ) )
+          return nullptr;
         if ( eventmask & ( EVID_SPOKE ) )
           uoex.speech_size = range;
         if ( eventmask & ( EVID_ENTEREDAREA | EVID_LEFTAREA ) )
           uoex.area_size = range;
       }
-      else
-      {
-        return nullptr;
-      }
-
 
       unsigned short evopts = 0;
       if ( exec.hasParams( 2 ) && getParam( 2, evopts ) )

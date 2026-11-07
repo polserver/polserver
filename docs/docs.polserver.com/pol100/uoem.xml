@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="UO.em">
     <filedesc>Functions that interact with and alter UO game world data, including server-client messages.</filedesc>
-    <datemodified>12/31/2026</datemodified>
+    <datemodified>01/01/2027</datemodified>
 
 <constant>// CreateMulti flags</constant>
 <constant>// only for house creation:</constant>
@@ -2213,7 +2213,7 @@ const CRMULTI_FACING_WEST       := 0x0300;</code></explain>
 <function name="EnableEvents">
   <prototype>EnableEvents( eventtype, range := -1, evmask := EVMASK_ALL )</prototype>
   <parameter name="eventtype" value="Integer" />
-  <parameter name="range" value="Integer (optional, 0..32)" />
+  <parameter name="range" value="Integer, 0..32 (optional). Used by SYSEVENT_SPEECH, SYSEVENT_ENTEREDAREA and SYSEVENT_LEFTAREA. -1, the default, keeps the range the script already has." />
   <parameter name="evmask" value="Integer" />
   <explain>Enables events specified. When enabled events occur, they will be placed on the 
         script's event queue, and must be read with wait_for_event.  Events that were 
