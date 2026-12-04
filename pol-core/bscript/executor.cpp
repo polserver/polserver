@@ -3037,8 +3037,10 @@ void Executor::jump( int target_PC, BContinuation* continuation, BFunctionRef* f
         scriptname() );
     // Draining the stack discards the pending external calls with it, so the context each of
     // them saved has to be put back by hand. Frames pop innermost first, so the last one seen
-    // holds the program this executor started out in.
+    // holds the program this executor started out in. PC still holds the jump target, which
+    // indexes the function reference's program, so it goes back to the outermost frame's too.
     std::optional<ReturnContext::External> outermost;
+    const unsigned int outermost_PC = ControlStack.front().PC;
     while ( !ControlStack.empty() )
     {
       rc = ControlStack.back();
@@ -3054,6 +3056,7 @@ void Executor::jump( int target_PC, BContinuation* continuation, BFunctionRef* f
       execmodules = std::move( outermost->Modules );
       Globals2 = std::move( outermost->Globals );
     }
+    PC = outermost_PC;
     POLLOGLN( tmp );
     seterror( true );
   }
