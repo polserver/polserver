@@ -11,6 +11,10 @@
            another script.
     Fixed: the debugger's stacktrace command could crash the shard while the script was halted
            inside a function, and its localvars command while it was halted outside one.
+    Fixed: stepping over a line in the script debugger could crash the shard while execution was
+           inside a function of another script whose debug information was not loaded.
+ Improved: a script whose .dbg file is missing or from an older compiler no longer has it opened
+           again for every error logged. "Recompile required" is logged once per script.
     Fixed: PolCore().log_script_memory() and PolCore().log_script_variables() could crash the
            shard while reporting on a script currently running outside any function.
     Fixed: a script that exceeded the maximum call depth while running inside another script's

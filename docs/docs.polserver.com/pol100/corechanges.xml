@@ -19,6 +19,10 @@ wrong source file and line for frames that had called a function belonging to<br
 another script.</change>
 			<change type="Fixed">the debugger's stacktrace command could crash the shard while the script was halted<br/>
 inside a function, and its localvars command while it was halted outside one.</change>
+			<change type="Fixed">stepping over a line in the script debugger could crash the shard while execution was<br/>
+inside a function of another script whose debug information was not loaded.</change>
+			<change type="Improved">a script whose .dbg file is missing or from an older compiler no longer has it opened<br/>
+again for every error logged. &quot;Recompile required&quot; is logged once per script.</change>
 			<change type="Fixed">PolCore().log_script_memory() and PolCore().log_script_variables() could crash the<br/>
 shard while reporting on a script currently running outside any function.</change>
 			<change type="Fixed">a script that exceeded the maximum call depth while running inside another script's<br/>
