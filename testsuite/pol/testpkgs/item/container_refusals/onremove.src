@@ -1,0 +1,9 @@
+use uo;
+
+// Destroys the item that left if the container has #DestroyInOnRemove.
+program onremove( unused character, container, item, unused item_amount, unused movetype,
+                  unused split_from )
+  if ( GetObjProperty( container, "#DestroyInOnRemove" ) )
+    DestroyItem( item );
+  endif
+endprogram

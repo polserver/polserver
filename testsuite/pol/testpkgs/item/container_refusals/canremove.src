@@ -1,0 +1,10 @@
+use uo;
+
+// Refuses while the container has #RefuseRemove, and destroys the item first if it has
+// #DestroyInCanRemove.
+program canremove( unused character, container, item, unused movetype, unused item_amount )
+  if ( GetObjProperty( container, "#DestroyInCanRemove" ) )
+    DestroyItem( item );
+  endif
+  return !GetObjProperty( container, "#RefuseRemove" );
+endprogram

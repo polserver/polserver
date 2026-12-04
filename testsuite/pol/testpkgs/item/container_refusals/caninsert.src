@@ -1,0 +1,11 @@
+use uo;
+
+// Refuses while the container has #RefuseInsert, and destroys the item being added first if it
+// has #DestroyInCanInsert.
+program caninsert( unused character, container, unused movetype, unused inserttype, adding_item,
+                   unused existing_stack, unused amount_to_add )
+  if ( GetObjProperty( container, "#DestroyInCanInsert" ) )
+    DestroyItem( adding_item );
+  endif
+  return !GetObjProperty( container, "#RefuseInsert" );
+endprogram

@@ -1,0 +1,4 @@
+// A create script that refuses every item it is given.
+program createscript_refuse( unused item )
+  return 0;
+endprogram

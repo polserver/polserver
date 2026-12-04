@@ -1,0 +1,303 @@
+// Every way MoveItemToContainer, CreateItemInContainer and EquipItem refuse an item, and the
+// container scripts that destroy the item partway through. Each refusal must leave the item
+// where it was, or report that a script destroyed it. Getting either wrong loses or
+// duplicates items.
+use uo;
+use os;
+
+include "testutil";
+
+const CONTAINER := 0x200001; // loadtest
+const REFUSALS := 0x200040; // container_refusals, its scripts read the cprops below
+const UNSTACKABLE := 0x200030; // plain_unstackable
+const CREATE_REFUSED := 0x200041; // createscript_refuses
+const EQUIP_REFUSED := 0x200042; // shirt_refuses_equip
+const RESERVE_HOLDER := ":TestItems:reserve_holder.ecl";
+
+program testitemrefusals()
+  return 1;
+endprogram
+
+function expect_error( res, text, what )
+  if ( res )
+    return ret_error( $"{what} succeeded: {res}" );
+  endif
+  if ( res.errortext != text )
+    return ret_error( $"{what}: '{res.errortext}', not '{text}'" );
+  endif
+  return 1;
+endfunction
+
+// `cprop`, if given, is set to 1 on the new item
+function make( resmngr, objtype, cprop := "" )
+  var item := resmngr.CreateItemAtLocation( 0, 0, 0, objtype );
+  if ( !item )
+    return ret_error( $"could not create 0x{objtype:x}: {item}" );
+  endif
+  if ( cprop )
+    SetObjProperty( item, cprop, 1 );
+  endif
+  return item;
+endfunction
+
+function make_inside( resmngr, cont, objtype := UNSTACKABLE )
+  var item := resmngr.CreateItemInContainer( cont, objtype );
+  if ( !item )
+    return ret_error( $"could not create 0x{objtype:x} in the container: {item}" );
+  endif
+  return item;
+endfunction
+
+exported function move_refuses_immobile_in_use( resmngr )
+  var cont := make( resmngr, CONTAINER );
+  var item := make( resmngr, UNSTACKABLE );
+  if ( !cont || !item )
+    return !cont ? cont : item;
+  endif
+
+  // a script with no character behind it cannot move an immobile item
+  item.movable := 0;
+  var res := expect_error( MoveItemToContainer( item, cont ), "That is immobile",
+                           "moving an immobile item" );
+  item.movable := 1;
+  if ( !res )
+    return res;
+  endif
+
+  var holder := resmngr.Start_Script( RESERVE_HOLDER, struct{ parent := GetProcess(),
+                                                              item := item } );
+  if ( !holder )
+    return ret_error( $"could not start {RESERVE_HOLDER}: {holder}" );
+  endif
+  if ( !wait_for_event( 5 ) )
+    return ret_error( "the holder script did not reserve the item" );
+  endif
+  res := expect_error( MoveItemToContainer( item, cont ), "That item is being used.",
+                       "moving an item reserved by another script" );
+  holder.SendEvent( "release" );
+  if ( !res )
+    return res;
+  endif
+  if ( item.container )
+    return ret_error( "a refused item ended up in the container" );
+  endif
+  return 1;
+endfunction
+
+exported function move_refuses_bad_targets( resmngr )
+  var outer := make( resmngr, CONTAINER );
+  var plain := make( resmngr, UNSTACKABLE );
+  var item := make( resmngr, UNSTACKABLE );
+  if ( !outer || !plain || !item )
+    return !outer ? outer : ( !plain ? plain : item );
+  endif
+  var inner := make_inside( resmngr, outer, CONTAINER );
+  if ( !inner )
+    return inner;
+  endif
+
+  var res := expect_error( MoveItemToContainer( item, plain ), "Non-container selected as target",
+                           "moving into a plain item" );
+  if ( res )
+    res := expect_error( MoveItemToContainer( outer, outer ), "Can't put a container into itself",
+                         "moving a container into itself" );
+  endif
+  if ( res )
+    res := expect_error( MoveItemToContainer( outer, inner ),
+                         "Can't put a container into an item in itself",
+                         "moving a container into its own child" );
+  endif
+  if ( res && inner.container.serial != outer.serial )
+    res := ret_error( "the refused move changed where the inner container is" );
+  endif
+  return res;
+endfunction
+
+exported function move_canremove_refuses( resmngr )
+  var source := make( resmngr, REFUSALS, "#RefuseRemove" );
+  var dest := make( resmngr, CONTAINER );
+  if ( !source || !dest )
+    return !source ? source : dest;
+  endif
+  var item := make_inside( resmngr, source );
+  if ( !item )
+    return item;
+  endif
+
+  var res := expect_error( MoveItemToContainer( item, dest ),
+                           "Could not remove item from its container.",
+                           "moving out against CanRemove" );
+  if ( !res )
+    return res;
+  endif
+  if ( item.container.serial != source.serial )
+    return ret_error( "the item left its container although CanRemove refused" );
+  endif
+
+  EraseObjProperty( source, "#RefuseRemove" );
+  SetObjProperty( source, "#DestroyInCanRemove", 1 );
+  return expect_error( MoveItemToContainer( item, dest ), "Item was destroyed in CanRemove script",
+                       "moving out while CanRemove destroys the item" );
+endfunction
+
+exported function move_onremove_destroys( resmngr )
+  var source := make( resmngr, REFUSALS, "#DestroyInOnRemove" );
+  var dest := make( resmngr, CONTAINER );
+  if ( !source || !dest )
+    return !source ? source : dest;
+  endif
+  var item := make_inside( resmngr, source );
+  if ( !item )
+    return item;
+  endif
+  var res := expect_error( MoveItemToContainer( item, dest ), "Item was destroyed in OnRemove script",
+                           "moving out while OnRemove destroys the item" );
+  if ( res && len( EnumerateItemsInContainer( dest ) ) )
+    res := ret_error( "the destroyed item arrived in the target" );
+  endif
+  return res;
+endfunction
+
+exported function move_caninsert_refuses( resmngr )
+  var dest := make( resmngr, REFUSALS, "#RefuseInsert" );
+  var item := make( resmngr, UNSTACKABLE );
+  if ( !dest || !item )
+    return !dest ? dest : item;
+  endif
+  var res := expect_error( MoveItemToContainer( item, dest ),
+                           "Could not insert item into container.",
+                           "moving in against CanInsert" );
+  if ( !res )
+    return res;
+  endif
+  if ( item.container )
+    return ret_error( "the item went in although CanInsert refused" );
+  endif
+
+  // asked to join a stack the container does not have
+  EraseObjProperty( dest, "#RefuseInsert" );
+  res := expect_error( MoveItemToContainer( item, dest, -1, -1, 1 ), "There is no existing stack",
+                       "joining a missing stack" );
+  if ( !res )
+    return res;
+  endif
+
+  // asked to join a stack it has, against CanInsert
+  var pile := resmngr.CreateItemInContainer( dest, "goldcoin", 5 );
+  var gold := resmngr.CreateItemAtLocation( 0, 0, 0, "goldcoin", 3 );
+  if ( !pile || !gold )
+    return ret_error( $"could not create the gold: {pile} {gold}" );
+  endif
+  SetObjProperty( dest, "#RefuseInsert", 1 );
+  res := expect_error( MoveItemToContainer( gold, dest, -1, -1, 1 ),
+                       "Could not add to existing stack", "joining a stack against CanInsert" );
+  if ( !res )
+    return res;
+  endif
+  if ( pile.amount != 5 || gold.amount != 3 )
+    return ret_error( $"the refused pile move left {pile.amount} and {gold.amount}" );
+  endif
+
+  EraseObjProperty( dest, "#RefuseInsert" );
+  SetObjProperty( dest, "#DestroyInCanInsert", 1 );
+  return expect_error( MoveItemToContainer( item, dest ), "Item was destroyed in CanInsert Script",
+                       "moving in while CanInsert destroys the item" );
+endfunction
+
+exported function move_oninsert_destroys( resmngr )
+  var dest := make( resmngr, REFUSALS, "#DestroyInOnInsert" );
+  var item := make( resmngr, UNSTACKABLE );
+  if ( !dest || !item )
+    return !dest ? dest : item;
+  endif
+  return expect_error( MoveItemToContainer( item, dest ), "Item was destroyed in OnInsert script",
+                       "moving in while OnInsert destroys the item" );
+endfunction
+
+exported function create_in_container_refusals( resmngr )
+  var cont := make( resmngr, REFUSALS );
+  if ( !cont )
+    return cont;
+  endif
+
+  var res := expect_error( CreateItemInContainer( cont, UNSTACKABLE, 2 ),
+                           "That item is not stackable.  Create one at a time.",
+                           "creating two unstackable items" );
+  if ( !res )
+    return res;
+  endif
+
+  // a create script that answers 0 gets its answer passed back
+  res := CreateItemInContainer( cont, CREATE_REFUSED );
+  if ( res )
+    DestroyItem( res );
+    return ret_error( "an item whose create script refused was created" );
+  endif
+
+  SetObjProperty( cont, "#RefuseInsert", 1 );
+  res := expect_error( CreateItemInContainer( cont, UNSTACKABLE ),
+                       "Could not insert item into container.", "creating against CanInsert" );
+  EraseObjProperty( cont, "#RefuseInsert" );
+  if ( !res )
+    return res;
+  endif
+
+  SetObjProperty( cont, "#DestroyInCanInsert", 1 );
+  res := expect_error( CreateItemInContainer( cont, UNSTACKABLE ),
+                       "Item was destroyed in CanInsert Script",
+                       "creating while CanInsert destroys the item" );
+  EraseObjProperty( cont, "#DestroyInCanInsert" );
+  if ( !res )
+    return res;
+  endif
+
+  SetObjProperty( cont, "#DestroyInOnInsert", 1 );
+  res := expect_error( CreateItemInContainer( cont, UNSTACKABLE ),
+                       "Item was destroyed in OnInsert Script",
+                       "creating while OnInsert destroys the item" );
+  EraseObjProperty( cont, "#DestroyInOnInsert" );
+  if ( !res )
+    return res;
+  endif
+
+  var left := EnumerateItemsInContainer( cont );
+  if ( len( left ) )
+    return ret_error( $"{len( left )} refused items are still in the container" );
+  endif
+  return 1;
+endfunction
+
+exported function equip_refusals( resmngr )
+  var npc := resmngr.CreateNPCFromTemplate( ":TestNPC:probe_npc", 100, 100, 0 );
+  if ( !npc )
+    return ret_error( $"could not create the npc: {npc}" );
+  endif
+  var shirt := make( resmngr, EQUIP_REFUSED );
+  var gold := resmngr.CreateItemAtLocation( 0, 0, 0, "goldcoin", 1 );
+  if ( !shirt || !gold )
+    return !shirt ? shirt : gold;
+  endif
+
+  shirt.movable := 0;
+  var res := expect_error( EquipItem( npc, shirt ), "That is immobile", "equipping an immobile item" );
+  shirt.movable := 1;
+  if ( !res )
+    return res;
+  endif
+
+  res := expect_error( EquipItem( npc, gold ), "That item is not equippable by that character",
+                       "equipping gold" );
+  if ( !res )
+    return res;
+  endif
+
+  res := expect_error( EquipItem( npc, shirt ), "equipscript_refuse refused",
+                       "equipping against the equip script" );
+  if ( !res )
+    return res;
+  endif
+  if ( shirt.container )
+    return ret_error( "the shirt was equipped although its equip script refused" );
+  endif
+  return 1;
+endfunction
