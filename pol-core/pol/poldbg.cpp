@@ -24,6 +24,7 @@
 #include "bscript/buninit.h"
 #include "bscript/eprog.h"
 #include "bscript/executor.h"
+#include "bscript/executor.inl.h"
 #include "clib/clib.h"
 #include "clib/esignal.h"
 #include "clib/network/socketsvc.h"
@@ -526,58 +527,36 @@ std::string DebugContext::cmd_stacktrace( Results& results )
     return "No debugging information available.";
 
 
-  std::vector<BObjectRefVec*> upperLocals2 = exec->upperLocals2;
-  std::vector<ReturnContext> stack = exec->ControlStack;
+  results.push_back( Clib::tostring( exec->ControlStack.size() + 1 ) );
 
-  unsigned int PC;
-
-  {
-    ReturnContext rc;
-    rc.PC = exec->PC;
-    rc.ValueStackDepth = static_cast<unsigned int>( exec->ValueStack.size() );
-    stack.push_back( rc );
-  }
-  upperLocals2.push_back( exec->Locals2 );
-
-  results.push_back( Clib::tostring( stack.size() ) );
-
-  while ( !stack.empty() )
-  {
-    ReturnContext& rc = stack.back();
-    BObjectRefVec* Locals2 = upperLocals2.back();
-    PC = rc.PC;
-    stack.pop_back();
-    upperLocals2.pop_back();
-
-    BStruct stackEntry;
-
-    size_t left = Locals2->size();
-
-    results.push_back( Clib::tostring( PC ) );
-    results.push_back( Clib::tostring( prog->dbg_filenum[PC] ) );
-    results.push_back( Clib::tostring( prog->dbg_linenum[PC] ) );
-
-    std::vector<std::string> results2;
-    unsigned block = prog->dbg_ins_blocks[PC];
-    while ( left )
-    {
-      while ( left <= prog->blocks[block].parentvariables )
+  exec->walkCallStack(
+      [&]( EScriptProgram* frame_prog, unsigned PC, BObjectRefVec* locals )
       {
-        block = prog->blocks[block].parentblockidx;
-      }
-      const EPDbgBlock& progblock = prog->blocks[block];
-      size_t varidx = left - 1 - progblock.parentvariables;
-      left--;
-      // varidx indexes the block's own names; the value lives at the frame-wide slot
-      BObjectImp* ptr = ( *Locals2 )[left]->impptr();
+        results.push_back( Clib::tostring( PC ) );
+        // Each frame resolves against its own program, which may have no symbols.
+        if ( !frame_prog->has_debug_info( PC ) )
+        {
+          results.insert( results.end(), { "0", "0", "0" } );
+          return;
+        }
+        results.push_back( Clib::tostring( frame_prog->dbg_filenum[PC] ) );
+        results.push_back( Clib::tostring( frame_prog->dbg_linenum[PC] ) );
 
-      results2.push_back( progblock.localvarnames[varidx] + " " + ptr->pack() );
-    }
-    results.push_back( Clib::tostring( results2.size() ) );
-
-    for ( std::vector<std::string>::iterator it = results2.begin(); it < results2.end(); ++it )
-      results.push_back( *it );
-  }
+        std::vector<std::string> results2;
+        if ( locals != nullptr )
+        {
+          auto names = frame_prog->local_var_names( PC, locals->size() );
+          for ( size_t slot = names.size(); slot-- > 0; )
+          {
+            if ( names[slot] == nullptr )
+              continue;
+            BObjectImp* ptr = ( *locals )[slot]->impptr();
+            results2.push_back( *names[slot] + " " + ptr->pack() );
+          }
+        }
+        results.push_back( Clib::tostring( results2.size() ) );
+        results.insert( results.end(), results2.begin(), results2.end() );
+      } );
   return "";
 }
 std::string DebugContext::cmd_attach( unsigned pid )
@@ -1121,19 +1100,11 @@ std::string DebugContext::cmd_localvars( Results& results )
     return "No debug information available.";
 
   // for now, always asking given the current instruction = PC
-  unsigned block = prog->dbg_ins_blocks[uoexec->PC];
-  size_t left = uoexec->Locals2->size();
-  results.resize( left );
-  while ( left )
-  {
-    while ( left <= prog->blocks[block].parentvariables )
-    {
-      block = prog->blocks[block].parentblockidx;
-    }
-    size_t varidx = left - 1 - prog->blocks[block].parentvariables;
-    results[left - 1] = prog->blocks[block].localvarnames[varidx];
-    --left;
-  }
+  size_t count = uoexec->Locals2 != nullptr ? uoexec->Locals2->size() : 0;
+  auto names = prog->local_var_names( uoexec->PC, count );
+  results.clear();
+  for ( const std::string* name : names )
+    results.push_back( name != nullptr ? *name : std::string() );
   return "";
 }
 std::string DebugContext::cmd_globalvars( Results& results )

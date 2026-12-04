@@ -2,23 +2,13 @@
 
 #include "bscript/buninit.h"
 #include "bscript/eprog.h"
+#include "bscript/executor.inl.h"
 #include "pol/uoexec.h"
 
 
 namespace Pol::Network::DAP
 {
 using namespace Bscript;
-
-bool frame_has_debug_info( const EScriptProgram* prog, unsigned PC )
-{
-  // read_dbg_file() loads once and reports success ever after, so this is a lookup after the
-  // first frame of a given program.
-  if ( prog == nullptr || const_cast<EScriptProgram*>( prog )->read_dbg_file( true ) != 0 )
-    return false;
-
-  return PC < prog->dbg_filenum.size() && PC < prog->dbg_linenum.size() &&
-         PC < prog->dbg_ins_blocks.size();
-}
 
 Handles::Handles() : _nextHandle( START_HANDLE ) {}
 
@@ -151,63 +141,22 @@ FrameReference::FrameReference( Core::UOExecutor* uoexec, size_t frameId ) : con
     throw std::runtime_error( "Invalid frame id" );
   }
 
-  std::vector<BObjectRefVec*> upperLocals2 = uoexec->upperLocals2;
-  std::vector<ReturnContext> stack = uoexec->ControlStack;
-
-  unsigned int PC;
-
-  {
-    ReturnContext rc;
-    rc.PC = uoexec->PC;
-    rc.ValueStackDepth = static_cast<unsigned int>( uoexec->ValueStack.size() );
-    stack.push_back( rc );
-  }
-
-  upperLocals2.push_back( uoexec->Locals2 );
-
-  auto currentFrameId = stack.size();
-
-  // Each frame's PC and block table address the program that frame was running, not always this
-  // one.
-  const EScriptProgram* prog = uoexec->prog();
-
-  while ( --currentFrameId, !stack.empty() )
-  {
-    // jump() only records a locals frame when there is one, so this can run out first.
-    if ( upperLocals2.empty() )
-      break;
-
-    ReturnContext& rc = stack.back();
-    BObjectRefVec* Locals2 = upperLocals2.back();
-    PC = rc.PC;
-    if ( rc.ExternalContext.has_value() )
-      prog = rc.ExternalContext->Program.get();
-    stack.pop_back();
-    upperLocals2.pop_back();
-
-    if ( frameId != currentFrameId )
-    {
-      continue;
-    }
-
-    if ( Locals2 == nullptr || !frame_has_debug_info( prog, PC ) )
-      return;
-
-    size_t left = Locals2->size();
-
-    unsigned block = prog->dbg_ins_blocks[PC];
-    while ( left )
-    {
-      while ( left <= prog->blocks[block].parentvariables )
+  // Frame ids count up from the outermost frame, 0, so the innermost one is the stack size.
+  size_t currentFrameId = uoexec->ControlStack.size() + 1;
+  uoexec->walkCallStack(
+      [&]( EScriptProgram* prog, unsigned PC, BObjectRefVec* locals )
       {
-        block = prog->blocks[block].parentblockidx;
-      }
-      const EPDbgBlock& progblock = prog->blocks[block];
-      size_t varidx = left - 1 - progblock.parentvariables;
-      left--;
-      contents[progblock.localvarnames[varidx]] = &( *Locals2 )[left];
-    }
-  }
+        if ( --currentFrameId != frameId || locals == nullptr || !prog->has_debug_info( PC ) )
+          return;
+
+        auto names = prog->local_var_names( PC, locals->size() );
+        // Outer blocks last, so a shadowed name shows the outer value as it always has.
+        for ( size_t slot = names.size(); slot-- > 0; )
+        {
+          if ( names[slot] != nullptr )
+            contents[*names[slot]] = &( *locals )[slot];
+        }
+      } );
 }
 
 GlobalReference::GlobalReference( Core::UOExecutor* uoexec ) : contents()

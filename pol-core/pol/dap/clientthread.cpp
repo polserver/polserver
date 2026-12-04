@@ -4,6 +4,7 @@
 #include "bscript/bstring.h"
 #include "bscript/bstruct.h"
 #include "bscript/eprog.h"
+#include "bscript/executor.inl.h"
 #include "clib/esignal.h"
 #include "clib/fileutil.h"
 #include "clib/logfacility.h"
@@ -17,6 +18,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <filesystem>
 #include <fstream>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -93,14 +95,17 @@ void DebugClientThread::on_print( const std::string& output )
   if ( _uoexec_wptr.exists() )
   {
     UOExecutor* exec = _uoexec_wptr.get_weakptr();
-    const EScriptProgram* prog = exec->prog();
-    if ( frame_has_debug_info( prog, exec->PC ) )
-    {
-      dap::Source source;
-      source.path = prog->dbg_filenames[prog->dbg_filenum[exec->PC]];
-      event.source = source;
-      event.line = prog->dbg_linenum[exec->PC];
-    }
+    bool innermost = true;
+    exec->walkCallStack(
+        [&]( EScriptProgram* prog, unsigned PC, BObjectRefVec* /*locals*/ )
+        {
+          if ( !std::exchange( innermost, false ) || !prog->has_debug_info( PC ) )
+            return;
+          dap::Source source;
+          source.path = prog->dbg_filenames[prog->dbg_filenum[PC]];
+          event.source = source;
+          event.line = prog->dbg_linenum[PC];
+        } );
   }
 
   _session->send( event );
@@ -577,70 +582,53 @@ dap::ResponseOrError<dap::StackTraceResponse> DebugClientThread::handle_stackTra
     return dap::Error( "Script must be halted to retrieve stack trace." );
   }
 
-  std::vector<ReturnContext> stack = exec->ControlStack;
   dap::StackTraceResponse response;
-
-  unsigned int PC;
-
-  {
-    ReturnContext rc;
-    rc.PC = exec->PC;
-    rc.ValueStackDepth = static_cast<unsigned int>( exec->ValueStack.size() );
-    stack.push_back( rc );
-  }
 
   // Bottom frame starts at index 1
   auto frameId = exec->ControlStack.size() + 1;
 
-  // Each frame's PC addresses the program that frame was running, not always this one.
-  const EScriptProgram* prog = exec->prog();
+  exec->walkCallStack(
+      [&]( EScriptProgram* prog, unsigned PC, BObjectRefVec* /*locals*/ )
+      {
+        dap::StackFrame frame;
+        frame.id = frameId--;
+        frame.column = 1;
 
-  while ( !stack.empty() )
-  {
-    ReturnContext& rc = stack.back();
-    PC = rc.PC;
-    if ( rc.ExternalContext.has_value() )
-      prog = rc.ExternalContext->Program.get();
-    stack.pop_back();
+        if ( !prog->has_debug_info( PC ) )
+        {
+          frame.line = 0;
+          frame.name = "(no debug information)";
+          response.stackFrames.push_back( frame );
+          return;
+        }
 
-    dap::StackFrame frame;
-    frame.id = frameId--;
-    frame.column = 1;
+        dap::Source source;
 
-    if ( !frame_has_debug_info( prog, PC ) )
-    {
-      frame.line = 0;
-      frame.name = "(no debug information)";
-      response.stackFrames.push_back( frame );
-      continue;
-    }
+        auto filepath = prog->dbg_filenames[prog->dbg_filenum[PC]];
+        fs::path p( filepath );
+        std::string abs_path = ( p.is_relative() ? ( fs::current_path() / p ) : p ).string();
 
-    dap::Source source;
+        source.name = abs_path;
+        source.path = abs_path;
 
-    auto filepath = prog->dbg_filenames[prog->dbg_filenum[PC]];
-    fs::path p( filepath );
-    std::string abs_path = ( p.is_relative() ? ( fs::current_path() / p ) : p ).string();
+        frame.line = prog->dbg_linenum[PC];
+        auto dbgFunction =
+            std::find_if( prog->dbg_functions.begin(), prog->dbg_functions.end(),
+                          [&]( auto& i ) { return i.firstPC <= PC && PC <= i.lastPC; } );
 
-    source.name = abs_path;
-    source.path = abs_path;
+        if ( dbgFunction != prog->dbg_functions.end() )
+        {
+          frame.name = dbgFunction->name;
+        }
+        else
+        {
+          frame.name = "(program)";
+        }
 
-    frame.line = prog->dbg_linenum[PC];
-    auto dbgFunction = std::find_if( prog->dbg_functions.begin(), prog->dbg_functions.end(),
-                                     [&]( auto& i ) { return i.firstPC <= PC && PC <= i.lastPC; } );
+        frame.source = source;
 
-    if ( dbgFunction != prog->dbg_functions.end() )
-    {
-      frame.name = dbgFunction->name;
-    }
-    else
-    {
-      frame.name = "(program)";
-    }
-
-    frame.source = source;
-
-    response.stackFrames.push_back( frame );
-  }
+        response.stackFrames.push_back( frame );
+      } );
 
   return response;
 }

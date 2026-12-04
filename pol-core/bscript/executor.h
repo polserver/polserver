@@ -240,7 +240,9 @@ public:
   // on `fparams` (as they are moved to `ValueStack` in `ins_call_method_id`).
   BContinuation* withContinuation( BContinuation* continuation, BObjectRefVec args = {} );
 
-  // Runs `callback( unsigned int PC )` for every frame in the call stack.
+  // Runs `callback( EScriptProgram* prog, unsigned PC, BObjectRefVec* locals )` for every frame
+  // in the call stack, innermost first. `prog` is the program the frame's PC indexes, which
+  // differs from prog() for frames outside an external call. `locals` is nullptr at program level.
   template <typename Callback>
   void walkCallStack( Callback&& callback );
 

@@ -3062,28 +3062,36 @@ void Executor::jump( int target_PC, BContinuation* continuation, BFunctionRef* f
 
 namespace
 {
-// Runs `handler` for every frame of `ex`'s call stack with the frame's PC
-// resolved against the program's debug symbols. Only meaningful once
-// read_dbg_file() has succeeded; callers pick the symbol-less walk otherwise.
-void walk_call_stack_with_symbols(
-    Executor& ex,
-    const std::function<void( unsigned int /*pc*/, const std::string& /*file*/,
-                              unsigned int /*line*/, const std::string& /*functionName*/ )>&
-        handler )
+struct FrameSymbols
+{
+  unsigned int pc;
+  // Empty when the frame's program has no debug information for its PC.
+  std::string file;
+  unsigned int line = 0;
+  std::string function_name;
+};
+
+// Runs `handler` for every frame of `ex`'s call stack, each resolved against the program that
+// frame was running. The debug file is loaded per program, so frames from a program without one
+// still name the program and PC.
+template <typename Handler>
+void walk_call_stack_with_symbols( Executor& ex, Handler&& handler )
 {
   ex.walkCallStack(
-      [&]( unsigned int pc )
+      [&]( EScriptProgram* prog, unsigned int pc, BObjectRefVec* /*locals*/ )
       {
-        auto filename = ex.prog()->dbg_filenames[ex.prog()->dbg_filenum[pc]];
-        auto line = ex.prog()->dbg_linenum[pc];
-        auto dbgFunction =
-            std::find_if( ex.prog()->dbg_functions.begin(), ex.prog()->dbg_functions.end(),
-                          [&]( auto& i ) { return i.firstPC <= pc && pc <= i.lastPC; } );
-
-        std::string functionName =
-            dbgFunction != ex.prog()->dbg_functions.end() ? dbgFunction->name : "<program>";
-
-        handler( pc, filename, line, functionName );
+        FrameSymbols frame{ pc };
+        if ( prog->has_debug_info( pc ) )
+        {
+          frame.file = prog->dbg_filenames[prog->dbg_filenum[pc]];
+          frame.line = prog->dbg_linenum[pc];
+          auto dbgFunction =
+              std::find_if( prog->dbg_functions.begin(), prog->dbg_functions.end(),
+                            [&]( auto& i ) { return i.firstPC <= pc && pc <= i.lastPC; } );
+          frame.function_name =
+              dbgFunction != prog->dbg_functions.end() ? dbgFunction->name : "<program>";
+        }
+        handler( *prog, frame );
       } );
 }
 }  // namespace
@@ -3093,65 +3101,45 @@ BObjectImp* Executor::get_stacktrace( bool as_array )
   if ( !as_array )
     return new String( stacktrace_string() );
 
-  bool has_symbols = prog_->read_dbg_file( true ) == 0;
-
   std::unique_ptr<ObjArray> result( new ObjArray );
 
-  if ( has_symbols )
-  {
-    walk_call_stack_with_symbols( *this,
-                                  [&]( unsigned int pc, const std::string& filename,
-                                       unsigned int line, const std::string& functionName )
+  walk_call_stack_with_symbols( *this,
+                                [&]( const EScriptProgram& prog, const FrameSymbols& frame )
+                                {
+                                  std::unique_ptr<BStruct> entry( new BStruct );
+                                  if ( frame.file.empty() )
                                   {
-                                    std::unique_ptr<BStruct> entry( new BStruct );
-                                    entry->addMember( "file", new String( filename ) );
-                                    entry->addMember( "line", new BLong( line ) );
-                                    entry->addMember( "name", new String( functionName ) );
-                                    entry->addMember( "pc", new BLong( pc ) );
-                                    result->addElement( entry.release() );
-                                  } );
-  }
-  else
-  {
-    walkCallStack(
-        [&]( unsigned int pc )
-        {
-          std::unique_ptr<BStruct> entry( new BStruct );
-          entry->addMember( "file", new String( scriptname() ) );
-          entry->addMember( "pc", new BLong( pc ) );
-          result->addElement( entry.release() );
-        } );
-  }
+                                    entry->addMember( "file", new String( prog.name.get() ) );
+                                  }
+                                  else
+                                  {
+                                    entry->addMember( "file", new String( frame.file ) );
+                                    entry->addMember( "line", new BLong( frame.line ) );
+                                    entry->addMember( "name", new String( frame.function_name ) );
+                                  }
+                                  entry->addMember( "pc", new BLong( frame.pc ) );
+                                  result->addElement( entry.release() );
+                                } );
 
   return result.release();
 }
 
 std::string Executor::stacktrace_string()
 {
-  bool has_symbols = prog_->read_dbg_file( true ) == 0;
-
   std::string result;
 
-  if ( has_symbols )
-  {
-    walk_call_stack_with_symbols(
-        *this,
-        [&]( unsigned int /*pc*/, const std::string& filename, unsigned int line,
-             const std::string& functionName )
-        {
-          result.append( fmt::format( "{}at {} ({}:{})", result.empty() ? "" : "\n", functionName,
-                                      filename, line ) );
-        } );
-  }
-  else
-  {
-    walkCallStack(
-        [&]( unsigned int pc )
-        {
-          result.append(
-              fmt::format( "{}at {}+{}", result.empty() ? "" : "\n", scriptname(), pc ) );
-        } );
-  }
+  walk_call_stack_with_symbols( *this,
+                                [&]( const EScriptProgram& prog, const FrameSymbols& frame )
+                                {
+                                  const char* separator = result.empty() ? "" : "\n";
+                                  if ( frame.file.empty() )
+                                    fmt::format_to( std::back_inserter( result ), "{}at {}+{}",
+                                                    separator, prog.name.get(), frame.pc );
+                                  else
+                                    fmt::format_to( std::back_inserter( result ), "{}at {} ({}:{})",
+                                                    separator, frame.function_name, frame.file,
+                                                    frame.line );
+                                } );
 
   return result;
 }

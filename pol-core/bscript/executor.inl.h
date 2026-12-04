@@ -73,10 +73,20 @@ BObjectImp* Executor::makeContinuation( BObjectRef funcref, Callback&& callback,
 template <typename Callback>
 inline void Pol::Bscript::Executor::walkCallStack( Callback&& callback )
 {
-  callback( PC );
+  EScriptProgram* prog = prog_.get();
+  callback( prog, PC, Locals2 );
 
+  // ins_makelocal saves the caller's locals only when there were any, so the program-level frame
+  // at the bottom has no entry and upperLocals2 runs out there.
+  auto locals = upperLocals2.rbegin();
   for ( auto& call : ControlStack | std::views::reverse )
   {
-    callback( call.PC );
+    // A frame that entered an external call saved the program it was running.
+    if ( call.ExternalContext.has_value() )
+      prog = call.ExternalContext->Program.get();
+    BObjectRefVec* frame_locals = nullptr;
+    if ( locals != upperLocals2.rend() )
+      frame_locals = *locals++;
+    callback( prog, call.PC, frame_locals );
   }
 }

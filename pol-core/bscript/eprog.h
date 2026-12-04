@@ -190,6 +190,14 @@ public:
 
   std::string dbg_get_instruction( size_t atPC ) const;
 
+  // Loads the debug file on first use, so a frame from a program other than the one an executor
+  // started in can still be resolved.
+  bool has_debug_info( unsigned PC );
+
+  // Names of the first `count` locals in scope at `PC`; element i names local slot i. Empty when
+  // `PC` has no block, and nullptr for a slot the block table has no name for.
+  std::vector<const std::string*> local_var_names( unsigned PC, size_t count ) const;
+
   size_t sizeEstimate() const;
 
 private:

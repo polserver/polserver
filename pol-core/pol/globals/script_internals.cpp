@@ -3,6 +3,7 @@
 #include <iterator>
 #include <string.h>
 
+#include "bscript/executor.inl.h"
 #include "clib/logfacility.h"
 #include "clib/passert.h"
 #include "clib/scriptstatus.h"
@@ -443,62 +444,38 @@ bool ScriptScheduler::logScriptVariables( const std::string& name ) const
       ++i;
     }
     log += "Locals\n";
-    auto log_stack = [&]( const Bscript::EScriptProgram* frame_prog, unsigned PC,
-                          Bscript::BObjectRefVec* locals )
-    {
-      // Only the executor's current program is known to have its debug file loaded, and a PC
-      // from one program says nothing about another program's tables.
-      if ( const_cast<Bscript::EScriptProgram*>( frame_prog )->read_dbg_file( true ) != 0 ||
-           PC >= frame_prog->dbg_filenum.size() || PC >= frame_prog->dbg_ins_blocks.size() )
-      {
-        log += "  (no debug information)\n";
-        return;
-      }
-
-      fmt::format_to( std::back_inserter( log ), "  {}: {}\n",
-                      frame_prog->dbg_filenames[frame_prog->dbg_filenum[PC]],
-                      frame_prog->dbg_linenum[PC] );
-
-      // A frame at program level has no locals vector at all.
-      if ( locals == nullptr )
-        return;
-
-      unsigned block = frame_prog->dbg_ins_blocks[PC];
-      size_t left = locals->size();
-      while ( left )
-      {
-        while ( left <= frame_prog->blocks[block].parentvariables )
+    // Frames are numbered by their ControlStack index; the innermost one has no entry there.
+    auto stack_i = exec->ControlStack.size();
+    exec->walkCallStack(
+        [&]( Bscript::EScriptProgram* frame_prog, unsigned PC, Bscript::BObjectRefVec* locals )
         {
-          block = frame_prog->blocks[block].parentblockidx;
-        }
-        const Bscript::EPDbgBlock& progblock = frame_prog->blocks[block];
-        size_t varidx = left - 1 - progblock.parentvariables;
-        left--;
-        // varidx indexes the block's own names; the value lives at the frame-wide slot
-        Bscript::BObjectImp* ptr = ( *locals )[left]->impptr();
-        fmt::format_to( std::back_inserter( log ), "  {} ({}) {}\n",
-                        progblock.localvarnames[varidx], ptr->typeOf(), ptr->sizeEstimate() );
-      }
-    };
+          if ( stack_i < exec->ControlStack.size() )
+            fmt::format_to( std::back_inserter( log ), "Stack {}\n", stack_i );
+          --stack_i;
 
-    // Each frame's PC addresses the program that frame was running, not always this one.
-    const Bscript::EScriptProgram* frame_prog = prog;
-    log_stack( frame_prog, exec->PC, exec->Locals2 );
+          if ( !frame_prog->has_debug_info( PC ) )
+          {
+            log += "  (no debug information)\n";
+            return;
+          }
 
-    // upperLocals2 gains an entry only where there was a locals frame to save, so it can be
-    // shorter than the control stack. Walk the two together rather than by a shared index.
-    size_t locals_i = exec->upperLocals2.size();
-    for ( int stack_i = static_cast<int>( exec->ControlStack.size() ) - 1; stack_i >= 0; --stack_i )
-    {
-      const auto& rc = exec->ControlStack[stack_i];
-      if ( rc.ExternalContext.has_value() )
-        frame_prog = rc.ExternalContext->Program.get();
-      if ( locals_i == 0 )
-        break;
-      --locals_i;
-      fmt::format_to( std::back_inserter( log ), "Stack {}\n", stack_i );
-      log_stack( frame_prog, rc.PC, exec->upperLocals2[locals_i] );
-    }
+          fmt::format_to( std::back_inserter( log ), "  {}: {}\n",
+                          frame_prog->dbg_filenames[frame_prog->dbg_filenum[PC]],
+                          frame_prog->dbg_linenum[PC] );
+
+          // A frame at program level has no locals vector at all.
+          if ( locals == nullptr )
+            return;
+
+          auto names = frame_prog->local_var_names( PC, locals->size() );
+          for ( size_t slot = names.size(); slot-- > 0; )
+          {
+            Bscript::BObjectImp* ptr = ( *locals )[slot]->impptr();
+            fmt::format_to( std::back_inserter( log ), "  {} ({}) {}\n",
+                            names[slot] != nullptr ? *names[slot] : std::to_string( slot ),
+                            ptr->typeOf(), ptr->sizeEstimate() );
+          }
+        } );
   }
   auto path = MemoryUsage::reportPath( "vars-" + MemoryUsage::sanitizeForFilename( name ) );
   auto logf = OPEN_FLEXLOG( path.c_str(), false );

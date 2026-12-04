@@ -176,6 +176,49 @@ exported function test_stacktrace_options_parsing()
   return 1;
 endfunction
 
+// A function reference from another program runs on this executor with that program loaded. Each
+// frame has to be resolved against the program it runs in: the caller's PC indexes this file's
+// line table, not the callee's.
+exported function test_stacktrace_external()
+  var helper := Start_Script( ":testmisc:stacktrace_ext", GetPid() );
+  if ( !helper )
+    return ret_error( $"Could not start stacktrace_ext: {helper}" );
+  endif
+
+  var ev := Wait_For_Event( TIMEOUT_SEC * 5 );
+  if ( !ev )
+    helper.kill();
+    return ret_error( "stacktrace_ext sent no function reference" );
+  endif
+  // Through a variable: `ev.fn( ... )` would be a method call on the struct.
+  var fn := ev.fn;
+
+  var frames := fn( "array" );
+  var text := fn( "string" );
+  helper.SendEvent( 1 );
+
+  if ( frames.size() < 2 )
+    return ret_error( $"Expected at least two frames, got {frames}" );
+  endif
+
+  var inner := frames[1];
+  var outer := frames[2];
+  if ( inner.name != "ext_frame" || !inner.file.find( "stacktrace_ext.src" ) )
+    return ret_error( $"Innermost frame should be ext_frame in stacktrace_ext.src, got {inner}" );
+  endif
+  if ( outer.name != "test_stacktrace_external" || !outer.file.find( "test_stacktrace.src" ) )
+    return ret_error( $"Calling frame should be test_stacktrace_external in test_stacktrace.src, got {outer}" );
+  endif
+
+  var ext_pos := text.find( "stacktrace_ext.src" );
+  var caller_pos := text.find( "test_stacktrace.src" );
+  if ( !ext_pos || !caller_pos || ext_pos >= caller_pos )
+    return ret_error( $"String stack should name stacktrace_ext.src, then test_stacktrace.src:\n{text}" );
+  endif
+
+  return 1;
+endfunction
+
 function outer_frame( format )
   return inner_frame( format );
 endfunction
