@@ -3590,9 +3590,17 @@ void Executor::ins_functor( const Instruction& ins )
   const auto& ep_funcref = prog_->function_references[funcref_index];
 
   int capture_count = ep_funcref.capture_count;
+  if ( capture_count > 0 && ValueStack.size() < static_cast<size_t>( capture_count ) )
+  {
+    POLLOG_ERRORLN(
+        "Fatal error: function reference needs {} captures, value stack holds {}! ({},PC={}){}",
+        capture_count, ValueStack.size(), prog_->name, PC, script_stack_block() );
+    seterror( true );
+    return;
+  }
 
   auto captures = ValueStackCont();
-  while ( capture_count > 0 && !ValueStack.empty() )
+  while ( capture_count > 0 )
   {
     captures.push_back( ValueStack.back() );
     ValueStack.pop_back();
