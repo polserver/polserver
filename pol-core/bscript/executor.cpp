@@ -105,6 +105,17 @@ size_t ExecutorDebugEnvironment::sizeEstimate() const
   return size;
 }
 
+namespace
+{
+// The source line at `ex`'s PC, or ~0u where the program has no line for it. During an external
+// call the program is not the one the debugger attached to, and its .dbg may not be loaded.
+unsigned current_line( const Executor& ex )
+{
+  const EScriptProgram* prog = ex.prog();
+  return ex.PC < prog->dbg_linenum.size() ? prog->dbg_linenum[ex.PC] : ~0u;
+}
+}  // namespace
+
 bool ExecutorDebugEnvironment::on_instruction( Executor& ex )
 {
   switch ( debug_state )
@@ -141,15 +152,17 @@ bool ExecutorDebugEnvironment::on_instruction( Executor& ex )
   }
   case ( ExecutorDebugState::STEP_OVER ):
   {
-    break_on_linechange_from = { ex.prog()->dbg_linenum[ex.PC], ex.ControlStack.size() };
+    break_on_linechange_from = { current_line( ex ), ex.ControlStack.size() };
     debug_state = ExecutorDebugState::STEPPING_OVER;
     break;
   }
   case ( ExecutorDebugState::STEPPING_OVER ):
   {
+    // An instruction with no line is not a line change: stepping runs on to one that has a line.
+    const unsigned line = current_line( ex );
     if ( ex.ControlStack.size() < break_on_linechange_from.control ||
-         ( ex.ControlStack.size() == break_on_linechange_from.control &&
-           ex.prog()->dbg_linenum[ex.PC] != break_on_linechange_from.line ) )
+         ( ex.ControlStack.size() == break_on_linechange_from.control && line != ~0u &&
+           line != break_on_linechange_from.line ) )
     {
       debug_state = ExecutorDebugState::ATTACHED;
       break_on_linechange_from = { ~0u, ~0u };
