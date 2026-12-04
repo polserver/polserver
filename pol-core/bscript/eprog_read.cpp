@@ -504,7 +504,19 @@ int EScriptProgram::read_dbg_file( bool quiet )
 {
   if ( debug_loaded )
     return 0;
+  if ( debug_load_failed )
+    return -1;
 
+  // Stack traces ask once per frame, and a shard without .dbg files writes one with almost every
+  // error. Without this each of them would open the file again.
+  int res = load_dbg_file( quiet );
+  if ( res != 0 )
+    debug_load_failed = true;
+  return res;
+}
+
+int EScriptProgram::load_dbg_file( bool quiet )
+{
   std::string mname = name;
   mname.replace( mname.size() - 3, 3, "dbg" );
   FILE* fp = fopen( mname.c_str(), "rb" );

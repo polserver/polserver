@@ -65,8 +65,8 @@ std::string EScriptProgram::dbg_get_instruction( size_t atPC ) const
 
 bool EScriptProgram::has_debug_info( unsigned PC )
 {
-  // read_dbg_file() loads once and reports success ever after, so this is a lookup after the
-  // first call.
+  // read_dbg_file() tries the file once and remembers the outcome, so this is a lookup after
+  // the first call.
   if ( read_dbg_file( true ) != 0 )
     return false;
 

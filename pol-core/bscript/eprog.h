@@ -155,6 +155,8 @@ public:
   void dump( std::ostream& os );
   void dump_casejmp( std::ostream& os, const Token& token );
   int read( const char* fname );
+  // Loads the .dbg once. A failure is remembered too, so a later call neither opens the file
+  // again nor repeats the error message.
   int read_dbg_file( bool quiet = false );
   int read_progdef_hdr( FILE* fp );
   int read_module( FILE* fp );
@@ -201,6 +203,9 @@ public:
   size_t sizeEstimate() const;
 
 private:
+  int load_dbg_file( bool quiet );
+  bool debug_load_failed = false;
+
   ~EScriptProgram() override;
   friend class ref_ptr<EScriptProgram>;
 };
