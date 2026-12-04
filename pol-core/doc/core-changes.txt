@@ -6,6 +6,11 @@
            names for frames inside a function belonging to another script.
      Note: a stack frame in a script whose debug information is not available is now listed
            without a source location instead of one taken from the wrong script.
+    Fixed: script stack traces, in error log messages and from script.stacktrace(), showed the
+           wrong source file and line for frames that had called a function belonging to
+           another script.
+    Fixed: the debugger's stacktrace command could crash the shard while the script was halted
+           inside a function, and its localvars command while it was halted outside one.
     Fixed: PolCore().log_script_memory() and PolCore().log_script_variables() could crash the
            shard while reporting on a script currently running outside any function.
     Fixed: a script that exceeded the maximum call depth while running inside another script's

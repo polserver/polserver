@@ -14,6 +14,11 @@ names while execution was inside a function belonging to another script.</change
 names for frames inside a function belonging to another script.</change>
 			<change type="Note">a stack frame in a script whose debug information is not available is now listed<br/>
 without a source location instead of one taken from the wrong script.</change>
+			<change type="Fixed">script stack traces, in error log messages and from script.stacktrace(), showed the<br/>
+wrong source file and line for frames that had called a function belonging to<br/>
+another script.</change>
+			<change type="Fixed">the debugger's stacktrace command could crash the shard while the script was halted<br/>
+inside a function, and its localvars command while it was halted outside one.</change>
 			<change type="Fixed">PolCore().log_script_memory() and PolCore().log_script_variables() could crash the<br/>
 shard while reporting on a script currently running outside any function.</change>
 			<change type="Fixed">a script that exceeded the maximum call depth while running inside another script's<br/>
