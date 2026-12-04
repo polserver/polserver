@@ -1,8 +1,13 @@
+#ifndef BSCRIPT_EXECUTOR_INL_H
+#define BSCRIPT_EXECUTOR_INL_H
+
 #include "bscript/bcontinuation.h"
 #include "bscript/berror.h"
 #include "bscript/bfuncref.h"
 #include "bscript/bobject.h"
 #include "bscript/buninit.h"
+#include "bscript/eprog.h"
+#include "bscript/executor.h"
 
 #include <ranges>
 
@@ -90,3 +95,5 @@ inline void Pol::Bscript::Executor::walkCallStack( Callback&& callback )
     callback( prog, call.PC, frame_locals );
   }
 }
+
+#endif
