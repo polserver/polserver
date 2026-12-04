@@ -31,6 +31,13 @@ public:
   static void initGlobalExceptionCatching();
 
   /**
+   * @brief Gives the calling thread a stack for its signal handlers (Linux), so a stack
+   * overflow on it still reaches the crash report. Repeat calls on one thread do nothing, and
+   * the stack is freed when the thread exits.
+   */
+  static void installThreadSignalStack();
+
+  /**
    * @brief Renders the fixed part of the crash report into storage a signal handler may read.
    *
    * The handler cannot call anything that allocates, so the executable name, the build details

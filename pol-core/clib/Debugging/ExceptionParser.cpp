@@ -432,41 +432,76 @@ constexpr int STACK_TRACE_WAIT_MS = 2000;
 constexpr size_t ALT_STACK_SIZE = 512 * 1024;
 
 /**
- * Gives this thread a stack for its signal handlers to run on.
+ * A stack for one thread's signal handlers to run on.
  *
- * A stack-overflow SIGSEGV has no room left on the thread's own stack, so without this the
- * handler faults again and the shard dies with nothing printed. sigaltstack is per-thread and
- * only the caller gets one; a thread without one runs its handlers on its own stack, which is
- * what every thread did before.
+ * A stack-overflow SIGSEGV has no room left on the thread's own stack, so without one the
+ * handler faults again and the shard dies with nothing printed. sigaltstack is per-thread, so
+ * every thread installs its own, and the thread_local below frees it when the thread exits.
  */
-void installAlternateSignalStack()
+class AlternateSignalStack
 {
-  const size_t page = static_cast<size_t>( getpagesize() );
-  size_t size = ALT_STACK_SIZE;
-  if ( size < static_cast<size_t>( SIGSTKSZ ) )
-    size = static_cast<size_t>( SIGSTKSZ );
-  size = ( size + page - 1 ) / page * page;
+public:
+  AlternateSignalStack() = default;
+  AlternateSignalStack( const AlternateSignalStack& ) = delete;
+  AlternateSignalStack& operator=( const AlternateSignalStack& ) = delete;
 
-  // mmap: no false positives for leak, plus guardpages to get SIGSEGV on memory overwrites
-  void* mem =
-      mmap( nullptr, size + 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0 );
-  if ( mem == MAP_FAILED )
+  ~AlternateSignalStack()
   {
-    raw_write( "Could not allocate the signal handler stack; a stack overflow will not report\n" );
-    return;
+    if ( mem_ == nullptr )
+      return;
+    // Unregistered before the unmap, or a late signal would run on freed memory.
+    stack_t disable{};
+    disable.ss_flags = SS_DISABLE;
+    sigaltstack( &disable, nullptr );
+    munmap( mem_, mapped_ );
   }
 
-  char* base = static_cast<char*>( mem );
-  mprotect( base, page, PROT_NONE );
-  mprotect( base + page + size, page, PROT_NONE );
+  void install()
+  {
+    if ( mem_ != nullptr )
+      return;
 
-  stack_t tStack;
-  tStack.ss_sp = base + page;
-  tStack.ss_size = size;
-  tStack.ss_flags = 0;
-  if ( sigaltstack( &tStack, nullptr ) == -1 )
-    raw_write( "Could not set the signal handler stack; a stack overflow will not report\n" );
-}
+    const size_t page = static_cast<size_t>( getpagesize() );
+    size_t size = ALT_STACK_SIZE;
+    if ( size < static_cast<size_t>( SIGSTKSZ ) )
+      size = static_cast<size_t>( SIGSTKSZ );
+    size = ( size + page - 1 ) / page * page;
+
+    // mmap: no false positives for leak, plus guardpages to get SIGSEGV on memory overwrites.
+    // The pages are only reserved until a handler touches them.
+    const size_t mapped = size + 2 * page;
+    void* mem = mmap( nullptr, mapped, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0 );
+    if ( mem == MAP_FAILED )
+    {
+      raw_write(
+          "Could not allocate the signal handler stack; a stack overflow will not report\n" );
+      return;
+    }
+
+    char* base = static_cast<char*>( mem );
+    mprotect( base, page, PROT_NONE );
+    mprotect( base + page + size, page, PROT_NONE );
+
+    stack_t tStack;
+    tStack.ss_sp = base + page;
+    tStack.ss_size = size;
+    tStack.ss_flags = 0;
+    if ( sigaltstack( &tStack, nullptr ) == -1 )
+    {
+      raw_write( "Could not set the signal handler stack; a stack overflow will not report\n" );
+      munmap( mem, mapped );
+      return;
+    }
+    mem_ = mem;
+    mapped_ = mapped;
+  }
+
+private:
+  void* mem_ = nullptr;
+  size_t mapped_ = 0;
+};
+
+thread_local AlternateSignalStack t_signal_stack;
 }  // namespace
 
 static void handleSignalLinux( int signal, siginfo_t* signalInfo, void* arg )
@@ -571,15 +606,16 @@ void ExceptionParser::initGlobalExceptionCatching()
   preRenderCrashReport();
 
   // Before sigaction: a handler asking for the alternate stack has to find one already there.
-  installAlternateSignalStack();
+  // Other threads install theirs when they register with ThreadMap.
+  installThreadSignalStack();
 
   struct sigaction sigAction;
 
   memset( &sigAction, 0, sizeof( sigAction ) );
   sigemptyset( &sigAction.sa_mask );
   sigAction.sa_sigaction = handleSignalLinux;
-  // SA_ONSTACK, or the alternate stack above is never used and a stack overflow prints nothing.
-  // It is ignored on threads that have no alternate stack, which is the rest of them.
+  // SA_ONSTACK, or the alternate stack is never used and a stack overflow prints nothing. A
+  // thread that has none, such as one started before this ran, uses its own stack.
   sigAction.sa_flags = SA_SIGINFO | SA_ONSTACK;
   sigaction( SIGINT, &sigAction, nullptr );
   sigaction( SIGTERM, &sigAction, nullptr );
@@ -593,9 +629,16 @@ void ExceptionParser::initGlobalExceptionCatching()
   sigAction.sa_sigaction = handleStackTraceRequestLinux;
   sigaction( SIGUSR1, &sigAction, nullptr );
 }
+
+void ExceptionParser::installThreadSignalStack()
+{
+  t_signal_stack.install();
+}
 #else  // _WIN32 || Apple
 
 void ExceptionParser::logAllStackTraces() {}
+
+void ExceptionParser::installThreadSignalStack() {}
 
 void ExceptionParser::initGlobalExceptionCatching()
 {

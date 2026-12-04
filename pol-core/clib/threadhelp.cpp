@@ -335,12 +335,14 @@ void ThreadMap::Register( size_t pid, const std::string& name )
 {
   // Every caller registers the thread it is running on -- the Windows branch
   // below already relies on that, duplicating GetCurrentThread() rather than a
-  // handle derived from pid -- so these name the caller. Done before taking the
-  // lock: neither has anything to do with the map, and one is a syscall.
+  // handle derived from pid -- so these set up the caller. Done before taking the
+  // lock: none of them has anything to do with the map, and two are syscalls.
   set_os_thread_name( name );
   const size_t copied = std::min( name.size(), sizeof( tls_thread_name ) - 1 );
   std::memcpy( tls_thread_name, name.data(), copied );
   tls_thread_name[copied] = '\0';
+  // A stack of its own for the crash handler, so a stack overflow here still gets a report.
+  Clib::ExceptionParser::installThreadSignalStack();
 
   Clib::SpinLockGuard guard( _spinlock );
   _contents.insert( std::make_pair( pid, name ) );
