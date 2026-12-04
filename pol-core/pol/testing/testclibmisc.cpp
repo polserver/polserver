@@ -3,10 +3,12 @@
  * @par History
  */
 
+#include <atomic>
 #include <cstdint>
 #include <exception>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <fmt/format.h>
@@ -16,14 +18,15 @@
 #include "clib/filecont.h"
 #include "clib/fileutil.h"
 #include "clib/passert.h"
+#include "clib/scriptstatus.h"
 #include "clib/streamsaver.h"
 #include "clib/strset.h"
 #include "clib/timer.h"
 #include "pol/testing/testenv.h"
 
 // The small clib classes that only the core's own C++ uses, so no script or shard test can reach
-// them: BinaryFile, OnlineStatistics, StringSet, FileContents, StreamWriter, Timer, and the
-// assertion handler itself.
+// them: BinaryFile, OnlineStatistics, StringSet, FileContents, StreamWriter, Timer, ScriptStatus
+// and the assertion handler itself.
 
 namespace Pol::Testing
 {
@@ -467,6 +470,99 @@ void test_passert()
       std::string( "Assertion Failed: 1 == 2 (because), testclibmisc.cpp, line 2" ),
       "a failed assertion carries its reason" );
 }
+// The crash handler reads ScriptStatus with snapshot_raw(), which must never return a name torn
+// between two writes: a report naming a script that does not exist sends the reader nowhere.
+void test_scriptstatus()
+{
+  auto raw = []( const Clib::ScriptStatus& status, std::size_t size )
+  {
+    char buffer[256];
+    unsigned pc = 0;
+    status.snapshot_raw( buffer, size, pc );
+    return fmt::format( "{} {}", buffer, pc );
+  };
+
+  UnitTest(
+      [&]()
+      {
+        Clib::ScriptStatus status;
+        return raw( status, 128 );
+      },
+      std::string( "(none) 0" ), "ScriptStatus names no script before the first one runs" );
+
+  UnitTest(
+      [&]()
+      {
+        Clib::ScriptStatus status;
+        status.set_script( "testpkgs/misc/foo.ecl" );
+        status.set_pc( 42 );
+        return raw( status, 128 );
+      },
+      std::string( "testpkgs/misc/foo.ecl 42" ), "ScriptStatus reports the name and PC set" );
+
+  UnitTest(
+      [&]()
+      {
+        Clib::ScriptStatus status;
+        status.set_script( "testpkgs/misc/foo.ecl" );
+        return raw( status, 5 );
+      },
+      std::string( "test 0" ), "ScriptStatus truncates the name to the caller's buffer" );
+
+  UnitTest(
+      []()
+      {
+        Clib::ScriptStatus status;
+        status.set_script( std::string( 300, 'x' ) );
+        std::string name;
+        unsigned pc = 0;
+        status.snapshot( name, pc );
+        return name.size();
+      },
+      static_cast<std::size_t>( 127 ), "ScriptStatus keeps at most 127 characters of a name" );
+
+  UnitTest(
+      [&]()
+      {
+        Clib::ScriptStatus status;
+        status.set_script( "shorter" );
+        status.set_script( "a much longer name" );
+        status.set_script( "short" );
+        return raw( status, 128 );
+      },
+      std::string( "short 0" ), "ScriptStatus ends a shorter name where it was written" );
+
+  UnitTest(
+      []()
+      {
+        Clib::ScriptStatus status;
+        const std::string a( 100, 'a' );
+        const std::string b( 100, 'b' );
+        status.set_script( a );
+        std::atomic<bool> done{ false };
+        std::thread writer(
+            [&]()
+            {
+              for ( int i = 0; i < 20000; ++i )
+                status.set_script( i % 2 ? a : b );
+              done = true;
+            } );
+        int torn = 0;
+        char buffer[128];
+        unsigned pc = 0;
+        while ( !done )
+        {
+          status.snapshot_raw( buffer, sizeof buffer, pc );
+          const std::string name( buffer );
+          if ( name != a && name != b && name != "(unavailable)" )
+            ++torn;
+        }
+        writer.join();
+        return torn;
+      },
+      0, "ScriptStatus never hands a reader a name torn between two writes" );
+}
+
 }  // namespace
 
 void clibmisc_test()
@@ -480,6 +576,7 @@ void clibmisc_test()
   test_filecontents();
   test_streamwriter();
   test_timer();
+  test_scriptstatus();
   test_passert();
 }
 }  // namespace Pol::Testing

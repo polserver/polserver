@@ -8,6 +8,7 @@
 #define CLIB_SCRIPTSTATUS_H
 
 #include <atomic>
+#include <cstddef>
 #include <mutex>
 #include <string>
 
@@ -23,10 +24,11 @@ namespace Pol::Clib
  * current at the same instant.
  *
  * The readers must never block: a shard that is stuck is exactly when the watchdog runs, and
- * a crash report must not deadlock against the thread that crashed. So the name is taken with
- * try_lock and the reader settles for no name at all rather than waiting. The write side is a
- * fixed-buffer copy taken once per script switch, which is cheaper than the std::string
- * assignment it replaces.
+ * a crash report must not deadlock against the thread that crashed. So the name sits behind a
+ * sequence counter rather than a lock. A reader that overlaps a write settles for no name at
+ * all rather than waiting, and touches no lock, which also makes it usable from a signal
+ * handler. Writers still serialize on a mutex among themselves. The write side is a
+ * fixed-buffer copy taken once per script switch.
  *
  * There is only one instance, so a script running off the scripts thread -- a client i/o
  * thread running a logoff test or a syshook -- overwrites the scripts thread's value and a
@@ -50,8 +52,8 @@ public:
   /**
    * The same snapshot into a caller-provided buffer, for a crash handler.
    *
-   * Allocates nothing and blocks on nothing, so it is usable from a signal handler; the
-   * try_lock is the same one snapshot() takes and can likewise come away with no name.
+   * Allocates nothing and takes no lock, so it is usable from a signal handler. Like
+   * snapshot(), it comes away with no name if a write is in progress.
    * @param name receives a NUL-terminated name, never an empty string.
    * @param name_size the size of that buffer, which must not be zero.
    * @param pc always receives the current PC.
@@ -62,8 +64,16 @@ public:
   std::string script_name() const;
 
 private:
-  mutable std::mutex name_mutex_;
-  char name_[128] = {};
+  static constexpr std::size_t NAME_SIZE = 128;
+
+  /// Copies the name into `out` (NUL-terminated, possibly empty). False if a write overlapped.
+  bool read_name( char* out, std::size_t out_size ) const;
+
+  std::mutex write_mutex_;
+  // Odd while a write is in progress. The name is per-character atomics so that a reader
+  // racing a writer is defined behaviour; the counter tells it to discard what it read.
+  std::atomic<unsigned> seq_{ 0 };
+  std::atomic<char> name_[NAME_SIZE] = {};
   std::atomic<unsigned> pc_{ 0 };
 };
 
