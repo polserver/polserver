@@ -155,6 +155,7 @@ PreRendered g_build_target;
 
 ///////////////////////////////////////////////////////////////////////////////
 
+#if !defined( _WIN32 ) && !defined( __APPLE__ )
 // The numbers are the ones a Linux shard reports; they are not all the same on every
 // platform, but this table is only ever fed a signal this process handled.
 struct SignalNames
@@ -199,14 +200,6 @@ const SignalNames& describeSignal( int signal )
   return unknown;
 }
 
-void getSignalDescription( int signal, string& signalName, string& signalDescription )
-{
-  const SignalNames& entry = describeSignal( signal );
-  signalName = entry.name;
-  signalDescription = entry.description;
-}
-
-#if !defined( _WIN32 ) && !defined( __APPLE__ )
 void logExceptionSignal( int signal )
 {
   const SignalNames& entry = describeSignal( signal );
@@ -282,6 +275,7 @@ string getCompilerVersion()
 }
 }  // namespace
 
+#if !defined( _WIN32 ) && !defined( __APPLE__ )
 namespace
 {
 // The script this thread was last known to be running, for a report to print beside its
@@ -299,6 +293,7 @@ std::string last_script_line()
   return fmt::format( "Last Script: {} PC: {}", name, pc );
 }
 }  // namespace
+#endif
 
 void ExceptionParser::registerWorldLockOwner( const std::atomic<size_t>* owner )
 {
