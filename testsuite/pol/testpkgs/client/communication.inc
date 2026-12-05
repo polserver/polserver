@@ -179,6 +179,7 @@ const EVT_DISCONNECTED := "disconnected";
 // The answer to the "delete_char" todo: "names" is the character list sent back after the
 // delete, or uninit with "reason" the 0x82 code of the refusal.
 const EVT_CHAR_DELETED := "char_deleted";
+const EVT_HEALTH_BAR := "health_bar";
 const LOGIN_DENIED_CHAR_IN_USE := 1;
 const LOGIN_DENIED_MISC := 6;
 const EVT_BOOK_PAGE := "book_page";

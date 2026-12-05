@@ -1,0 +1,10 @@
+use os;
+use uo;
+
+// WalkOnScript of item 0x400030: tells the test that set #WalkOnPid who walked onto it.
+program walkon_report( who, item )
+  var pid := GetObjProperty( who, "#WalkOnPid" );
+  if ( pid )
+    GetProcess( pid ).SendEvent( struct{ type := "walkon", who := who, item := item } );
+  endif
+endprogram

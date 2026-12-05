@@ -1320,7 +1320,8 @@ class Client:
     elif isinstance(pkt, packets.ApproveDropItemPacket):
       self.brain.event(brain.Event(brain.Event.EVT_DROP_APPROVED))
     elif isinstance(pkt, packets.HealthBarStatusUpdate):
-      pass
+      self.brain.event(brain.Event(brain.Event.EVT_HEALTH_BAR, serial=pkt.serial,
+          color=pkt.color, flags=pkt.flags))
     elif isinstance(pkt, packets.StatusBarInfoPacket):
       self.handleStatusBar(pkt)
     elif isinstance(pkt, (packets.CompressedGumpPacket, packets.SendGumpDialogPacket)):

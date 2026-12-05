@@ -1,0 +1,17 @@
+use os;
+use uo;
+
+// The Ouch hook is global, so it only reports for a character whose #OuchPid cprop names the
+// test waiting for it.
+program ouchhook()
+  return 1;
+endprogram
+
+exported function OuchHook( who, lastx, lasty, lastz )
+  var pid := GetObjProperty( who, "#OuchPid" );
+  if ( pid )
+    GetProcess( pid ).SendEvent( struct{ type := "ouch", who := who, lastx := lastx,
+                                         lasty := lasty, lastz := lastz } );
+  endif
+  return 1;
+endfunction

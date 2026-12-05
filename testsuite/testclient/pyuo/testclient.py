@@ -1109,6 +1109,10 @@ class PolServer:
         res['serial']=ev.serial
       if ev.msg is not None:
         res['msg']=ev.msg
+    elif ev.type==Event.EVT_HEALTH_BAR:
+      res['serial']=ev.serial
+      res['color']=ev.color
+      res['flags']=ev.flags
     elif ev.type==Event.EVT_STATUS_BAR:
       res['serial']=ev.serial
       res['name']=ev.name
