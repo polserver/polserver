@@ -598,6 +598,8 @@ class StatusBarInfoPacket(Packet):
     self.maxhp = self.dushort()
     self.canrename = self.duchar()
     flag = self.duchar()
+    # which of the statbar forms this is, from 1 for the oldest to 6
+    self.flag = flag
     if flag == 0:
       return
     ## Sex and race: 0 = Human Male, 1 = Human female, 2 = Elf Male, 3 = Elf Female
@@ -683,9 +685,11 @@ class ObjectInfoPacket(Packet):
 
   def decodeChild(self):
     self.length = self.dushort()
-    self.serial = self.duint()
+    serial = self.duint()
     self.graphic = self.dushort()
-    if self.serial & 0x80000000:
+    # the top bit only says an amount follows, and is not part of the serial
+    self.serial = serial & 0x7FFFFFFF
+    if serial & 0x80000000:
       self.count = self.dushort()
     else:
       self.count = None
@@ -1175,6 +1179,20 @@ class CreateCharacterPacket(Packet):
     self.eushort(0x0000)   # pants color
 
 
+class CreateCharacter70160Packet(CreateCharacterPacket):
+  ''' The create request of 7.0.16 and later clients: 0x00 with a fourth skill
+
+  The skill values sum to 120 instead of 100. A skill number of 0xff with a profession
+  set is how newer clients send a skill their prof.txt no longer names.
+  '''
+
+  cmd = 0xf8
+  length = 106
+
+  def fill(self, name, slot, skills=((1, 50), (2, 50), (3, 20), (4, 0)), **kwargs):
+    super().fill(name, slot, skills=skills, **kwargs)
+
+
 class SetWeatherPacket(Packet):
   ''' Sets Weather '''
 
@@ -1659,6 +1677,26 @@ class ConnectToGameServerPacket(Packet):
     self.ip = self.dip()
     self.port = self.dushort()
     self.key = self.duint()
+
+
+class DeleteCharacterPacket(Packet):
+  ''' Asks the game server to delete a character, from the character list '''
+
+  cmd = 0x83
+  length = 39
+
+  def fill(self, password, slot):
+    '''!
+    @param password string: the account password, which the core does not check again
+    @param slot int: the 0-based character slot
+    '''
+    self.password = password
+    self.slot = slot
+
+  def encodeChild(self):
+    self.estring(self.password, 30)
+    self.euint(self.slot)
+    self.eip('127.0.0.1')
 
 
 class GameServerLoginPacket(Packet):
@@ -2242,6 +2280,8 @@ class GeneralInfoPacket(Packet):
   SUB_CUSTOMHOUSE = 0x20
   ## Boat movement
   SUB_BOATMOVE = 0x33
+  ## The damage a client before 4.0.7.0 is told about, in place of the 0x0B
+  SUB_DAMAGE = 0x22
   ## Result of the character race changer gump
   SUB_RACECHANGER = 0x2a
 
@@ -2624,6 +2664,12 @@ class GeneralInfoPacket(Packet):
       self.direction = self.duchar()
       self.duchar() # direction is repeated
       self.speed = self.duchar()
+
+    elif self.sub == self.SUB_DAMAGE:
+      self.duchar() # always 1
+      self.serial = self.duint()
+      # one byte only: the core sends 0xFF for anything above
+      self.damage = self.duchar()
 
     else:
       raise NotImplementedError("Subcommand 0x%0.2X not implemented yet." % self.sub)

@@ -796,14 +796,38 @@ class Client:
     return pkt.chars
 
   @status('loggedin')
-  async def createCharacter(self, name, idx, **kwargs):
-    ''' Creates a character in the given slot and enters the game with it '''
+  async def createCharacter(self, name, idx, packet=None, **kwargs):
+    '''! Creates a character in the given slot and enters the game with it
+    @param packet str: "f8" for the 7.0.16+ request with four skills, else the 0x00 one
+    '''
     self.log.info('creating character #%d %s', idx, name)
-    po = packets.CreateCharacterPacket()
+    if packet == 'f8':
+      po = packets.CreateCharacter70160Packet()
+    else:
+      po = packets.CreateCharacterPacket()
     po.fill(name, idx, **kwargs)
     self.queue(po)
 
     self.status = 'game'
+
+  @status('loggedin')
+  async def deleteCharacter(self, idx, password):
+    '''! Deletes a character from the character list
+    @return list of the character names the server sends back
+    @throws LoginDeniedError when the server refuses
+    '''
+    self.log.info('deleting character #%d', idx)
+    po = packets.DeleteCharacterPacket()
+    po.fill(password, idx)
+    self.queue(po)
+    # the list comes again as at login, after the features packet
+    while True:
+      pkt = await self.receive((packets.CharactersPacket, packets.LoginDeniedPacket,
+                                packets.EnableFeaturesPacket))
+      if isinstance(pkt, packets.LoginDeniedPacket):
+        raise LoginDeniedError(pkt.reason)
+      if isinstance(pkt, packets.CharactersPacket):
+        return [c['name'] for c in pkt.chars]
 
   @status('loggedin')
   async def selectCharacter(self, name, idx):
@@ -1249,7 +1273,7 @@ class Client:
     elif isinstance(pkt, packets.DamagePacket):
       assert self.lc
       self.brain.event(brain.Event(brain.Event.EVT_DAMAGE, serial=pkt.serial,
-          damage=pkt.damage))
+          damage=pkt.damage, cmd=pkt.cmd))
 
     elif isinstance(pkt, packets.BuffPacket):
       assert self.lc
@@ -1327,7 +1351,7 @@ class Client:
       # up, because the interesting case is exactly the one we may not be holding: something in a
       # container that stands nowhere.
       self.brain.event(brain.Event(brain.Event.EVT_OBJ_REVISION,
-        serial = pkt.serial, revision = pkt.revision))
+        serial = pkt.serial, revision = pkt.revision, cmd = pkt.cmd))
     elif isinstance(pkt, packets.AOSTooltipPacket):
       self.brain.event(brain.Event(brain.Event.EVT_AOS_TOOLTIP, serial = pkt.serial, text=pkt.text))
 
@@ -1536,7 +1560,7 @@ class Client:
       # silent, so nothing could tell a re-send apart from never having been sent.
       # UpdateItem() is exactly that re-send.
       self.brain.event(brain.Event(brain.Event.EVT_REFRESH_OBJ, serial=pkt.serial,
-          graphic=pkt.graphic, color=self.objects[pkt.serial].color))
+          graphic=pkt.graphic, color=self.objects[pkt.serial].color, cmd=pkt.cmd))
     else:
       item = Item(self, pkt)
       if not self.player.inRange(item):
@@ -1553,7 +1577,7 @@ class Client:
       self.objects[item.serial] = item
       if not self.disable_item_logging:
         self.brain.event(brain.Event(brain.Event.EVT_NEW_ITEM, item=item, pos=[item.x,item.y,item.z,item.facing],
-                                     playerpos=[self.player.x,self.player.y,self.player.z]))
+                                     playerpos=[self.player.x,self.player.y,self.player.z], cmd=pkt.cmd))
 
   @status('game')
   @logincomplete
@@ -1719,7 +1743,7 @@ class Client:
         mob.maxmana = pkt.maxmana
     # TODO rest..
     self.brain.event(brain.Event(brain.Event.EVT_STATUS_BAR, serial=pkt.serial,
-      name=pkt.name, hp=pkt.hp, maxhp=pkt.maxhp))
+      name=pkt.name, hp=pkt.hp, maxhp=pkt.maxhp, flag=pkt.flag))
 
   @status('game')
   def handleGeneralInfoPacket(self, pkt):
@@ -1758,6 +1782,13 @@ class Client:
     elif pkt.sub == packets.GeneralInfoPacket.SUB_CLOSEWINDOW:
       self.brain.event(brain.Event(brain.Event.EVT_CLOSE_WINDOW,
         windowtype=pkt.windowtype, serial=pkt.serial))
+    elif pkt.sub == packets.GeneralInfoPacket.SUB_DAMAGE:
+      self.brain.event(brain.Event(brain.Event.EVT_DAMAGE, serial=pkt.serial,
+          damage=pkt.damage, cmd=pkt.cmd))
+    elif pkt.sub == packets.GeneralInfoPacket.SUB_MEGACLILOC:
+      # the revision of a tooltip, as a client before 5.0.0.0 is told it instead of the 0xDC
+      self.brain.event(brain.Event(brain.Event.EVT_OBJ_REVISION,
+        serial = pkt.serial, revision = pkt.revision, cmd = pkt.cmd))
     elif pkt.sub == packets.GeneralInfoPacket.SUB_RACECHANGER:
       # The server offering the race changer. Nothing is blocked on it - the answer is a
       # race_change todo whenever the test is ready to send one.
