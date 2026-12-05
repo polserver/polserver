@@ -552,8 +552,11 @@ class DropItemPacket(Packet):
   cmd = 0x08
   length = 15
 
-  def fill(self, serial, x, y, z, dropped_on_serial):
+  def fill(self, serial, x, y, z, dropped_on_serial, v1=False):
     self.type = type
+    # Clients before 6.0.1.7 send the 14-byte form, without the grid index
+    self.v1 = v1
+    self.length = 14 if v1 else 15
     self.serial = serial
     # The coordinates go out unsigned, so -1 and 0xFFFF are the same thing: the
     # "dropped on an object rather than on the ground" marker, which is how an
@@ -568,7 +571,8 @@ class DropItemPacket(Packet):
     self.eushort(self.x)
     self.eushort(self.y)
     self.eschar(self.z)
-    self.euchar(0) #  Backpack grid index
+    if not self.v1:
+      self.euchar(0) #  Backpack grid index
     self.euint(self.dropped_on_serial)
 
   def decodeChild(self):

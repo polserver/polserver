@@ -213,6 +213,49 @@ exported function drop_no_drop_item_refused( resmgn )
   return 1;
 endfunction
 
+// The drop path checks war mode on both sides, like SecureTradeWin(), and tells the dropper why.
+exported function drop_refuses_warmode( resmgn )
+  close_trades();
+
+  var res := resmgn.UpdateConfiguration( struct{ AllowSecureTradingInWarMode := 0 } );
+  if ( !res )
+    return res;
+  endif
+
+  res := set_warmode( 1, 1 );
+  if ( res )
+    res := drop_trade_refused( resmgn, "You cannot trade with someone in war mode." );
+  endif
+  var peace := set_warmode( 1, 0 );
+  if ( !res )
+    return res;
+  elseif ( !peace )
+    return peace;
+  endif
+
+  res := set_warmode( 0, 1 );
+  if ( res )
+    res := drop_trade_refused( resmgn, "You cannot trade while in war mode." );
+  endif
+  peace := set_warmode( 0, 0 );
+  if ( !res )
+    return res;
+  endif
+  return peace;
+endfunction
+
+// A drop onto a player who is already trading does not open a second window for them.
+exported function drop_refuses_partner_trading( resmgn )
+  var res := open_trade();
+  if ( !res )
+    return res;
+  endif
+  res := drop_trade_refused( resmgn, "That person is already involved in a trade.",
+                             expect_window := 1 );
+  close_trades();
+  return res;
+endfunction
+
 /**
  * Helper functions
  */
@@ -243,6 +286,41 @@ function set_warmode( id, war )
 
   if ( who.warmode != war )
     return ret_error( $"the core has client {id} in war mode {who.warmode}, expected {war}" );
+  endif
+  return 1;
+endfunction
+
+// Lifts a new item out of client 0's backpack and drops it onto char2, which the core is
+// expected to refuse with `message`. The item must be back in the backpack afterwards.
+function drop_trade_refused( resmgn, message, expect_window := 0 )
+  var item := resmgn.CreateItemInContainer( char.backpack, 0x1F03 );
+  if ( !item )
+    return item;
+  endif
+  item.movable := 1;
+
+  var res := lift_item( item.serial );
+  if ( !res )
+    return res;
+  endif
+  // The message goes out before the rejection, and waiting for the one throws the other away.
+  res := drop_on_mobile( item.serial, char2.serial );
+  if ( !res )
+    return res;
+  endif
+  res := wait_for_speech( 0, message );
+  if ( !res )
+    return res;
+  endif
+  res := waitForClient( 0, { EVT_MOVE_ITEM_REJECTED } );
+  if ( !res )
+    return ret_error( $"dropping 0x{item.serial:x} on char2 was not rejected" );
+  endif
+
+  if ( !expect_window and ( char.tradewindow or char2.tradewindow ) )
+    return ret_error( "the refused drop opened a trade window" );
+  elseif ( item.container.serial != char.backpack.serial )
+    return ret_error( $"the refused item is in 0x{item.container.serial:x}, expected the backpack" );
   endif
   return 1;
 endfunction
