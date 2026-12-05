@@ -1,4 +1,10 @@
 -- POL100.3.0 --
+12-06-2026 AsYlum:
+    Fixed: a config file value of exactly 2147483647 or -2147483648 was read as a string, not
+           an integer, for example through ReadConfigFile().
+    Fixed: a package version part with a leading zero was misread. 1.09 counted as 1.0,
+           older than 1.01. Each part is now a decimal number, so 1.09 is the same version as
+           1.9. This applies to pkg.cfg Requires and to two copies of a package.
 12-05-2026 AsYlum:
     Fixed: on Linux, crash reports were missing or cut short for stack overflows, bus errors and
            crashes inside the memory allocator, and dumping all thread stacks could hang the shard.
