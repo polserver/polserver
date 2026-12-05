@@ -1,0 +1,175 @@
+use uo;
+use os;
+use party;
+use guilds;
+
+include "testutil";
+
+// The SystemMethod scripts of syshook.cfg. For each class: a method name the core does not know
+// reaches the script, a script function named like a built-in replaces the built-in, the `_`
+// form of the name still calls the built-in, and the override passes other arguments on.
+// Shards use this to extend and override the methods of core objects.
+
+const MARKER := "#sysmethod";
+
+program test_sysmethod()
+  return 1;
+endprogram
+
+function make_member( resmgn, offset := 0 )
+  var npc := resmgn.CreateNPCFromTemplate( ":testsysmethod:sysmethod_npc", 120 + offset, 130, 0 );
+  if ( !npc )
+    return ret_error( $"could not create an npc: {npc}" );
+  endif
+  return npc;
+endfunction
+
+// a party of two npcs, returned as { leader, member }
+function make_party( resmgn )
+  var leader := make_member( resmgn );
+  var member := make_member( resmgn, 2 );
+  if ( !leader || !member )
+    return !leader ? leader : member;
+  endif
+  var res := CreateParty( leader, member );
+  if ( !res )
+    return ret_error( $"CreateParty failed: {res}" );
+  endif
+  return { leader, member };
+endfunction
+
+// Parties are saved at shutdown, so each case disbands what it made.
+function drop_party( chr )
+  if ( chr.party )
+    DisbandParty( chr.party );
+  endif
+endfunction
+
+function check_probe( obj, type )
+  var probe := obj.SysMethodProbe( 7 );
+  if ( probe.type != type || probe.arg != 7 )
+    return ret_error( $"{type}: SysMethodProbe answered {probe}" );
+  endif
+  return 1;
+endfunction
+
+// `res` is the overridden method called with the marker, `forced` its `_` form called with it.
+function check_override( type, answer, res, forced )
+  if ( res != answer )
+    return ret_error( $"{type}: the override answered {res}, not \"{answer}\"" );
+  endif
+  if ( forced == answer )
+    return ret_error( $"{type}: the `_` form reached the script" );
+  endif
+  return 1;
+endfunction
+
+exported function sysmethod_character( resmgn )
+  var npc := make_member( resmgn );
+  if ( !npc )
+    return npc;
+  endif
+  var res := check_probe( npc, "MobileRef" );
+  if ( !res )
+    return res;
+  endif
+  res := check_override( "MobileRef", "character squelch", npc.squelch( MARKER ),
+                         npc._squelch( MARKER ) );
+  if ( !res )
+    return res;
+  endif
+  // squelch(-1) squelches for good and answers -1, squelch(0) lifts it and answers 0
+  res := npc.squelch( -1 );
+  if ( res != -1 )
+    return ret_error( $"squelch(-1) through the script answered {res}" );
+  endif
+  res := npc.squelch( 0 );
+  if ( res != 0 )
+    return ret_error( $"squelch(0) through the script answered {res}" );
+  endif
+  return 1;
+endfunction
+
+exported function sysmethod_boat( unused resmgn )
+  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+  if ( !boat )
+    return ret_error( $"could not create a boat: {boat}" );
+  endif
+  var res := check_probe( boat, "BoatRef" );
+  if ( res )
+    res := check_override( "BoatRef", "multi isa", boat.isa( MARKER ), boat._isa( MARKER ) );
+  endif
+  if ( res && !boat.isa( POLCLASS_MULTI ) )
+    res := ret_error( "isa(POLCLASS_MULTI) through the script is false" );
+  endif
+  DestroyMulti( boat );
+  return res;
+endfunction
+
+exported function sysmethod_account( unused resmgn )
+  var acct := CreateAccount( "testsysmethod", "pass", 1 );
+  if ( !acct )
+    return ret_error( $"could not create the account: {acct}" );
+  endif
+  var res := check_probe( acct, "AccountRef" );
+  if ( res )
+    res := check_override( "AccountRef", "account checkpassword", acct.checkpassword( MARKER ),
+                           acct._checkpassword( MARKER ) );
+  endif
+  if ( res && acct.checkpassword( "pass" ) != 1 )
+    res := ret_error( "checkpassword through the script refused the right password" );
+  endif
+  acct.delete();
+  return res;
+endfunction
+
+exported function sysmethod_party( resmgn )
+  var made := make_party( resmgn );
+  if ( !made )
+    return made;
+  endif
+  var [ leader, member ] := made;
+  var party := leader.party;
+  var res := check_probe( party, "PartyRef" );
+  if ( res )
+    res := check_override( "PartyRef", "party setleader", party.setleader( MARKER ),
+                           party._setleader( MARKER ) );
+  endif
+  if ( res )
+    // the leader is refused the same way through the script as by the built-in
+    var via_script := party.setleader( leader );
+    var builtin := party._setleader( leader );
+    if ( via_script.errortext != builtin.errortext || !builtin.errortext )
+      res := ret_error( $"setleader(leader): {via_script} through the script, {builtin} built in" );
+    endif
+  endif
+  if ( res && !party.setleader( member ) )
+    res := ret_error( "setleader(member) through the script failed" );
+  endif
+  drop_party( leader );
+  drop_party( member );
+  return res;
+endfunction
+
+exported function sysmethod_guild( unused resmgn )
+  var guild := CreateGuild();
+  var other := CreateGuild();
+  if ( !guild || !other )
+    return ret_error( $"could not create the guilds: {guild} {other}" );
+  endif
+  var res := check_probe( guild, "GuildRef" );
+  if ( res )
+    res := check_override( "GuildRef", "guild isallyguild", guild.isallyguild( MARKER ),
+                           guild._isallyguild( MARKER ) );
+  endif
+  if ( res && guild.isallyguild( other ) != 0 )
+    res := ret_error( "isallyguild through the script found an alliance" );
+  endif
+  // a name neither the core nor the script knows ends in an error
+  if ( res && guild.NoSuchGuildMethod() )
+    res := ret_error( "an unknown guild method succeeded" );
+  endif
+  DestroyGuild( guild );
+  DestroyGuild( other );
+  return res;
+endfunction

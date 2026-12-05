@@ -1,0 +1,56 @@
+// The method script of syshook.cfg. SysMethodProbe is a name the core does not
+// know. The other functions share a name and argument count with a built-in
+// method, so the core calls them in its place. Each one answers only for the
+// MARKER argument and otherwise calls the built-in through its `_` name.
+use uo;
+use os;
+
+const MARKER := "#sysmethod";
+
+program Install()
+  return 1;
+endprogram
+
+exported function SysMethodProbe( obj, arg )
+  return struct{ type := TypeOf( obj ), arg := arg };
+endfunction
+
+// Character
+exported function squelch( chr, duration )
+  if ( duration == MARKER )
+    return "character squelch";
+  endif
+  return chr._squelch( duration );
+endfunction
+
+// Multi, reached by a boat through Boat, Multi and Item
+exported function isa( multi, cls )
+  if ( cls == MARKER )
+    return "multi isa";
+  endif
+  return multi._isa( cls );
+endfunction
+
+// Account
+exported function checkpassword( acct, password )
+  if ( password == MARKER )
+    return "account checkpassword";
+  endif
+  return acct._checkpassword( password );
+endfunction
+
+// Party
+exported function setleader( party, chr )
+  if ( chr == MARKER )
+    return "party setleader";
+  endif
+  return party._setleader( chr );
+endfunction
+
+// Guild
+exported function isallyguild( guild, other )
+  if ( other == MARKER )
+    return "guild isallyguild";
+  endif
+  return guild._isallyguild( other );
+endfunction

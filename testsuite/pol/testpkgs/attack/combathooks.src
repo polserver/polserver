@@ -1,0 +1,73 @@
+// The system hooks installed by syshook.cfg. A hook reports each call to the test process named
+// in the mobile's #HookPid cprop. It returns the value in the mobile's #HookAnswers dictionary
+// for that hook, if there is one, and otherwise what the core does without the hook.
+use uo;
+use os;
+
+program Install()
+  return 1;
+endprogram
+
+function report( who, hook, data )
+  var pid := GetObjProperty( who, "#HookPid" );
+  if ( !pid )
+    return 0;
+  endif
+  data.type := hook;
+  GetProcess( pid ).SendEvent( data );
+  return 1;
+endfunction
+
+function answer( who, hook, fallback )
+  var answers := GetObjProperty( who, "#HookAnswers" );
+  if ( answers && answers.exists( hook ) )
+    return answers[hook];
+  endif
+  return fallback;
+endfunction
+
+exported function AttackHook( attacker, defender )
+  if ( !report( attacker, "Attack", struct{ defender := defender.serial } ) )
+    return 0;
+  endif
+  return answer( attacker, "Attack", 0 );
+endfunction
+
+exported function CombatAdvancementHook( attacker, weapon, defender )
+  report( attacker, "CombatAdvancement",
+          struct{ weapon := weapon.serial, defender := defender.serial } );
+endfunction
+
+exported function ParryAdvancementHook( attacker, weapon, defender, shield )
+  report( attacker, "ParryAdvancement",
+          struct{ weapon := weapon.serial, defender := defender.serial, shield := shield.serial } );
+endfunction
+
+exported function HitMissHook( attacker, defender )
+  report( attacker, "HitMiss", struct{ defender := defender.serial } );
+endfunction
+
+exported function ConsumeAmmunitionHook( attacker, weapon )
+  if ( !report( attacker, "ConsumeAmmunition", struct{ weapon := weapon.serial } ) )
+    return -1;
+  endif
+  return answer( attacker, "ConsumeAmmunition", -1 );
+endfunction
+
+exported function WarmodeChangeHook( who, warmode )
+  report( who, "WarmodeChange", struct{ warmode := warmode } );
+endfunction
+
+exported function CanDieHook( who )
+  if ( !report( who, "CanDie", struct{} ) )
+    return 1;
+  endif
+  return answer( who, "CanDie", 1 );
+endfunction
+
+exported function UnHideHook( who )
+  if ( !report( who, "UnHide", struct{} ) )
+    return 1;
+  endif
+  return answer( who, "UnHide", 1 );
+endfunction

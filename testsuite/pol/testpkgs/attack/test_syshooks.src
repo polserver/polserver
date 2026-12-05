@@ -1,0 +1,276 @@
+use uo;
+use os;
+use vitals;
+
+include "testutil";
+include "sysevent";
+include "combat";
+
+// The combat and character system hooks of syshook.cfg: when the core calls each one, with what,
+// and that the answer of a deciding hook (Attack, ConsumeAmmunition, CanDie, UnHide) is obeyed.
+// Shards build their combat systems on these hooks.
+
+program test_syshooks()
+  return 1;
+endprogram
+
+// An npc whose hook calls come to this test, answered from `answers`.
+function hooked_npc( resmgr, name, x, answers := dictionary{} )
+  var npc := make_npc( resmgr, name, x );
+  if ( npc )
+    SetObjProperty( npc, "#HookAnswers", answers );
+    SetObjProperty( npc, "#HookPid", GetPid() );
+  endif
+  return npc;
+endfunction
+
+function set_answer( npc, hook, value )
+  var answers := GetObjProperty( npc, "#HookAnswers" );
+  answers[hook] := value;
+  SetObjProperty( npc, "#HookAnswers", answers );
+endfunction
+
+// The next event of the given type, or an error once the timeout passes.
+function next_event( type, timeout := 5 )
+  var deadline := ReadMillisecondClock() + timeout * 1000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( 1 );
+    if ( ev && ev.type == type )
+      return ev;
+    endif
+  endwhile
+  return ret_error( $"no {type} event within {timeout}s" );
+endfunction
+
+exported function hook_attack_decides_the_swing( resmgr )
+  var attacker := hooked_npc( resmgr, "hookswinger", 130, dictionary{ "Attack" -> 1 } );
+  var defender := make_npc( resmgr, "hooktarget", 131 );
+  if ( !attacker || !defender )
+    return attacker ? defender : attacker;
+  endif
+
+  var res := engage( attacker, defender );
+  if ( !res )
+    return res;
+  endif
+  var ev := next_event( "Attack" );
+  if ( !ev )
+    disengage( attacker );
+    return ev;
+  endif
+  if ( ev.defender != defender.serial )
+    disengage( attacker );
+    return ret_error( $"Attack got defender {ev.defender}, not {defender.serial}" );
+  endif
+
+  // an Attack hook that answers 1 has done the swing itself
+  Clear_Event_Queue();
+  res := next_hit_by( "hookswinger", 3 );
+  if ( res )
+    disengage( attacker );
+    return ret_error( "the core swung although the Attack hook answered 1" );
+  endif
+
+  set_answer( attacker, "Attack", 0 );
+  ev := next_event( "CombatAdvancement" );
+  if ( !ev )
+    disengage( attacker );
+    return ev;
+  endif
+  if ( ev.defender != defender.serial )
+    disengage( attacker );
+    return ret_error( $"CombatAdvancement got defender {ev.defender}, not {defender.serial}" );
+  endif
+  res := next_hit_by( "hookswinger" );
+  disengage( attacker );
+  if ( !res )
+    return ret_error( $"no hit after the Attack hook answered 0: {res}" );
+  endif
+  return 1;
+endfunction
+
+exported function hook_warmode_change( resmgr )
+  var npc := hooked_npc( resmgr, "hookwarrior", 133 );
+  if ( !npc )
+    return npc;
+  endif
+  Clear_Event_Queue();
+  npc.setwarmode( 1 );
+  var ev := next_event( "WarmodeChange" );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.warmode != 1 )
+    return ret_error( $"WarmodeChange got {ev.warmode} for war mode on" );
+  endif
+  npc.setwarmode( 0 );
+  ev := next_event( "WarmodeChange" );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.warmode != 0 )
+    return ret_error( $"WarmodeChange got {ev.warmode} for war mode off" );
+  endif
+  return 1;
+endfunction
+
+exported function hook_hitmiss( resmgr )
+  var attacker := hooked_npc( resmgr, "hookmisser", 135 );
+  var defender := make_npc( resmgr, "hookdodger", 136 );
+  if ( !attacker || !defender )
+    return attacker ? defender : attacker;
+  endif
+  attacker.hitchance_mod := -1000;
+  var res := engage( attacker, defender );
+  if ( !res )
+    return res;
+  endif
+  var ev := next_event( "HitMiss" );
+  disengage( attacker );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.defender != defender.serial )
+    return ret_error( $"HitMiss got defender {ev.defender}, not {defender.serial}" );
+  endif
+  return 1;
+endfunction
+
+// ConsumeAmmunition answers 0 (no shot), 1 (a shot, the hook took care of the ammunition) or -1
+// (the core takes an arrow). A shot at a shielded defender also calls ParryAdvancement.
+exported function hook_ammunition_and_parry( resmgr )
+  var archer := hooked_npc( resmgr, "hookarcher", 138, dictionary{ "ConsumeAmmunition" -> 0 } );
+  var victim := make_npc( resmgr, "hookshielded", 139 );
+  if ( !archer || !victim )
+    return archer ? victim : archer;
+  endif
+  var quiver := equip_new( resmgr, archer, BACKPACK );
+  var bow := equip_new( resmgr, archer, BOW );
+  var shield := equip_new( resmgr, victim, SHIELD );
+  if ( !quiver || !bow || !shield )
+    return !quiver ? quiver : ( !bow ? bow : shield );
+  endif
+  var arrows := CreateItemInContainer( quiver, ARROW, 3 );
+  if ( !arrows )
+    return ret_error( $"could not create the arrows: {arrows}" );
+  endif
+
+  var res := engage( archer, victim );
+  if ( !res )
+    return res;
+  endif
+  var ev := next_event( "ConsumeAmmunition" );
+  if ( !ev )
+    disengage( archer );
+    return ev;
+  endif
+  if ( ev.weapon != bow.serial )
+    disengage( archer );
+    return ret_error( $"ConsumeAmmunition got weapon {ev.weapon}, not the bow {bow.serial}" );
+  endif
+  Clear_Event_Queue();
+  res := next_hit_by( "hookarcher", 3 );
+  if ( res )
+    disengage( archer );
+    return ret_error( "the archer shot although ConsumeAmmunition answered 0" );
+  endif
+
+  set_answer( archer, "ConsumeAmmunition", 1 );
+  ev := next_event( "ParryAdvancement" );
+  if ( !ev )
+    disengage( archer );
+    return ev;
+  endif
+  if ( ev.weapon != bow.serial || ev.defender != victim.serial || ev.shield != shield.serial )
+    disengage( archer );
+    return ret_error( $"ParryAdvancement got {ev}" );
+  endif
+  res := next_hit_by( "hookarcher" );
+  if ( !res )
+    disengage( archer );
+    return res;
+  endif
+  if ( arrows.amount != 3 )
+    disengage( archer );
+    return ret_error( $"the core took an arrow ({arrows.amount} left) after the hook answered 1" );
+  endif
+
+  set_answer( archer, "ConsumeAmmunition", -1 );
+  Clear_Event_Queue();
+  res := next_hit_by( "hookarcher" );
+  if ( res )
+    // a shot already past the hook when the answer changed did not take an arrow
+    res := next_hit_by( "hookarcher" );
+  endif
+  disengage( archer );
+  if ( !res )
+    return res;
+  endif
+  if ( arrows.amount >= 3 )
+    return ret_error( "the core took no arrow after the hook answered -1" );
+  endif
+  return 1;
+endfunction
+
+exported function hook_candie_refuses_death( resmgr )
+  var npc := hooked_npc( resmgr, "hookimmortal", 141, dictionary{ "CanDie" -> 0 } );
+  if ( !npc )
+    return npc;
+  endif
+  var serial := npc.serial;
+  Clear_Event_Queue();
+  npc.kill();
+  var ev := next_event( "CanDie" );
+  if ( !ev )
+    return ev;
+  endif
+  if ( !SystemFindObjectBySerial( serial ) || npc.dead )
+    return ret_error( "the npc died although CanDie answered 0" );
+  endif
+
+  set_answer( npc, "CanDie", 1 );
+  npc.kill();
+  ev := next_event( "CanDie" );
+  if ( !ev )
+    return ev;
+  endif
+  if ( SystemFindObjectBySerial( serial ) )
+    return ret_error( "the npc lives on after CanDie answered 1" );
+  endif
+  foreach corpse in ( ListItemsAtLocation( 141, 120, 0 ) )
+    if ( corpse.objtype == 0x2006 )
+      DestroyItem( corpse );
+    endif
+  endforeach
+  return 1;
+endfunction
+
+// Damage unhides a mobile through Character::unhide, which asks the UnHide hook first.
+exported function hook_unhide_refuses( resmgr )
+  var npc := hooked_npc( resmgr, "hookhider", 143, dictionary{ "UnHide" -> 0 } );
+  if ( !npc )
+    return npc;
+  endif
+  RevokePrivilege( npc, "invul" );
+  npc.hidden := 1;
+  Clear_Event_Queue();
+  ApplyRawDamage( npc, 1 );
+  var ev := next_event( "UnHide" );
+  if ( !ev )
+    return ev;
+  endif
+  if ( !npc.hidden )
+    return ret_error( "damage unhid the npc although UnHide answered 0" );
+  endif
+
+  set_answer( npc, "UnHide", 1 );
+  ApplyRawDamage( npc, 1 );
+  ev := next_event( "UnHide" );
+  if ( !ev )
+    return ev;
+  endif
+  if ( npc.hidden )
+    return ret_error( "damage left the npc hidden after UnHide answered 1" );
+  endif
+  return 1;
+endfunction
