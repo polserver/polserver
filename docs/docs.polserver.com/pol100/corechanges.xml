@@ -2,9 +2,16 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-04-2026</datemodified>
+		<datemodified>12-05-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-05-2026</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">on Linux, crash reports were missing or cut short for stack overflows, bus errors and<br/>
+crashes inside the memory allocator, and dumping all thread stacks could hang the shard.</change>
+			<change type="Changed">Linux crash reports print the current time as epoch seconds and errno as a number.</change>
+		</entry>
 		<entry>
 			<date>12-04-2026</date>
 			<author>AsYlum:</author>
