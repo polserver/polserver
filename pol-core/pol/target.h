@@ -172,25 +172,6 @@ private:
 };
 /******************************************************/
 
-
-/******************************************************/
-class NoLosUObjectCursor : public TargetCursor
-{
-  friend struct Cursors;
-
-protected:
-  NoLosUObjectCursor( void ( *func )( Mobile::Character*, UObject* ),
-                      bool inform_on_cancel = false );
-
-public:
-  ~NoLosUObjectCursor() override = default;
-  void on_target_cursor( Mobile::Character* chr, PKTBI_6C* msg ) override;
-
-private:
-  void ( *func )( Mobile::Character*, UObject* obj );
-};
-/******************************************************/
-
 }  // namespace Core
 namespace Module
 {

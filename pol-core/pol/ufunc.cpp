@@ -1518,32 +1518,6 @@ void send_objdesc( Client* client, Item* item )
   msg.Send( client, len );
 }
 
-void send_stamina_level( Client* client )
-{
-  Character* chr = client->chr;
-
-  PktHelper::PacketOut<PktOut_A3> msg;
-  msg->Write<u32>( chr->serial_ext );
-
-  if ( networkManager.uoclient_general.stamina.any )
-  {
-    int v = chr->vital( networkManager.uoclient_general.mana.id ).maximum_ones();
-    if ( v > 0xFFFF )
-      v = 0xFFFF;
-    msg->WriteFlipped<u16>( static_cast<u16>( v ) );
-
-    v = chr->vital( networkManager.uoclient_general.mana.id ).current_ones();
-    if ( v > 0xFFFF )
-      v = 0xFFFF;
-    msg->WriteFlipped<u16>( static_cast<u16>( v ) );
-  }
-  else
-  {
-    msg->offset += 4;
-  }
-  msg.Send( client );
-}
-
 void send_mana_level( Client* client )
 {
   Character* chr = client->chr;

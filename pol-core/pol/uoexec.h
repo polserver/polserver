@@ -61,8 +61,6 @@ namespace Core
 {
 class UObject;
 class Vital;
-class Guild;
-class Party;
 // const int SCRIPT_RUNAWAY_INTERVAL = 5000;
 
 class UOExecutor final : public Bscript::Executor
@@ -154,8 +152,6 @@ public:
   bool getSkillIdParam( unsigned param, USKILLID& skillid );
   bool getAttributeParam( unsigned param, const Mobile::Attribute*& attr );
   bool getVitalParam( unsigned param, const Vital*& vital );
-  bool getGuildParam( unsigned param, Core::Guild*& guild, Bscript::BError*& err );
-  bool getPartyParam( unsigned param, Core::Party*& party, Bscript::BError*& err );
   bool getRealmParam( unsigned param, Realms::Realm** realm );
   bool getPos2dParam( unsigned xparam, unsigned yparam, Pos2d* pos,
                       const Realms::Realm* realm = nullptr );
