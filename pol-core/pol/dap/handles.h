@@ -29,7 +29,7 @@ namespace Network::DAP
 class GlobalReference
 {
 public:
-  GlobalReference( Core::UOExecutor* uoexec, Bscript::EScriptProgram* script );
+  explicit GlobalReference( Core::UOExecutor* uoexec );
 
   std::map<std::string, Bscript::BObjectRef*> contents;
 };
@@ -37,7 +37,7 @@ public:
 class FrameReference
 {
 public:
-  FrameReference( Core::UOExecutor* uoexec, Bscript::EScriptProgram* script, size_t frameId );
+  FrameReference( Core::UOExecutor* uoexec, size_t frameId );
 
   std::map<std::string, Bscript::BObjectRef*> contents;
 };

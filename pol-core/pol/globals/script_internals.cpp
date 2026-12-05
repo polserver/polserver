@@ -3,6 +3,7 @@
 #include <iterator>
 #include <string.h>
 
+#include "bscript/executor.inl.h"
 #include "clib/logfacility.h"
 #include "clib/passert.h"
 #include "clib/scriptstatus.h"
@@ -443,35 +444,38 @@ bool ScriptScheduler::logScriptVariables( const std::string& name ) const
       ++i;
     }
     log += "Locals\n";
-    auto log_stack = [&]( unsigned PC, Bscript::BObjectRefVec* locals )
-    {
-      fmt::format_to( std::back_inserter( log ), "  {}: {}\n",
-                      prog->dbg_filenames[prog->dbg_filenum[PC]], prog->dbg_linenum[PC] );
-
-
-      unsigned block = prog->dbg_ins_blocks[PC];
-      size_t left = locals->size();
-      while ( left )
-      {
-        while ( left <= prog->blocks[block].parentvariables )
+    // Frames are numbered by their ControlStack index; the innermost one has no entry there.
+    auto stack_i = exec->ControlStack.size();
+    exec->walkCallStack(
+        [&]( Bscript::EScriptProgram* frame_prog, unsigned PC, Bscript::BObjectRefVec* locals )
         {
-          block = prog->blocks[block].parentblockidx;
-        }
-        const Bscript::EPDbgBlock& progblock = prog->blocks[block];
-        size_t varidx = left - 1 - progblock.parentvariables;
-        left--;
-        // varidx indexes the block's own names; the value lives at the frame-wide slot
-        Bscript::BObjectImp* ptr = ( *locals )[left]->impptr();
-        fmt::format_to( std::back_inserter( log ), "  {} ({}) {}\n",
-                        progblock.localvarnames[varidx], ptr->typeOf(), ptr->sizeEstimate() );
-      }
-    };
-    log_stack( exec->PC, exec->Locals2 );
-    for ( int stack_i = static_cast<int>( exec->ControlStack.size() ) - 1; stack_i >= 0; --stack_i )
-    {
-      fmt::format_to( std::back_inserter( log ), "Stack {}\n", stack_i );
-      log_stack( exec->ControlStack[stack_i].PC, exec->upperLocals2[stack_i] );
-    }
+          if ( stack_i < exec->ControlStack.size() )
+            fmt::format_to( std::back_inserter( log ), "Stack {}\n", stack_i );
+          --stack_i;
+
+          if ( !frame_prog->has_debug_info( PC ) )
+          {
+            log += "  (no debug information)\n";
+            return;
+          }
+
+          fmt::format_to( std::back_inserter( log ), "  {}: {}\n",
+                          frame_prog->dbg_filenames[frame_prog->dbg_filenum[PC]],
+                          frame_prog->dbg_linenum[PC] );
+
+          // A frame at program level has no locals vector at all.
+          if ( locals == nullptr )
+            return;
+
+          auto names = frame_prog->local_var_names( PC, locals->size() );
+          for ( size_t slot = names.size(); slot-- > 0; )
+          {
+            Bscript::BObjectImp* ptr = ( *locals )[slot]->impptr();
+            fmt::format_to( std::back_inserter( log ), "  {} ({}) {}\n",
+                            names[slot] != nullptr ? *names[slot] : std::to_string( slot ),
+                            ptr->typeOf(), ptr->sizeEstimate() );
+          }
+        } );
   }
   auto path = MemoryUsage::reportPath( "vars-" + MemoryUsage::sanitizeForFilename( name ) );
   auto logf = OPEN_FLEXLOG( path.c_str(), false );

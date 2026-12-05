@@ -1,0 +1,15 @@
+use os;
+
+// Hands its owner a function reference into this program, then stays alive until told to exit so
+// the reference's globals outlive the owner's calls into it.
+program stacktrace_ext( owner_pid )
+  GetProcess( owner_pid ).SendEvent( struct{ fn := @ext_frame } );
+  Wait_For_Event( 30 );
+  return 1;
+endprogram
+
+// Runs on the owner's executor with this program loaded, so the innermost frame belongs to this
+// file and the frame that called it to the owner's.
+function ext_frame( format )
+  return GetProcess().stacktrace( struct{ "format" := format } );
+endfunction

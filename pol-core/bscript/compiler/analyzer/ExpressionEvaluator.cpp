@@ -71,22 +71,19 @@ void EvaluationVisitor::visit_identifier( Identifier& identifier )
 
   auto name = identifier.name();
 
-  unsigned block = _script->dbg_ins_blocks[_exec->PC];
-  size_t left = _exec->Locals2->size();
-
-  while ( left )
+  // Locals are nameable only where the program's debug symbols cover this PC. The highest slot
+  // belongs to the innermost block, so a shadowing name is found first.
+  if ( _exec->Locals2 != nullptr )
   {
-    while ( left <= _script->blocks[block].parentvariables )
+    auto names = _script->local_var_names( _exec->PC, _exec->Locals2->size() );
+    for ( size_t slot = names.size(); slot-- > 0; )
     {
-      block = _script->blocks[block].parentblockidx;
+      if ( names[slot] != nullptr && *names[slot] == name )
+      {
+        stack.push( ( *_exec->Locals2 )[slot] );
+        return;
+      }
     }
-    size_t varidx = left - 1 - _script->blocks[block].parentvariables;
-    if ( _script->blocks[block].localvarnames[varidx] == name )
-    {
-      stack.push( ( *_exec->Locals2 )[left - 1] );
-      return;
-    }
-    --left;
   }
 
   // Then check globals

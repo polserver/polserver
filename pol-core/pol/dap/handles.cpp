@@ -2,6 +2,7 @@
 
 #include "bscript/buninit.h"
 #include "bscript/eprog.h"
+#include "bscript/executor.inl.h"
 #include "pol/uoexec.h"
 
 
@@ -133,71 +134,43 @@ dap::array<dap::Variable> Handles::to_variables( const BObjectRef& objref )
   return variables;
 }
 
-FrameReference::FrameReference( Core::UOExecutor* uoexec, Bscript::EScriptProgram* _script,
-                                size_t frameId )
-    : contents()
+FrameReference::FrameReference( Core::UOExecutor* uoexec, size_t frameId ) : contents()
 {
   if ( frameId > uoexec->ControlStack.size() )
   {
     throw std::runtime_error( "Invalid frame id" );
   }
 
-  std::vector<BObjectRefVec*> upperLocals2 = uoexec->upperLocals2;
-  std::vector<ReturnContext> stack = uoexec->ControlStack;
-
-  unsigned int PC;
-
-  {
-    ReturnContext rc;
-    rc.PC = uoexec->PC;
-    rc.ValueStackDepth = static_cast<unsigned int>( uoexec->ValueStack.size() );
-    stack.push_back( rc );
-  }
-
-  upperLocals2.push_back( uoexec->Locals2 );
-
-  auto currentFrameId = stack.size();
-
-  while ( --currentFrameId, !stack.empty() )
-  {
-    ReturnContext& rc = stack.back();
-    BObjectRefVec* Locals2 = upperLocals2.back();
-    PC = rc.PC;
-    stack.pop_back();
-    upperLocals2.pop_back();
-
-    if ( frameId != currentFrameId )
-    {
-      continue;
-    }
-
-    size_t left = Locals2->size();
-
-    unsigned block = _script->dbg_ins_blocks[PC];
-    while ( left )
-    {
-      while ( left <= _script->blocks[block].parentvariables )
+  // Frame ids count up from the outermost frame, 0, so the innermost one is the stack size.
+  size_t currentFrameId = uoexec->ControlStack.size() + 1;
+  uoexec->walkCallStack(
+      [&]( EScriptProgram* prog, unsigned PC, BObjectRefVec* locals )
       {
-        block = _script->blocks[block].parentblockidx;
-      }
-      const EPDbgBlock& progblock = _script->blocks[block];
-      size_t varidx = left - 1 - progblock.parentvariables;
-      left--;
-      contents[progblock.localvarnames[varidx]] = &( *Locals2 )[left];
-    }
-  }
+        if ( --currentFrameId != frameId || locals == nullptr || !prog->has_debug_info( PC ) )
+          return;
+
+        auto names = prog->local_var_names( PC, locals->size() );
+        // Outer blocks last, so a shadowed name shows the outer value as it always has.
+        for ( size_t slot = names.size(); slot-- > 0; )
+        {
+          if ( names[slot] != nullptr )
+            contents[*names[slot]] = &( *locals )[slot];
+        }
+      } );
 }
 
-GlobalReference::GlobalReference( Core::UOExecutor* uoexec, Bscript::EScriptProgram* _script )
-    : contents()
+GlobalReference::GlobalReference( Core::UOExecutor* uoexec ) : contents()
 {
+  // Names and values both come from the executor as it stands, which during an external call is
+  // the callee's program and the callee's globals.
+  const EScriptProgram* prog = uoexec->prog();
   BObjectRefVec::iterator itr = uoexec->Globals2->begin(), end = uoexec->Globals2->end();
 
   for ( unsigned idx = 0; itr != end; ++itr, ++idx )
   {
-    if ( _script->globalvarnames.size() > idx )
+    if ( prog->globalvarnames.size() > idx )
     {
-      contents[_script->globalvarnames[idx]] = &( *itr );
+      contents[prog->globalvarnames[idx]] = &( *itr );
     }
   }
 }

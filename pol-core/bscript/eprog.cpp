@@ -63,6 +63,40 @@ std::string EScriptProgram::dbg_get_instruction( size_t atPC ) const
   return fmt::to_string( instr[atPC].token );
 }
 
+bool EScriptProgram::has_debug_info( unsigned PC )
+{
+  // read_dbg_file() tries the file once and remembers the outcome, so this is a lookup after
+  // the first call.
+  if ( read_dbg_file( true ) != 0 )
+    return false;
+
+  return PC < dbg_filenum.size() && PC < dbg_linenum.size() && PC < dbg_ins_blocks.size() &&
+         dbg_filenum[PC] < dbg_filenames.size();
+}
+
+std::vector<const std::string*> EScriptProgram::local_var_names( unsigned PC, size_t count ) const
+{
+  if ( PC >= dbg_ins_blocks.size() )
+    return {};
+
+  std::vector<const std::string*> names( count, nullptr );
+  unsigned block = dbg_ins_blocks[PC];
+  // Locals are numbered across the whole frame, outermost block first. A block's own names start
+  // after the `parentvariables` slots its enclosing blocks hold.
+  for ( size_t left = count; left > 0; --left )
+  {
+    while ( block < blocks.size() && left <= blocks[block].parentvariables )
+      block = blocks[block].parentblockidx;
+    if ( block >= blocks.size() )
+      break;
+    const EPDbgBlock& progblock = blocks[block];
+    size_t varidx = left - 1 - progblock.parentvariables;
+    if ( varidx < progblock.localvarnames.size() )
+      names[left - 1] = &progblock.localvarnames[varidx];
+  }
+  return names;
+}
+
 size_t EScriptProgram::sizeEstimate() const
 {
   using namespace Clib;

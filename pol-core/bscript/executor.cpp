@@ -105,6 +105,17 @@ size_t ExecutorDebugEnvironment::sizeEstimate() const
   return size;
 }
 
+namespace
+{
+// The source line at `ex`'s PC, or ~0u where the program has no line for it. During an external
+// call the program is not the one the debugger attached to, and its .dbg may not be loaded.
+unsigned current_line( const Executor& ex )
+{
+  const EScriptProgram* prog = ex.prog();
+  return ex.PC < prog->dbg_linenum.size() ? prog->dbg_linenum[ex.PC] : ~0u;
+}
+}  // namespace
+
 bool ExecutorDebugEnvironment::on_instruction( Executor& ex )
 {
   switch ( debug_state )
@@ -141,15 +152,17 @@ bool ExecutorDebugEnvironment::on_instruction( Executor& ex )
   }
   case ( ExecutorDebugState::STEP_OVER ):
   {
-    break_on_linechange_from = { ex.prog()->dbg_linenum[ex.PC], ex.ControlStack.size() };
+    break_on_linechange_from = { current_line( ex ), ex.ControlStack.size() };
     debug_state = ExecutorDebugState::STEPPING_OVER;
     break;
   }
   case ( ExecutorDebugState::STEPPING_OVER ):
   {
+    // An instruction with no line is not a line change: stepping runs on to one that has a line.
+    const unsigned line = current_line( ex );
     if ( ex.ControlStack.size() < break_on_linechange_from.control ||
-         ( ex.ControlStack.size() == break_on_linechange_from.control &&
-           ex.prog()->dbg_linenum[ex.PC] != break_on_linechange_from.line ) )
+         ( ex.ControlStack.size() == break_on_linechange_from.control && line != ~0u &&
+           line != break_on_linechange_from.line ) )
     {
       debug_state = ExecutorDebugState::ATTACHED;
       break_on_linechange_from = { ~0u, ~0u };
@@ -831,27 +844,6 @@ bool Executor::getUnicodeStringParam( unsigned param, const String*& pstr )
   return false;
 }
 
-BObjectRef& Executor::LocalVar( unsigned int varnum )
-{
-  passert( Locals2 );
-  passert( varnum < Locals2->size() );
-
-  return ( *Locals2 )[varnum];
-}
-
-BObjectRef& Executor::GlobalVar( unsigned int varnum )
-{
-  if ( varnum >= Globals2->size() )
-  {
-    POLLOG_ERRORLN( "Fatal error: Globals access out of range! ({},PC={}){}", prog_->name, PC,
-                    script_stack_block() );
-    seterror( true );
-    UninitObject::SharedInstanceRef.set( UninitObject::SharedInstance );
-    return UninitObject::SharedInstanceRef;
-  }
-  return ( *Globals2 )[varnum];
-}
-
 int Executor::getToken( Token& token, unsigned position )
 {
   if ( position >= nLines )
@@ -1063,8 +1055,21 @@ void Executor::ins_initforeach( const Instruction& ins )
   PC = ins.token.lval;
 }
 
+void Executor::report_variable_out_of_range( const char* kind )
+{
+  POLLOG_ERRORLN( "Fatal error: {} access out of range! ({},PC={}){}", kind, prog_->name, PC,
+                  script_stack_block() );
+  seterror( true );
+}
+
 void Executor::ins_stepforeach( const Instruction& ins )
 {
+  // initforeach leaves three locals behind; without them the subtractions below wrap around.
+  if ( !has_local( 2 ) ) [[unlikely]]
+  {
+    report_variable_out_of_range( "Locals" );
+    return;
+  }
   size_t locsize = Locals2->size();
   ContIterator* pIter = ( *Locals2 )[locsize - 2]->impptr<ContIterator>();
 
@@ -1102,6 +1107,12 @@ void Executor::ins_initfor( const Instruction& ins )
 
 void Executor::ins_nextfor( const Instruction& ins )
 {
+  // initfor leaves the iterator and the end value behind; without them the subtractions wrap.
+  if ( !has_local( 1 ) ) [[unlikely]]
+  {
+    report_variable_out_of_range( "Locals" );
+    return;
+  }
   size_t locsize = Locals2->size();
   BObjectImp* itr = ( *Locals2 )[locsize - 2]->impptr();
   BObjectImp* end = ( *Locals2 )[locsize - 1]->impptr();
@@ -1416,6 +1427,12 @@ void Executor::ins_skipiftrue_else_consume( const Instruction& ins )
 // case TOK_LOCALVAR:
 void Executor::ins_localvar( const Instruction& ins )
 {
+  if ( !has_local( static_cast<unsigned>( ins.token.lval ) ) ) [[unlikely]]
+  {
+    report_variable_out_of_range( "Locals" );
+    ValueStack.emplace_back( UninitObject::create() );
+    return;
+  }
   ValueStack.push_back( ( *Locals2 )[ins.token.lval] );
 }
 
@@ -1423,11 +1440,9 @@ void Executor::ins_localvar( const Instruction& ins )
 // case TOK_GLOBALVAR:
 void Executor::ins_globalvar( const Instruction& ins )
 {
-  if ( (unsigned)ins.token.lval >= Globals2->size() )
+  if ( !has_global( static_cast<unsigned>( ins.token.lval ) ) ) [[unlikely]]
   {
-    POLLOG_ERRORLN( "Fatal error: Globals access out of range! ({},PC={}){}", prog_->name, PC,
-                    script_stack_block() );
-    seterror( true );
+    report_variable_out_of_range( "Globals" );
     ValueStack.emplace_back( UninitObject::create() );
     return;
   }
@@ -1643,6 +1658,12 @@ void Executor::ins_get_member_id( const Instruction& ins )
 
 void Executor::ins_assign_localvar( const Instruction& ins )
 {
+  if ( !has_local( static_cast<unsigned>( ins.token.lval ) ) ) [[unlikely]]
+  {
+    report_variable_out_of_range( "Locals" );
+    ValueStack.pop_back();
+    return;
+  }
   BObjectRef& lvar = ( *Locals2 )[ins.token.lval];
 
   BObjectRef& rightref = ValueStack.back();
@@ -1663,11 +1684,9 @@ void Executor::ins_assign_localvar( const Instruction& ins )
 }
 void Executor::ins_assign_globalvar( const Instruction& ins )
 {
-  if ( (unsigned)ins.token.lval >= Globals2->size() )
+  if ( !has_global( static_cast<unsigned>( ins.token.lval ) ) ) [[unlikely]]
   {
-    POLLOG_ERRORLN( "Fatal error: Globals access out of range! ({},PC={}){}", prog_->name, PC,
-                    script_stack_block() );
-    seterror( true );
+    report_variable_out_of_range( "Globals" );
     ValueStack.pop_back();
     return;
   }
@@ -2403,11 +2422,9 @@ void Executor::ins_take_global( const Instruction& ins )
 {
   passert( !ValueStack.empty() );
 
-  if ( (unsigned)ins.token.lval >= Globals2->size() )
+  if ( !has_global( static_cast<unsigned>( ins.token.lval ) ) ) [[unlikely]]
   {
-    POLLOG_ERRORLN( "Fatal error: Globals access out of range! ({},PC={}){}", prog_->name, PC,
-                    script_stack_block() );
-    seterror( true );
+    report_variable_out_of_range( "Globals" );
     ValueStack.pop_back();
     return;
   }
@@ -2740,8 +2757,7 @@ void Executor::ins_call_method_id( const Instruction& ins )
           // executor currently runs.
           fparams.insert( fparams.begin(),
                           BObjectRef( new BConstObject( new BClassInstanceRef( new BClassInstance(
-                              funcr->prog(), funcr->class_index(), funcr->globals,
-                              funcr->pid() ) ) ) ) );
+                              funcr->prog(), funcr->class_index(), funcr->globals ) ) ) ) );
         }
       }
 
@@ -2981,11 +2997,14 @@ void Executor::jump( int target_PC, BContinuation* continuation, BFunctionRef* f
     rc.Continuation.set( continuation );
   }
 
-  // Store our context if the function belongs to another program or to another executor: the
-  // jump target is an offset into the function reference's program, and the globals it closes
-  // over are the ones its creator had. The same executor can hold references to both, since it
-  // runs another program's code for the length of an external call.
-  if ( funcref != nullptr && ( funcref->prog() != prog_ || funcref->pid() != pid() ) )
+  // Switch context unless both the program and the globals loaded are the function reference's
+  // own: the jump target indexes its program, and its body addresses the globals it closes over.
+  // Compare globals by owner, not by executor: during an external call this executor has
+  // another's globals loaded, and a reference of its own must not run against them. The
+  // reference's weak_ptr keeps the control block, so a dead owner's cannot compare equal.
+  if ( funcref != nullptr &&
+       ( funcref->prog() != prog_ || funcref->globals.owner_before( Globals2 ) ||
+         Globals2.owner_before( funcref->globals ) ) )
   {
     // Store external context for the return path.
     rc.ExternalContext = ReturnContext::External( prog_, std::move( execmodules ), Globals2 );
@@ -3029,12 +3048,28 @@ void Executor::jump( int target_PC, BContinuation* continuation, BFunctionRef* f
         "Script {} exceeded maximum call depth\n"
         "Return path PCs: ",
         scriptname() );
+    // Draining the stack discards the pending external calls with it, so the context each of
+    // them saved has to be put back by hand. Frames pop innermost first, so the last one seen
+    // holds the program this executor started out in. PC still holds the jump target, which
+    // indexes the function reference's program, so it goes back to the outermost frame's too.
+    std::optional<ReturnContext::External> outermost;
+    const unsigned int outermost_PC = ControlStack.front().PC;
     while ( !ControlStack.empty() )
     {
       rc = ControlStack.back();
       ControlStack.pop_back();
+      if ( rc.ExternalContext.has_value() )
+        outermost = std::move( rc.ExternalContext );
       fmt::format_to( std::back_inserter( tmp ), "{} ", rc.PC );
     }
+    if ( outermost.has_value() )
+    {
+      prog_ = std::move( outermost->Program );
+      nLines = static_cast<unsigned int>( prog_->instr.size() );
+      execmodules = std::move( outermost->Modules );
+      Globals2 = std::move( outermost->Globals );
+    }
+    PC = outermost_PC;
     POLLOGLN( tmp );
     seterror( true );
   }
@@ -3043,28 +3078,36 @@ void Executor::jump( int target_PC, BContinuation* continuation, BFunctionRef* f
 
 namespace
 {
-// Runs `handler` for every frame of `ex`'s call stack with the frame's PC
-// resolved against the program's debug symbols. Only meaningful once
-// read_dbg_file() has succeeded; callers pick the symbol-less walk otherwise.
-void walk_call_stack_with_symbols(
-    Executor& ex,
-    const std::function<void( unsigned int /*pc*/, const std::string& /*file*/,
-                              unsigned int /*line*/, const std::string& /*functionName*/ )>&
-        handler )
+struct FrameSymbols
+{
+  unsigned int pc;
+  // Empty when the frame's program has no debug information for its PC.
+  std::string file;
+  unsigned int line = 0;
+  std::string function_name;
+};
+
+// Runs `handler` for every frame of `ex`'s call stack, each resolved against the program that
+// frame was running. The debug file is loaded per program, so frames from a program without one
+// still name the program and PC.
+template <typename Handler>
+void walk_call_stack_with_symbols( Executor& ex, Handler&& handler )
 {
   ex.walkCallStack(
-      [&]( unsigned int pc )
+      [&]( EScriptProgram* prog, unsigned int pc, BObjectRefVec* /*locals*/ )
       {
-        auto filename = ex.prog()->dbg_filenames[ex.prog()->dbg_filenum[pc]];
-        auto line = ex.prog()->dbg_linenum[pc];
-        auto dbgFunction =
-            std::find_if( ex.prog()->dbg_functions.begin(), ex.prog()->dbg_functions.end(),
-                          [&]( auto& i ) { return i.firstPC <= pc && pc <= i.lastPC; } );
-
-        std::string functionName =
-            dbgFunction != ex.prog()->dbg_functions.end() ? dbgFunction->name : "<program>";
-
-        handler( pc, filename, line, functionName );
+        FrameSymbols frame{ pc };
+        if ( prog->has_debug_info( pc ) )
+        {
+          frame.file = prog->dbg_filenames[prog->dbg_filenum[pc]];
+          frame.line = prog->dbg_linenum[pc];
+          auto dbgFunction =
+              std::find_if( prog->dbg_functions.begin(), prog->dbg_functions.end(),
+                            [&]( auto& i ) { return i.firstPC <= pc && pc <= i.lastPC; } );
+          frame.function_name =
+              dbgFunction != prog->dbg_functions.end() ? dbgFunction->name : "<program>";
+        }
+        handler( *prog, frame );
       } );
 }
 }  // namespace
@@ -3074,65 +3117,45 @@ BObjectImp* Executor::get_stacktrace( bool as_array )
   if ( !as_array )
     return new String( stacktrace_string() );
 
-  bool has_symbols = prog_->read_dbg_file( true ) == 0;
-
   std::unique_ptr<ObjArray> result( new ObjArray );
 
-  if ( has_symbols )
-  {
-    walk_call_stack_with_symbols( *this,
-                                  [&]( unsigned int pc, const std::string& filename,
-                                       unsigned int line, const std::string& functionName )
+  walk_call_stack_with_symbols( *this,
+                                [&]( const EScriptProgram& prog, const FrameSymbols& frame )
+                                {
+                                  std::unique_ptr<BStruct> entry( new BStruct );
+                                  if ( frame.file.empty() )
                                   {
-                                    std::unique_ptr<BStruct> entry( new BStruct );
-                                    entry->addMember( "file", new String( filename ) );
-                                    entry->addMember( "line", new BLong( line ) );
-                                    entry->addMember( "name", new String( functionName ) );
-                                    entry->addMember( "pc", new BLong( pc ) );
-                                    result->addElement( entry.release() );
-                                  } );
-  }
-  else
-  {
-    walkCallStack(
-        [&]( unsigned int pc )
-        {
-          std::unique_ptr<BStruct> entry( new BStruct );
-          entry->addMember( "file", new String( scriptname() ) );
-          entry->addMember( "pc", new BLong( pc ) );
-          result->addElement( entry.release() );
-        } );
-  }
+                                    entry->addMember( "file", new String( prog.name.get() ) );
+                                  }
+                                  else
+                                  {
+                                    entry->addMember( "file", new String( frame.file ) );
+                                    entry->addMember( "line", new BLong( frame.line ) );
+                                    entry->addMember( "name", new String( frame.function_name ) );
+                                  }
+                                  entry->addMember( "pc", new BLong( frame.pc ) );
+                                  result->addElement( entry.release() );
+                                } );
 
   return result.release();
 }
 
 std::string Executor::stacktrace_string()
 {
-  bool has_symbols = prog_->read_dbg_file( true ) == 0;
-
   std::string result;
 
-  if ( has_symbols )
-  {
-    walk_call_stack_with_symbols(
-        *this,
-        [&]( unsigned int /*pc*/, const std::string& filename, unsigned int line,
-             const std::string& functionName )
-        {
-          result.append( fmt::format( "{}at {} ({}:{})", result.empty() ? "" : "\n", functionName,
-                                      filename, line ) );
-        } );
-  }
-  else
-  {
-    walkCallStack(
-        [&]( unsigned int pc )
-        {
-          result.append(
-              fmt::format( "{}at {}+{}", result.empty() ? "" : "\n", scriptname(), pc ) );
-        } );
-  }
+  walk_call_stack_with_symbols( *this,
+                                [&]( const EScriptProgram& prog, const FrameSymbols& frame )
+                                {
+                                  const char* separator = result.empty() ? "" : "\n";
+                                  if ( frame.file.empty() )
+                                    fmt::format_to( std::back_inserter( result ), "{}at {}+{}",
+                                                    separator, prog.name.get(), frame.pc );
+                                  else
+                                    fmt::format_to( std::back_inserter( result ), "{}at {} ({}:{})",
+                                                    separator, frame.function_name, frame.file,
+                                                    frame.line );
+                                } );
 
   return result;
 }
@@ -3223,12 +3246,13 @@ void Executor::ins_leave_block( const Instruction& ins )
 {
   if ( Locals2 )
   {
-    for ( int i = 0; i < ins.token.lval; i++ )
+    for ( int i = 0; i < ins.token.lval && !Locals2->empty(); i++ )
       Locals2->pop_back();
   }
   else  // at global level.  ick.
   {
-    for ( int i = 0; i < ins.token.lval; i++ )
+    // Globals2 can be a vector this executor only borrows, so never pop past its start.
+    for ( int i = 0; i < ins.token.lval && !Globals2->empty(); i++ )
       Globals2->pop_back();
   }
 }
@@ -3357,7 +3381,7 @@ void Executor::ins_double( const Instruction& ins )
 void Executor::ins_classinst( const Instruction& ins )
 {
   ValueStack.emplace_back( new BConstObject(
-      new BClassInstanceRef( new BClassInstance( prog_, ins.token.lval, Globals2, pid() ) ) ) );
+      new BClassInstanceRef( new BClassInstance( prog_, ins.token.lval, Globals2 ) ) ) );
 }
 
 void Executor::ins_string( const Instruction& ins )
@@ -3561,17 +3585,32 @@ void Executor::ins_funcref( const Instruction& ins )
 
   auto funcref_index = static_cast<unsigned>( ins.token.lval );
 
-  ValueStack.emplace_back(
-      new BFunctionRef( prog_, pid(), funcref_index, Globals2, {} /* captures */ ) );
+  ValueStack.emplace_back( new BFunctionRef( prog_, funcref_index, Globals2, {} /* captures */ ) );
 }
 
 void Executor::ins_functor( const Instruction& ins )
 {
   auto funcref_index = static_cast<int>( ins.token.type );
 
+  if ( funcref_index >= static_cast<int>( prog_->function_references.size() ) )
+  {
+    POLLOG_ERRORLN( "Function reference index out of bounds: {} >= {}", funcref_index,
+                    prog_->function_references.size() );
+    seterror( true );
+    return;
+  }
+
   const auto& ep_funcref = prog_->function_references[funcref_index];
 
   int capture_count = ep_funcref.capture_count;
+  if ( capture_count > 0 && ValueStack.size() < static_cast<size_t>( capture_count ) )
+  {
+    POLLOG_ERRORLN(
+        "Fatal error: function reference needs {} captures, value stack holds {}! ({},PC={}){}",
+        capture_count, ValueStack.size(), prog_->name, PC, script_stack_block() );
+    seterror( true );
+    return;
+  }
 
   auto captures = ValueStackCont();
   while ( capture_count > 0 )
@@ -3581,7 +3620,7 @@ void Executor::ins_functor( const Instruction& ins )
     capture_count--;
   }
 
-  auto func = new BFunctionRef( prog_, pid(), funcref_index, Globals2, std::move( captures ) );
+  auto func = new BFunctionRef( prog_, funcref_index, Globals2, std::move( captures ) );
 
   ValueStack.emplace_back( func );
 
@@ -4287,11 +4326,14 @@ size_t Executor::sizeEstimate() const
   }
   size += Clib::memsize( ControlStack );
 
-  size += Clib::memsize( *Locals2 );
-  for ( const auto& bojectref : *Locals2 )
+  if ( Locals2 != nullptr )
   {
-    if ( bojectref != nullptr )
-      size += bojectref->sizeEstimate();
+    size += Clib::memsize( *Locals2 );
+    for ( const auto& bojectref : *Locals2 )
+    {
+      if ( bojectref != nullptr )
+        size += bojectref->sizeEstimate();
+    }
   }
   size += Clib::memsize( *Globals2 );
   for ( const auto& bojectref : *Globals2 )

@@ -155,6 +155,8 @@ public:
   void dump( std::ostream& os );
   void dump_casejmp( std::ostream& os, const Token& token );
   int read( const char* fname );
+  // Loads the .dbg once. A failure is remembered too, so a later call neither opens the file
+  // again nor repeats the error message.
   int read_dbg_file( bool quiet = false );
   int read_progdef_hdr( FILE* fp );
   int read_module( FILE* fp );
@@ -190,9 +192,20 @@ public:
 
   std::string dbg_get_instruction( size_t atPC ) const;
 
+  // Loads the debug file on first use, so a frame from a program other than the one an executor
+  // started in can still be resolved.
+  bool has_debug_info( unsigned PC );
+
+  // Names of the first `count` locals in scope at `PC`; element i names local slot i. Empty when
+  // `PC` has no block, and nullptr for a slot the block table has no name for.
+  std::vector<const std::string*> local_var_names( unsigned PC, size_t count ) const;
+
   size_t sizeEstimate() const;
 
 private:
+  int load_dbg_file( bool quiet );
+  bool debug_load_failed = false;
+
   ~EScriptProgram() override;
   friend class ref_ptr<EScriptProgram>;
 };

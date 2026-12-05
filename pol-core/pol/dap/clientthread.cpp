@@ -4,6 +4,7 @@
 #include "bscript/bstring.h"
 #include "bscript/bstruct.h"
 #include "bscript/eprog.h"
+#include "bscript/executor.inl.h"
 #include "clib/esignal.h"
 #include "clib/fileutil.h"
 #include "clib/logfacility.h"
@@ -17,6 +18,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <filesystem>
 #include <fstream>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -93,10 +95,17 @@ void DebugClientThread::on_print( const std::string& output )
   if ( _uoexec_wptr.exists() )
   {
     UOExecutor* exec = _uoexec_wptr.get_weakptr();
-    dap::Source source;
-    source.path = _script->dbg_filenames[_script->dbg_filenum[exec->PC]];
-    event.source = source;
-    event.line = _script->dbg_linenum[exec->PC];
+    bool innermost = true;
+    exec->walkCallStack(
+        [&]( EScriptProgram* prog, unsigned PC, BObjectRefVec* /*locals*/ )
+        {
+          if ( !std::exchange( innermost, false ) || !prog->has_debug_info( PC ) )
+            return;
+          dap::Source source;
+          source.path = prog->dbg_filenames[prog->dbg_filenum[PC]];
+          event.source = source;
+          event.line = prog->dbg_linenum[PC];
+        } );
   }
 
   _session->send( event );
@@ -333,7 +342,8 @@ dap::ResponseOrError<dap::EvaluateResponse> DebugClientThread::handle_evaluate(
   BObjectRef result;
   try
   {
-    result = _expression_evaluator.evaluate( _uoexec_wptr.get_weakptr(), _script.get(),
+    UOExecutor* uoexec = _uoexec_wptr.get_weakptr();
+    result = _expression_evaluator.evaluate( uoexec, const_cast<EScriptProgram*>( uoexec->prog() ),
                                              request.expression );
   }
   catch ( std::exception& ex )
@@ -358,8 +368,9 @@ dap::ResponseOrError<dap::SetVariableResponse> DebugClientThread::handle_setVari
   BObjectRef value;
   try
   {
-    value =
-        _expression_evaluator.evaluate( _uoexec_wptr.get_weakptr(), _script.get(), request.value );
+    UOExecutor* uoexec = _uoexec_wptr.get_weakptr();
+    value = _expression_evaluator.evaluate( uoexec, const_cast<EScriptProgram*>( uoexec->prog() ),
+                                            request.value );
   }
   catch ( std::exception& ex )
   {
@@ -571,56 +582,53 @@ dap::ResponseOrError<dap::StackTraceResponse> DebugClientThread::handle_stackTra
     return dap::Error( "Script must be halted to retrieve stack trace." );
   }
 
-  std::vector<ReturnContext> stack = exec->ControlStack;
   dap::StackTraceResponse response;
-
-  unsigned int PC;
-
-  {
-    ReturnContext rc;
-    rc.PC = exec->PC;
-    rc.ValueStackDepth = static_cast<unsigned int>( exec->ValueStack.size() );
-    stack.push_back( rc );
-  }
 
   // Bottom frame starts at index 1
   auto frameId = exec->ControlStack.size() + 1;
 
-  while ( !stack.empty() )
-  {
-    ReturnContext& rc = stack.back();
-    PC = rc.PC;
-    stack.pop_back();
+  exec->walkCallStack(
+      [&]( EScriptProgram* prog, unsigned PC, BObjectRefVec* /*locals*/ )
+      {
+        dap::StackFrame frame;
+        frame.id = frameId--;
+        frame.column = 1;
 
-    dap::Source source;
+        if ( !prog->has_debug_info( PC ) )
+        {
+          frame.line = 0;
+          frame.name = "(no debug information)";
+          response.stackFrames.push_back( frame );
+          return;
+        }
 
-    auto filepath = _script->dbg_filenames[_script->dbg_filenum[PC]];
-    fs::path p( filepath );
-    std::string abs_path = ( p.is_relative() ? ( fs::current_path() / p ) : p ).string();
+        dap::Source source;
 
-    source.name = abs_path;
-    source.path = abs_path;
+        auto filepath = prog->dbg_filenames[prog->dbg_filenum[PC]];
+        fs::path p( filepath );
+        std::string abs_path = ( p.is_relative() ? ( fs::current_path() / p ) : p ).string();
 
-    dap::StackFrame frame;
-    frame.line = _script->dbg_linenum[PC];
-    frame.column = 1;
-    auto dbgFunction = std::find_if( _script->dbg_functions.begin(), _script->dbg_functions.end(),
-                                     [&]( auto& i ) { return i.firstPC <= PC && PC <= i.lastPC; } );
+        source.name = abs_path;
+        source.path = abs_path;
 
-    if ( dbgFunction != _script->dbg_functions.end() )
-    {
-      frame.name = dbgFunction->name;
-    }
-    else
-    {
-      frame.name = "(program)";
-    }
+        frame.line = prog->dbg_linenum[PC];
+        auto dbgFunction =
+            std::find_if( prog->dbg_functions.begin(), prog->dbg_functions.end(),
+                          [&]( auto& i ) { return i.firstPC <= PC && PC <= i.lastPC; } );
 
-    frame.id = frameId--;
-    frame.source = source;
+        if ( dbgFunction != prog->dbg_functions.end() )
+        {
+          frame.name = dbgFunction->name;
+        }
+        else
+        {
+          frame.name = "(program)";
+        }
 
-    response.stackFrames.push_back( frame );
-  }
+        frame.source = source;
+
+        response.stackFrames.push_back( frame );
+      } );
 
   return response;
 }
@@ -650,7 +658,7 @@ dap::ResponseOrError<dap::ScopesResponse> DebugClientThread::handle_scopes(
 
   if ( !_global_scope_handle )
   {
-    _global_scope_handle = _variable_handles.create( GlobalReference( uoexec, _script.get() ) );
+    _global_scope_handle = _variable_handles.create( GlobalReference( uoexec ) );
   }
 
   dap::ScopesResponse response;
@@ -659,8 +667,7 @@ dap::ResponseOrError<dap::ScopesResponse> DebugClientThread::handle_scopes(
     dap::Scope scope;
     scope.name = "Locals @ " + Clib::tostring( frameId );
     scope.presentationHint = "locals";
-    scope.variablesReference =
-        _variable_handles.create( FrameReference( uoexec, _script.get(), frameId - 1 ) );
+    scope.variablesReference = _variable_handles.create( FrameReference( uoexec, frameId - 1 ) );
     response.scopes.push_back( scope );
   }
 
