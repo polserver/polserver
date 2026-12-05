@@ -144,3 +144,55 @@ exported function ignore_statics()
 
   return 1;
 endfunction
+
+// With ITEMS_IGNORE_MULTIS left out, every entry point also lists the parts of a multi standing
+// in the area. House placement checks rely on that.
+exported function multi_parts_listed()
+  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+  if ( !boat )
+    return ret_error( $"could not create a boat: {boat}" );
+  endif
+  var res := check_multi_parts();
+  DestroyMulti( boat );
+  return res;
+endfunction
+
+function check_multi_parts()
+  // the map has no statics here, so everything listed is a part of the boat
+  var parts := ListStaticsAtLocation( 10, 50, LIST_IGNORE_Z );
+  if ( !parts.size() )
+    return ret_error( "ListStaticsAtLocation listed no part of the boat" );
+  endif
+  if ( ListStaticsAtLocation( 10, 50, LIST_IGNORE_Z, ITEMS_IGNORE_MULTIS ).size() )
+    return ret_error( "ListStaticsAtLocation listed boat parts with ITEMS_IGNORE_MULTIS" );
+  endif
+  var part := parts[1];
+  if ( part.x != 10 || part.y != 50 )
+    return ret_error( $"a part at the wrong place: {part}" );
+  endif
+
+  var counts := dictionary{
+    "ListStaticsInBox" -> { ListStaticsInBox( 9, 49, -128, 11, 51, 127 ).size(),
+                            ListStaticsInBox( 9, 49, -128, 11, 51, 127, ITEMS_IGNORE_MULTIS ).size() },
+    "ListStaticsNearLocation" -> { ListStaticsNearLocation( 10, 50, LIST_IGNORE_Z, 1 ).size(),
+                                   ListStaticsNearLocation( 10, 50, LIST_IGNORE_Z, 1,
+                                                            ITEMS_IGNORE_MULTIS ).size() },
+    "ListStaticsNearLocationOfType" -> {
+        ListStaticsNearLocationOfType( 10, 50, LIST_IGNORE_Z, 1, part.objtype ).size(),
+        ListStaticsNearLocationOfType( 10, 50, LIST_IGNORE_Z, 1, part.objtype,
+                                       ITEMS_IGNORE_MULTIS ).size() } };
+  foreach pair in ( counts )
+    if ( pair[1] <= pair[2] )
+      return ret_error( $"{_pair_iter} listed {pair[1]} entries with the boat parts, {pair[2]} without" );
+    endif
+  endforeach
+
+  // here the flags are tile flags as well, so only check that the parts do not reduce the list
+  var withflag := ListStaticsNearLocationWithFlag( 10, 50, LIST_IGNORE_Z, 1, 0x7FFFFFFC );
+  var withflag_nomulti := ListStaticsNearLocationWithFlag( 10, 50, LIST_IGNORE_Z, 1,
+                                                           0x7FFFFFFC | ITEMS_IGNORE_MULTIS );
+  if ( withflag.size() < withflag_nomulti.size() )
+    return ret_error( $"ListStaticsNearLocationWithFlag: {withflag.size()} with the parts, {withflag_nomulti.size()} without" );
+  endif
+  return 1;
+endfunction
