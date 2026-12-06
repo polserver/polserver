@@ -8,6 +8,12 @@
 		<entry>
 			<date>12-13-2026</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">memory leak in justice regions with an EnterScript or LeaveScript, on every crossing<br/>
+into or out of the region.</change>
+		</entry>
+		<entry>
+			<date>12-13-2026</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">a weapon whose ProjectileType was an objtype above 0xFFFF looked for the wrong<br/>
 ammunition, so it never fired. The objtype was cut to its low 16 bits.</change>
 			<change type="Changed">ProjectileType 0 on a projectile weapon is a config error, and the server does not<br/>
