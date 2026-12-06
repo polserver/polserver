@@ -2,9 +2,18 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-05-2026</datemodified>
+		<datemodified>12-06-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-06-2026</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">a config file value of exactly 2147483647 or -2147483648 was read as a string, not<br/>
+an integer, for example through ReadConfigFile().</change>
+			<change type="Fixed">a package version part with a leading zero was misread. 1.09 counted as 1.0,<br/>
+older than 1.01. Each part is now a decimal number, so 1.09 is the same version as<br/>
+1.9. This applies to pkg.cfg Requires and to two copies of a package.</change>
+		</entry>
 		<entry>
 			<date>12-05-2026</date>
 			<author>AsYlum:</author>
