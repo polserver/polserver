@@ -2828,6 +2828,8 @@ class TextCommandPacket(Packet):
 
   cmd = 0x12
 
+  ## Use a skill: "skillid 0", the id 0-based as uoskills.cfg numbers it
+  CMD_USESKILL = 0x24
   ## Cast a spell out of a book: "spellid bookserial"
   CMD_CASTSPELL1 = 0x27
   ## Open the spellbook the character carries, no argument

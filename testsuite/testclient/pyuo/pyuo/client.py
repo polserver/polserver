@@ -2345,6 +2345,15 @@ class Client:
     self.queue(po)
 
   @logincomplete
+  def useSkill(self, skillid):
+    '''! Asks to use a skill, as the skill gump's buttons do
+    @param skillid int: the skill id of uoskills.cfg
+    '''
+    po = packets.TextCommandPacket()
+    po.fill(po.CMD_USESKILL, '{} 0'.format(skillid))
+    self.queue(po)
+
+  @logincomplete
   def openSpellbook(self):
     ''' Asks the server to open the spellbook the character is carrying '''
     po = packets.TextCommandPacket()
