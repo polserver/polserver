@@ -4,10 +4,12 @@ use os;
 include "testutil";
 include "sysevent";
 
-// A bow takes an arrow from the pack for every shot and does not swing without one.
+// Two branches of a swing that need equipment: a bow takes an arrow from the pack for every
+// shot and does not swing without one, and a shield parries a hit by its armor rating.
 
 const BOW := 0x40A001;
 const ARROW := 0x40A000;
+const SHIELD := 0x40A002;
 const BACKPACK := 0xE75;
 
 program test_npc_combat_branches()
@@ -116,6 +118,50 @@ exported function combat_bow_takes_arrows( resmgr )
   disengage( archer );
   if ( res )
     return ret_error( "the archer hit with no arrows left" );
+  endif
+  return 1;
+endfunction
+
+exported function combat_shield_parries( resmgr )
+  var attacker := make_npc( resmgr, "swinger", 124 );
+  var defender := make_npc( resmgr, "shielded", 125 );
+  if ( !attacker || !defender )
+    return attacker ? defender : attacker;
+  endif
+  var shield := equip_new( resmgr, defender, SHIELD );
+  if ( !shield )
+    return shield;
+  endif
+
+  // a parry chance above 1 always parries, and the shield's 100 armor takes the whole hit
+  defender.parrychance_mod := 2000;
+  var ev := engage( attacker, defender );
+  if ( !ev )
+    return ev;
+  endif
+  ev := next_hit_by( "swinger" );
+  if ( !ev )
+    disengage( attacker );
+    return ev;
+  endif
+  if ( ev.basedamage != 0 )
+    disengage( attacker );
+    return ret_error( $"a parried hit did {ev.basedamage} damage" );
+  endif
+
+  // a parry chance below 0 never parries
+  defender.parrychance_mod := -2000;
+  ev := next_hit_by( "swinger" );
+  // skip a hit already in flight when the chance changed
+  if ( ev && ev.basedamage == 0 )
+    ev := next_hit_by( "swinger" );
+  endif
+  disengage( attacker );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.basedamage <= 0 )
+    return ret_error( $"an unparried hit did {ev.basedamage} damage" );
   endif
   return 1;
 endfunction
