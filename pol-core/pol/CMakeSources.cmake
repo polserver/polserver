@@ -409,6 +409,7 @@ set (pol_sources  # sorted !
   testing/testcfgfile.cpp
   testing/testclibmisc.cpp
   testing/testclibutil.cpp
+  testing/testclientversion.cpp
   testing/testcrypt.cpp
   testing/testdecay.cpp
   testing/testenv.cpp

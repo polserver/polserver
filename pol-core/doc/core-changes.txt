@@ -1,5 +1,9 @@
 -- POL100.3.0 --
 12-13-2026 AsYlum:
+    Fixed: a client version before 5.0.7 with a revision of 7 or more, such as 4.0.11c, was
+           read without its patch letter. client.clientver_detail gave patch 0, and a
+           packethooks.cfg Client version was compared the same way.
+12-13-2026 AsYlum:
     Fixed: a PROXY protocol v2 LOCAL header that carried a payload left the connection unable
            to log in.
 12-13-2026 AsYlum:
