@@ -13,7 +13,7 @@
       <list>elipsis ... : repeat entries are allowed.</list>
       <bottom>This means the punctuation in these cases should NOT be in the actual config files used by POL, they only appear here for information purposes. Exception: curly braces { } are used to define an element in a config file. These must be present in the actual file. Numbers: write them in decimal, or in hex with a leading 0x. Do not pad a number with leading zeros: many settings read a leading 0 as octal, so 010 is 8, while others read it as decimal 10.</bottom>
     </desc>
-    <datemodified>10/28/2026</datemodified>
+    <datemodified>12/12/2026</datemodified>
 </fileheader>
 
 
@@ -827,6 +827,8 @@ ArmorZone
     <explain><i>SendDamagePacket:</i> Should 0xB (0xBF sub 0x22 for clients&lt;4.0.7a) be send on damage</explain>
     <explain><i>AttackWhileFrozen:</i> if set to false attack checks if chr is frozen or paralyzed</explain>
     <explain><i>SendAttackMsg:</i> setting this to 0 stops the core repsys system sending "is attacking you" messages</explain>
+    <explain>Reloadable with ReloadConfiguration() (polsys.em) or SIGHUP under linux. A new WarModeDelay applies from each character's next war mode change.</explain>
+    <explain>A reload that stops on a malformed 0/1 or WarmodeInhibitsRegen value leaves every setting unchanged. WarModeDelay is not checked: a malformed number reads as 0. A reload that finds no combat.cfg resets every setting to its default.</explain>
 </cfgfile>
 
 
