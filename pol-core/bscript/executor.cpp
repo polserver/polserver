@@ -2571,6 +2571,10 @@ void Executor::ins_dictionary_addmember( const Instruction& /*ins*/ )
   BObject& keyob = *keyref;
   BObjectImp* keyimp = keyob.impptr();
 
+  // No other path can create a key that lookup, erase and exists() refuse, so neither can this.
+  if ( !BDictionary::is_valid_key( *keyimp ) )
+    return;
+
   BObjectRef& dictref = ValueStack.back();
   BObject& dictob = *dictref;
   BDictionary* dict = dictob.impptr<BDictionary>();

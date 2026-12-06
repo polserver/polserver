@@ -11,6 +11,7 @@
 #include <iosfwd>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "clib/rawtypes.h"
 
@@ -30,6 +31,11 @@ public:
   BDictionary();
 
   static BObjectImp* unpack( std::istream& is );
+
+  // The key types a script can look up, assign, erase or test with exists().
+  static bool is_valid_key( const BObjectImp& key );
+  // The type names of the dictionary keys that unpacking `packed` drops, in the order met.
+  static std::vector<std::string> keys_dropped_by_unpack( const std::string& packed );
 
   void addMember( const char* name, BObjectRef val );
   void addMember( const char* name, BObjectImp* imp );

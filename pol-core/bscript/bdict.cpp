@@ -28,14 +28,37 @@ namespace Pol::Bscript
 {
 namespace
 {
-// The types a dictionary may be keyed by. Anything else, an error included, has no order that
-// lookups could rely on.
-bool is_valid_key( const BObjectImp& key )
-{
-  return key.isa( BObjectImp::OTString ) || key.isa( BObjectImp::OTLong ) ||
-         key.isa( BObjectImp::OTDouble ) || key.isa( BObjectImp::OTApplicObj );
-}
+// Set by keys_dropped_by_unpack() for the unpack it runs, so the constructor can report a drop.
+thread_local std::vector<std::string>* dropped_key_types = nullptr;
 }  // namespace
+
+bool BDictionary::is_valid_key( const BObjectImp& key )
+{
+  return key.isa( OTString ) || key.isa( OTLong ) || key.isa( OTDouble ) || key.isa( OTApplicObj );
+}
+
+std::vector<std::string> BDictionary::keys_dropped_by_unpack( const std::string& packed )
+{
+  std::vector<std::string> dropped;
+  // Only an array, dictionary or struct can hold a dictionary, and a packed dictionary is "d"
+  // followed by its size. Anything else is not unpacked: this runs on every CProp at world load.
+  if ( packed.empty() || ( packed[0] != 'a' && packed[0] != 'd' && packed[0] != 't' ) )
+    return dropped;
+  bool may_hold_dict = false;
+  for ( size_t pos = packed.find( 'd' ); pos != std::string::npos && !may_hold_dict;
+        pos = packed.find( 'd', pos + 1 ) )
+    may_hold_dict = pos + 1 < packed.size() && packed[pos + 1] >= '0' && packed[pos + 1] <= '9';
+  if ( !may_hold_dict )
+    return dropped;
+
+  struct Collect
+  {
+    explicit Collect( std::vector<std::string>* to ) { dropped_key_types = to; }
+    ~Collect() { dropped_key_types = nullptr; }
+  } collect( &dropped );
+  BObject unpacked( BObjectImp::unpack( packed.c_str() ) );
+  return dropped;
+}
 
 BDictionary::BDictionary() : BObjectImp( OTDictionary ), contents_() {}
 
@@ -68,6 +91,8 @@ BDictionary::BDictionary( std::istream& is, unsigned size, BObjectType type )
     }
     else
     {
+      if ( keyimp && dropped_key_types && !is_valid_key( *keyimp ) )
+        dropped_key_types->push_back( keyimp->typeOf() );
       if ( keyimp )
         BObject objk( keyimp );
       if ( valimp )

@@ -239,8 +239,8 @@ void ObjArray::selfPlusObj( String& objimp, BObject& /*obj*/ )
 }
 void ObjArray::selfPlusObj( ObjArray& objimp, BObject& /*obj*/ )
 {
-  // By index over the size it had on entry, with room made first: for a += a, objimp is this
-  // array, and pushing onto it while iterating would read freed memory once it reallocates.
+  // By index over the size on entry: for a += a, objimp is this array, and a range-for would read
+  // freed memory once push_back reallocates.
   const size_t count = objimp.ref_arr.size();
   ref_arr.reserve( ref_arr.size() + count );
   for ( size_t i = 0; i < count; ++i )

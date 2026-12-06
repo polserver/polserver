@@ -598,7 +598,8 @@ void UObject::readProperties( Clib::ConfigElem& elem )
     // Timed here and not inside proplist.cpp: runecl compiles that file and has no loader to
     // report on.
     LoadPhase phase( &worldLoadStats.cprops_ns );
-    proplist_.readProperties( elem );
+    proplist_.readProperties( elem,
+                              [this] { return fmt::format( "{} {:#x}", classname(), serial ); } );
   }
 }
 

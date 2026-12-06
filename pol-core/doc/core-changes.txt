@@ -2,8 +2,15 @@
 12-06-2026 AsYlum:
     Fixed: adding an array to itself with += read freed memory, which could give wrong
            elements or crash the server.
-    Fixed: unpack() of a packed dictionary could give keys no script can use, such as an error
-           or uninit. Such entries are left out, as they already were for a struct.
+  Changed: a dictionary keeps only integer, real, string and object reference keys. An entry
+           with another key type, such as an error, uninit, boolean or array, is left out of a
+           dictionary literal and of the result of unpack(). Lookup, insert(), erase() and
+           exists() already refused such a key.
+     Note: a saved CProp or datafile value can hold a dictionary with such keys. Reading it
+           drops those entries. Convert such keys to strings or integers before upgrading.
+    Added: world load logs a warning for each CProp holding a dictionary key that reading the
+           CProp drops, and a total at the end. Opening a datafile warns the same way for its
+           elements.
 12-06-2026 AsYlum:
     Fixed: a config file value of exactly 2147483647 or -2147483648 was read as a string, not
            an integer, for example through ReadConfigFile().
