@@ -435,6 +435,7 @@ set (pol_sources  # sorted !
   testing/testvalues.cpp
   testing/testuop.cpp
   testing/testvector.cpp
+  testing/testweapondesc.cpp
   testing/testwebscript.cpp
   testing/testwww.cpp
   testing/testzones.cpp

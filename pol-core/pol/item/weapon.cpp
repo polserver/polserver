@@ -9,6 +9,8 @@
 
 #include "pol/item/weapon.h"
 
+#include <cctype>
+#include <cstdlib>
 #include <stddef.h>
 #include <string>
 
@@ -151,7 +153,13 @@ WeaponDesc::WeaponDesc( u32 objtype, Clib::ConfigElem& elem, const Plib::Package
 
   if ( projectile )
   {
-    projectile_type = elem.remove_ushort( "ProjectileType" );
+    // remove_ulong would read a malformed objtype as 0 without an error
+    const std::string type = elem.remove_string( "ProjectileType" );
+    char* end = nullptr;
+    projectile_type = static_cast<u32>( std::strtoul( type.c_str(), &end, 0 ) );
+    if ( *end != '\0' && !std::isspace( static_cast<unsigned char>( *end ) ) )
+      elem.throw_error(
+          fmt::format( "Poorly formed number in property 'ProjectileType': {}", type ) );
     projectile_anim = elem.remove_ushort( "ProjectileAnim" );
     projectile_sound = elem.remove_ushort( "ProjectileSound" );
   }
@@ -204,7 +212,7 @@ size_t WeaponDesc::estimatedSize() const
          + sizeof( Core::ScriptDef )                                /*hit_script*/
          + sizeof( Core::Dice )                                     /*damage_dice*/
          + sizeof( bool )                                           /*projectile*/
-         + sizeof( unsigned short )                                 /*projectile_type*/
+         + sizeof( u32 )                                            /*projectile_type*/
          + sizeof( unsigned short )                                 /*projectile_anim*/
          + sizeof( unsigned short )                                 /*projectile_sound*/
          + sizeof( Core::UACTION )                                  /*anim*/
