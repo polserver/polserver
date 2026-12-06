@@ -314,10 +314,7 @@ public:
   // Tells whether we should use a different packet handler for this client version
   bool might_use_v2_handler() const;
 
-  void setclientinfo( const Core::PKTIN_D9* msg )
-  {
-    memcpy( &clientinfo_, msg, sizeof( clientinfo_ ) );
-  }
+  void setclientinfo( const Core::PKTIN_D9& info ) { clientinfo_ = info; }
   Bscript::BStruct* getclientinfo() const;
 
   Accounts::Account* acct;
