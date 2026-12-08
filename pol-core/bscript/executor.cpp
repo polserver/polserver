@@ -3084,7 +3084,7 @@ namespace
 {
 struct FrameSymbols
 {
-  unsigned int pc;
+  unsigned int pc = 0;
   // Empty when the frame's program has no debug information for its PC.
   std::string file;
   unsigned int line = 0;
@@ -3100,7 +3100,8 @@ void walk_call_stack_with_symbols( Executor& ex, Handler&& handler )
   ex.walkCallStack(
       [&]( EScriptProgram* prog, unsigned int pc, BObjectRefVec* /*locals*/ )
       {
-        FrameSymbols frame{ pc };
+        FrameSymbols frame;
+        frame.pc = pc;
         if ( prog->has_debug_info( pc ) )
         {
           frame.file = prog->dbg_filenames[prog->dbg_filenum[pc]];
