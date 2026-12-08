@@ -77,7 +77,7 @@ void Account::readfrom( Clib::ConfigElem& elem )
     elem.throw_error( "Didn't understand cmdlevel of '" + cmdaccstr + "'" );
 
   props_.clear();
-  props_.readProperties( elem );
+  props_.readProperties( elem, [this] { return "account " + name_; } );
 }
 
 void Account::writeto( Clib::StreamWriter& sw ) const

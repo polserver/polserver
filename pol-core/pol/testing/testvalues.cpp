@@ -1,5 +1,6 @@
 #include <string>
 
+#include "bscript/bdict.h"
 #include "bscript/bobject.h"
 #include "bscript/escrutil.h"
 #include "plib/pkg.h"
@@ -76,5 +77,33 @@ void cfg_value_test()
             "and so do trailing zero parts" );
   UnitTest( [] { return Plib::version_equal( "1.08", "1.8" ); }, true,
             "1.08 and 1.8 are the same version" );
+}
+
+void cprop_dict_key_test()
+{
+  // World load warns about a CProp whose dictionaries have keys that reading the CProp drops.
+  // These are the packed values it must and must not flag.
+  const auto dropped = []( const std::string& packed, const std::string& expected )
+  {
+    UnitTest(
+        [&]
+        {
+          std::string types;
+          for ( const auto& type : Bscript::BDictionary::keys_dropped_by_unpack( packed ) )
+            types += ( types.empty() ? "" : "," ) + type;
+          return types;
+        },
+        expected, "packed \"" + packed + "\" drops keys [" + expected + "]" );
+  };
+  dropped( "d2:S1:ai1i2r1.5", "" );
+  dropped( "d2:a1:i1i5S1:bi2", "Array" );
+  dropped( "d2:ui1b1i2", "Uninit" );
+  dropped( "d2:b0i1b1i2", "" );
+  dropped( "a2:i1d1:ui1", "Uninit" );
+  dropped( "t1:S1:xd1:ui1", "Uninit" );
+  dropped( "d1:S1:xd1:ui1", "Uninit" );
+  // not unpacked: a string can not hold a dictionary, however its text reads
+  dropped( "sd1:ui1", "" );
+  dropped( "S7:d1:ui1", "" );
 }
 }  // namespace Pol::Testing

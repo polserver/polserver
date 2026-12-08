@@ -26,7 +26,7 @@
 <header>Class Hierarchy</header>
 <!-- objref.svg will be inserted here -->
 <!-- todo automate updating this? -->
-<datemodified>11/15/2026</datemodified>
+<datemodified>12/06/2026</datemodified>
 </fileheader>
 
 
@@ -699,7 +699,8 @@ Checks are made in the order above.</member>
 
 
 <class name="Dictionary">
-<explain>Data structure for key-&gt;value pairs (i.e."associative array"). Keys may be intgers, strings, reals, mobrefs, or itemrefs.
+<explain>Data structure for key-&gt;value pairs (i.e."associative array"). Keys may be intgers, strings, reals, booleans, mobrefs, or itemrefs. A boolean key is distinct from 0 and 1.
+An entry with a key of any other type is left out of a dictionary literal and of the result of unpack(). Lookup, insert(), erase() and exists() return an error for such a key.
 Declare with var d := dictionary.
 Pre-intialize with var d := dictionary { "abx" -&gt; 72, "xyz" -&gt; 32 };</explain>
 <method proto="size()" returns="int">number of pairs in dictionary</method>

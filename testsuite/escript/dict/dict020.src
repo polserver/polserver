@@ -1,0 +1,16 @@
+// A boolean is a dictionary key of its own: true is not the key 1, and false is not the key 0,
+// although true == 1. Each key keeps working through lookup, insert, erase, exists and unpack.
+var d := dictionary{ true -> "t", 1 -> "one", false -> "f", 0 -> "zero" };
+print( d );
+print( d.size() );
+print( d[true] + " " + d[1] + " " + d[false] + " " + d[0] );
+d[true] := "T";
+print( d[true] + " " + d[1] );
+print( d.exists( false ) );
+d.erase( false );
+print( d.exists( false ) + " " + d.exists( 0 ) );
+d.insert( false, "f2" );
+print( d.keys() );
+var u := unpack( pack( d ) );
+print( u );
+print( u[false] + " " + u[0] );

@@ -2571,6 +2571,10 @@ void Executor::ins_dictionary_addmember( const Instruction& /*ins*/ )
   BObject& keyob = *keyref;
   BObjectImp* keyimp = keyob.impptr();
 
+  // No other path can create a key that lookup, erase and exists() refuse, so neither can this.
+  if ( !BDictionary::is_valid_key( *keyimp ) )
+    return;
+
   BObjectRef& dictref = ValueStack.back();
   BObject& dictob = *dictref;
   BDictionary* dict = dictob.impptr<BDictionary>();
@@ -3080,7 +3084,7 @@ namespace
 {
 struct FrameSymbols
 {
-  unsigned int pc;
+  unsigned int pc = 0;
   // Empty when the frame's program has no debug information for its PC.
   std::string file;
   unsigned int line = 0;
@@ -3096,7 +3100,8 @@ void walk_call_stack_with_symbols( Executor& ex, Handler&& handler )
   ex.walkCallStack(
       [&]( EScriptProgram* prog, unsigned int pc, BObjectRefVec* /*locals*/ )
       {
-        FrameSymbols frame{ pc };
+        FrameSymbols frame;
+        frame.pc = pc;
         if ( prog->has_debug_info( pc ) )
         {
           frame.file = prog->dbg_filenames[prog->dbg_filenum[pc]];

@@ -1,0 +1,9 @@
+dict{ false -> "f", true -> "t", 0 -> "zero", 1 -> "one" }
+4
+t one f zero
+T one
+1
+0 1
+{ false, true, 0, 1 }
+dict{ false -> "f2", true -> "T", 0 -> "zero", 1 -> "one" }
+f2 zero

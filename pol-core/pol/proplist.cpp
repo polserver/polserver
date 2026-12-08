@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "bscript/barray.h"
+#include "bscript/bdict.h"
 #include "bscript/berror.h"
 #include "bscript/blong.h"
 #include "bscript/bstring.h"
@@ -484,7 +485,39 @@ void PropertyList::printPropertiesAsStrings( Clib::StreamWriter& sw ) const
   }
 }
 
-void PropertyList::readProperties( Clib::ConfigElem& elem )
+namespace
+{
+size_t cprops_with_dropped_dict_keys = 0;
+
+// A dictionary key of any type but integer, real, string or object reference is dropped when the
+// CProp is read. Name each CProp that loses entries so, for the admin to find what wrote it.
+void warn_dropped_dict_keys( const Clib::ConfigElem& elem, const PropertyList::OwnerName& owner,
+                             const std::string& propname, const std::string& propvalue )
+{
+  const auto dropped = Bscript::BDictionary::keys_dropped_by_unpack( propvalue );
+  if ( dropped.empty() )
+    return;
+  ++cprops_with_dropped_dict_keys;
+  std::string types;
+  for ( size_t i = 0; i < dropped.size(); ++i )
+    if ( std::find( dropped.begin(), dropped.begin() + i, dropped[i] ) == dropped.begin() + i )
+      types += ( types.empty() ? "" : ", " ) + dropped[i];
+  POLLOG_ERRORLN(
+      "Warning: CProp '{}' of {} holds dictionary keys of type {}. Reading the CProp drops "
+      "those entries.",
+      propname,
+      owner ? owner()
+            : ( *elem.rest() ? fmt::format( "{} {}", elem.type(), elem.rest() ) : elem.type() ),
+      types );
+}
+}  // namespace
+
+size_t PropertyList::loaded_with_dropped_dict_keys()
+{
+  return cprops_with_dropped_dict_keys;
+}
+
+void PropertyList::readProperties( Clib::ConfigElem& elem, const OwnerName& owner )
 {
   std::string tempstr;
   while ( elem.remove_prop( "StrProp", &tempstr ) )
@@ -503,15 +536,18 @@ void PropertyList::readProperties( Clib::ConfigElem& elem )
 
     Clib::splitnamevalue( tempstr, propname, propvalue );
 
+    warn_dropped_dict_keys( elem, owner, propname, propvalue );
     setprop( propname, propvalue );
   }
 }
 
-void PropertyList::readRemainingPropertiesAsStrings( Clib::ConfigElem& elem )
+void PropertyList::readRemainingPropertiesAsStrings( Clib::ConfigElem& elem,
+                                                     const OwnerName& owner )
 {
   std::string propname, propvalue;
   while ( elem.remove_first_prop( &propname, &propvalue ) )
   {
+    warn_dropped_dict_keys( elem, owner, propname, propvalue );
     setprop( propname, propvalue );
   }
 }

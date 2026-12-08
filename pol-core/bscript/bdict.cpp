@@ -26,6 +26,52 @@
 
 namespace Pol::Bscript
 {
+namespace
+{
+// Set by keys_dropped_by_unpack() for the unpack it runs, so the constructor can report a drop.
+thread_local std::vector<std::string>* dropped_key_types = nullptr;
+}  // namespace
+
+bool BDictionary::is_valid_key( const BObjectImp& key )
+{
+  return key.isa( OTString ) || key.isa( OTLong ) || key.isa( OTDouble ) ||
+         key.isa( OTBoolean ) || key.isa( OTApplicObj );
+}
+
+bool BDictionary::KeyLess::operator()( const BObject& a, const BObject& b ) const
+{
+  const bool a_bool = a.isa( OTBoolean );
+  const bool b_bool = b.isa( OTBoolean );
+  if ( a_bool && b_bool )
+    return !a.isTrue() && b.isTrue();
+  if ( a_bool || b_bool )
+    return a_bool;
+  return a < b;
+}
+
+std::vector<std::string> BDictionary::keys_dropped_by_unpack( const std::string& packed )
+{
+  std::vector<std::string> dropped;
+  // Only an array, dictionary or struct can hold a dictionary, and a packed dictionary is "d"
+  // followed by its size. Anything else is not unpacked: this runs on every CProp at world load.
+  if ( packed.empty() || ( packed[0] != 'a' && packed[0] != 'd' && packed[0] != 't' ) )
+    return dropped;
+  bool may_hold_dict = false;
+  for ( size_t pos = packed.find( 'd' ); pos != std::string::npos && !may_hold_dict;
+        pos = packed.find( 'd', pos + 1 ) )
+    may_hold_dict = pos + 1 < packed.size() && packed[pos + 1] >= '0' && packed[pos + 1] <= '9';
+  if ( !may_hold_dict )
+    return dropped;
+
+  struct Collect
+  {
+    explicit Collect( std::vector<std::string>* to ) { dropped_key_types = to; }
+    ~Collect() { dropped_key_types = nullptr; }
+  } collect( &dropped );
+  BObject unpacked( BObjectImp::unpack( packed.c_str() ) );
+  return dropped;
+}
+
 BDictionary::BDictionary() : BObjectImp( OTDictionary ), contents_() {}
 
 BDictionary::BDictionary( BObjectType type ) : BObjectImp( type ), contents_() {}
@@ -49,13 +95,16 @@ BDictionary::BDictionary( std::istream& is, unsigned size, BObjectType type )
   {
     BObjectImp* keyimp = BObjectImp::unpack( is );
     BObjectImp* valimp = BObjectImp::unpack( is );
-    if ( keyimp != nullptr && valimp != nullptr )
+    // an entry whose key did not unpack to a valid key is dropped, as BStruct drops its members
+    if ( keyimp != nullptr && valimp != nullptr && is_valid_key( *keyimp ) )
     {
       BObject keyobj( keyimp );
       contents_[keyobj].set( new BObject( valimp ) );
     }
     else
     {
+      if ( keyimp && dropped_key_types && !is_valid_key( *keyimp ) )
+        dropped_key_types->push_back( keyimp->typeOf() );
       if ( keyimp )
         BObject objk( keyimp );
       if ( valimp )
@@ -174,8 +223,7 @@ BObjectRef BDictionary::get_member( const char* membername )
 
 BObjectRef BDictionary::OperSubscript( const BObject& obj )
 {
-  if ( obj->isa( OTString ) || obj->isa( OTLong ) || obj->isa( OTDouble ) ||
-       obj->isa( OTApplicObj ) )
+  if ( is_valid_key( obj.impref() ) )
   {
     auto itr = contents_.find( obj );
     if ( itr != contents_.end() )
@@ -192,8 +240,7 @@ BObjectRef BDictionary::OperSubscript( const BObject& obj )
 
 BObjectImp* BDictionary::array_assign( BObjectImp* idx, BObjectImp* target, bool copy )
 {
-  if ( idx->isa( OTString ) || idx->isa( OTLong ) || idx->isa( OTDouble ) ||
-       idx->isa( OTApplicObj ) )
+  if ( is_valid_key( *idx ) )
   {
     BObjectImp* new_target = copy ? target->copy() : target;
 
@@ -246,8 +293,7 @@ BObjectImp* BDictionary::call_method_id( const int id, Executor& ex, bool /*forc
   case MTH_ERASE:
     if ( ex.numParams() == 1 && ( keyobj = ex.getParamObj( 0 ) ) != nullptr )
     {
-      if ( !( keyobj->isa( OTLong ) || keyobj->isa( OTString ) || keyobj->isa( OTDouble ) ||
-              keyobj->isa( OTApplicObj ) ) )
+      if ( !is_valid_key( keyobj->impref() ) )
         return new BError( "Dictionary keys must be integer, real, or string" );
       int nremove = static_cast<int>( contents_.erase( *keyobj ) );
       return new BLong( nremove );
@@ -261,8 +307,7 @@ BObjectImp* BDictionary::call_method_id( const int id, Executor& ex, bool /*forc
     if ( ex.numParams() == 2 && ( keyobj = ex.getParamObj( 0 ) ) != nullptr &&
          ( valobj = ex.getParamObj( 1 ) ) != nullptr )
     {
-      if ( !( keyobj->isa( OTLong ) || keyobj->isa( OTString ) || keyobj->isa( OTDouble ) ||
-              keyobj->isa( OTApplicObj ) ) )
+      if ( !is_valid_key( keyobj->impref() ) )
         return new BError( "Dictionary keys must be integer, real, or string" );
       BObject key( keyobj->impptr()->copy() );
       contents_[key] = BObjectRef( new BObject( valobj->impptr()->copy() ) );
@@ -276,8 +321,7 @@ BObjectImp* BDictionary::call_method_id( const int id, Executor& ex, bool /*forc
   case MTH_EXISTS:
     if ( ex.numParams() == 1 && ( keyobj = ex.getParamObj( 0 ) ) != nullptr )
     {
-      if ( !( keyobj->isa( OTLong ) || keyobj->isa( OTString ) || keyobj->isa( OTDouble ) ||
-              keyobj->isa( OTApplicObj ) ) )
+      if ( !is_valid_key( keyobj->impref() ) )
         return new BError( "Dictionary keys must be integer, real, or string" );
       int count = static_cast<int>( contents_.count( *keyobj ) );
       return new BLong( count );

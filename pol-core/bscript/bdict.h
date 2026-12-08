@@ -11,6 +11,7 @@
 #include <iosfwd>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "clib/rawtypes.h"
 
@@ -31,12 +32,24 @@ public:
 
   static BObjectImp* unpack( std::istream& is );
 
+  // The key types a script can look up, assign, erase or test with exists().
+  static bool is_valid_key( const BObjectImp& key );
+  // The type names of the dictionary keys that unpacking `packed` drops, in the order met.
+  static std::vector<std::string> keys_dropped_by_unpack( const std::string& packed );
+
   void addMember( const char* name, BObjectRef val );
   void addMember( const char* name, BObjectImp* imp );
   void addMember( BObjectImp* key, BObjectImp* val );
   size_t mapcount() const;
 
-  using Contents = std::map<BObject, BObjectRef>;
+  // Orders keys by BObject::operator<, except that a Boolean is only equivalent to a Boolean.
+  // operator< compares a Boolean to any other type by truthiness, which would make true one key
+  // with 1, 2 and "a" while those stay distinct, and break the map's ordering.
+  struct KeyLess
+  {
+    bool operator()( const BObject& a, const BObject& b ) const;
+  };
+  using Contents = std::map<BObject, BObjectRef, KeyLess>;
   const Contents& contents() const;
 
 protected:
