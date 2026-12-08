@@ -42,7 +42,14 @@ public:
   void addMember( BObjectImp* key, BObjectImp* val );
   size_t mapcount() const;
 
-  using Contents = std::map<BObject, BObjectRef>;
+  // Orders keys by BObject::operator<, except that a Boolean is only equivalent to a Boolean.
+  // operator< compares a Boolean to any other type by truthiness, which would make true one key
+  // with 1, 2 and "a" while those stay distinct, and break the map's ordering.
+  struct KeyLess
+  {
+    bool operator()( const BObject& a, const BObject& b ) const;
+  };
+  using Contents = std::map<BObject, BObjectRef, KeyLess>;
   const Contents& contents() const;
 
 protected:

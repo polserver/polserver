@@ -97,7 +97,8 @@ void cprop_dict_key_test()
   };
   dropped( "d2:S1:ai1i2r1.5", "" );
   dropped( "d2:a1:i1i5S1:bi2", "Array" );
-  dropped( "d2:ui1b1i2", "Uninit,Boolean" );
+  dropped( "d2:ui1b1i2", "Uninit" );
+  dropped( "d2:b0i1b1i2", "" );
   dropped( "a2:i1d1:ui1", "Uninit" );
   dropped( "t1:S1:xd1:ui1", "Uninit" );
   dropped( "d1:S1:xd1:ui1", "Uninit" );

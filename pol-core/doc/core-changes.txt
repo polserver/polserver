@@ -2,10 +2,12 @@
 12-06-2026 AsYlum:
     Fixed: adding an array to itself with += read freed memory, which could give wrong
            elements or crash the server.
-  Changed: a dictionary keeps only integer, real, string and object reference keys. An entry
-           with another key type, such as an error, uninit, boolean or array, is left out of a
+  Changed: a dictionary keeps only integer, real, string, boolean and object reference keys.
+           An entry with another key type, such as an error, uninit or array, is left out of a
            dictionary literal and of the result of unpack(). Lookup, insert(), erase() and
            exists() already refused such a key.
+    Added: a boolean can be a dictionary key. true and 1 are different keys, as are false and
+           0.
      Note: a saved CProp or datafile value can hold a dictionary with such keys. Reading it
            drops those entries. Convert such keys to strings or integers before upgrading.
     Added: world load logs a warning for each CProp holding a dictionary key that reading the

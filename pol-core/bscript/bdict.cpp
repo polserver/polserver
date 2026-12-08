@@ -34,7 +34,19 @@ thread_local std::vector<std::string>* dropped_key_types = nullptr;
 
 bool BDictionary::is_valid_key( const BObjectImp& key )
 {
-  return key.isa( OTString ) || key.isa( OTLong ) || key.isa( OTDouble ) || key.isa( OTApplicObj );
+  return key.isa( OTString ) || key.isa( OTLong ) || key.isa( OTDouble ) ||
+         key.isa( OTBoolean ) || key.isa( OTApplicObj );
+}
+
+bool BDictionary::KeyLess::operator()( const BObject& a, const BObject& b ) const
+{
+  const bool a_bool = a.isa( OTBoolean );
+  const bool b_bool = b.isa( OTBoolean );
+  if ( a_bool && b_bool )
+    return !a.isTrue() && b.isTrue();
+  if ( a_bool || b_bool )
+    return a_bool;
+  return a < b;
 }
 
 std::vector<std::string> BDictionary::keys_dropped_by_unpack( const std::string& packed )
