@@ -1,4 +1,9 @@
 -- POL100.3.0 --
+12-12-2026 AsYlum:
+    Fixed: polsys::ReloadConfiguration() reloads config/combat.cfg. An edit to it no longer
+           needs a restart.
+     Note: a reload that stops on a malformed 0/1 value in combat.cfg leaves every combat setting
+           unchanged.
 12-06-2026 AsYlum:
     Fixed: adding an array to itself with += read freed memory, which could give wrong
            elements or crash the server.

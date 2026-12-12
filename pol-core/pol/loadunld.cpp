@@ -284,6 +284,7 @@ void reload_configuration()
   apply_polcfg( false );
   ServSpecOpt::read_servspecopt();
   Items::apply_ssopt_itemdesc_defaults();
+  CombatConfig::read_combat_config();
   load_email_cfg();
   Network::read_bannedips_config( false );
   gamestate.unload_npc_templates();
