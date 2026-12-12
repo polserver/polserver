@@ -239,8 +239,13 @@ void ObjArray::selfPlusObj( String& objimp, BObject& /*obj*/ )
 }
 void ObjArray::selfPlusObj( ObjArray& objimp, BObject& /*obj*/ )
 {
-  for ( const auto& itr : objimp.ref_arr )
+  // By index over the size on entry: for a += a, objimp is this array, and a range-for would read
+  // freed memory once push_back reallocates.
+  const size_t count = objimp.ref_arr.size();
+  ref_arr.reserve( ref_arr.size() + count );
+  for ( size_t i = 0; i < count; ++i )
   {
+    const auto& itr = objimp.ref_arr[i];
     if ( itr.get() )
     {
       /*

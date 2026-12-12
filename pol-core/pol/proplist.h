@@ -11,6 +11,7 @@
 
 #include <array>
 #include <boost/flyweight.hpp>
+#include <functional>
 #include <iosfwd>
 #include <map>
 #include <set>
@@ -146,10 +147,15 @@ public:
 
   void printProperties( Clib::StreamWriter& sw ) const;
   void printProperties( Clib::ConfigElem& elem ) const;
-  void readProperties( Clib::ConfigElem& elem );
+  // owner names the object in a warning about a CProp. Without it the element's type is used.
+  using OwnerName = std::function<std::string()>;
+  void readProperties( Clib::ConfigElem& elem, const OwnerName& owner = {} );
 
   void printPropertiesAsStrings( Clib::StreamWriter& sw ) const;
-  void readRemainingPropertiesAsStrings( Clib::ConfigElem& elem );
+  void readRemainingPropertiesAsStrings( Clib::ConfigElem& elem, const OwnerName& owner = {} );
+
+  // How many CProps read so far hold a dictionary key that unpacking drops.
+  static size_t loaded_with_dropped_dict_keys();
 
   bool operator==( const PropertyList& ) const;
   PropertyList& operator-( const std::set<std::string>& );  // dave added 1/26/3

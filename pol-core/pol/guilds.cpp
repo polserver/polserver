@@ -46,7 +46,7 @@ Guild::Guild( Clib::ConfigElem& elem )
       _proplist( Core::CPropProfiler::Type::GUILD ),
       _disbanded( false )
 {
-  _proplist.readProperties( elem );
+  _proplist.readProperties( elem, [this] { return "guild " + std::to_string( _guildid ); } );
 }
 
 Guild::Guild( unsigned int guildid )

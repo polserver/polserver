@@ -1,0 +1,9 @@
+// An array added to itself in place gets a copy of each of its elements once, holes included.
+var a := { 1, "two" };
+a += a;
+print( a );
+
+var holes := array{};
+holes[2] := "b";
+holes += holes;
+print( holes );

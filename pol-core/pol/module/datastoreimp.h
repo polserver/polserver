@@ -35,7 +35,8 @@ class DataFileElement final : public ref_counted
 {
 public:
   DataFileElement();
-  explicit DataFileElement( Clib::ConfigElem& elem );
+  explicit DataFileElement( Clib::ConfigElem& elem,
+                            const Core::PropertyList::OwnerName& owner = {} );
   void printOn( Clib::StreamWriter& sw ) const;
 
   Core::PropertyList proplist;

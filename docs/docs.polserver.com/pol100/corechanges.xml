@@ -2,9 +2,26 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-06-2026</datemodified>
+		<datemodified>12-08-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-06-2026</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">adding an array to itself with += read freed memory, which could give wrong<br/>
+elements or crash the server.</change>
+			<change type="Changed">a dictionary keeps only integer, real, string, boolean and object reference keys.<br/>
+An entry with another key type, such as an error, uninit or array, is left out of a<br/>
+dictionary literal and of the result of unpack(). Lookup, insert(), erase() and<br/>
+exists() already refused such a key.</change>
+			<change type="Added">a boolean can be a dictionary key. true and 1 are different keys, as are false and<br/>
+0.</change>
+			<change type="Note">a saved CProp or datafile value can hold a dictionary with such keys. Reading it<br/>
+drops those entries. Convert such keys to strings or integers before upgrading.</change>
+			<change type="Added">world load logs a warning for each CProp holding a dictionary key that reading the<br/>
+CProp drops, and a total at the end. Opening a datafile warns the same way for its<br/>
+elements.</change>
+		</entry>
 		<entry>
 			<date>12-06-2026</date>
 			<author>AsYlum:</author>

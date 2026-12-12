@@ -81,7 +81,9 @@ void DataFileContents::load( Clib::ConfigFile& cf )
 
   while ( cf.read( elem ) )
   {
-    DataFileElement* delem = new DataFileElement( elem );
+    DataFileElement* delem = new DataFileElement(
+        elem,
+        [&] { return fmt::format( "datafile {} element {}", dsf->descriptor, elem.rest() ); } );
 
     if ( dsf->flags & DF_KEYTYPE_INTEGER )
     {
@@ -660,10 +662,11 @@ size_t DataStoreFile::estimateSize() const
 
 DataFileElement::DataFileElement() : proplist( Core::CPropProfiler::Type::DATAFILEELEMENT ) {}
 
-DataFileElement::DataFileElement( Clib::ConfigElem& elem )
+DataFileElement::DataFileElement( Clib::ConfigElem& elem,
+                                  const Core::PropertyList::OwnerName& owner )
     : proplist( Core::CPropProfiler::Type::DATAFILEELEMENT )
 {
-  proplist.readRemainingPropertiesAsStrings( elem );
+  proplist.readRemainingPropertiesAsStrings( elem, owner );
 }
 
 void DataFileElement::printOn( Clib::StreamWriter& sw ) const

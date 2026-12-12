@@ -54,6 +54,7 @@
 #include "pol/network/ipmatch.h"
 #include "pol/objecthash.h"
 #include "pol/polvar.h"
+#include "pol/proplist.h"
 #include "pol/regions/resource.h"
 #include "pol/savedata.h"
 #include "pol/servdesc.h"
@@ -670,6 +671,9 @@ int read_data()
   read_guilds_dat();
   Module::read_datastore_dat();
   read_party_dat();
+  if ( const size_t n = PropertyList::loaded_with_dropped_dict_keys() )
+    POLLOG_ERRORLN( "Warning: {} CProps hold dictionary keys that reading them drops. See above.",
+                    n );
 
   insert_deferred_items();
 
