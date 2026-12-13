@@ -441,25 +441,12 @@ class TestBrain(brain.Brain):
 
     return True
 
-class ShardGone(Exception):
-  '''The shard ran and stopped without ever asking for a client.'''
-
-
-# Backstop if the shard never appears at all; ctest allows 600s.
-HARD_DEADLINE_SECS = 540
-
-
 async def main(lifecycle):
   '''! Runs the control server for as long as the shard wants one.
   @return int: the process exit code
   '''
   serv = PolServer()
-  try:
-    await serv.start()
-  except ShardGone as ex:
-    # Not a failure: nothing asked for a client. Exit quietly, as POL has gone too.
-    lifecycle.info("LIFECYCLE %s", ex)
-    return 0
+  await serv.start()
 
   try:
     await serv.run()
@@ -469,24 +456,6 @@ async def main(lifecycle):
     await serv.close_control()
     lifecycle.info("LIFECYCLE control connection closed")
   return 1 if serv.failed else 0
-
-
-def game_port_free(port):
-  '''True once nothing is listening on the game port, i.e. the shard is gone.
-
-  The bind has to use the wildcard address: POL's game listener binds INADDR_ANY, and
-  Windows lets a socket take a specific address while another holds the wildcard on the
-  same port, so a 127.0.0.1 probe reports "free" the whole time the shard is up. Bind
-  rather than connect, so the probe never makes the core build a client for it.
-  '''
-  probe = socket.socket()
-  try:
-    probe.bind(('0.0.0.0', port))
-    return True
-  except OSError:
-    return False
-  finally:
-    probe.close()
 
 
 class PolServer:
@@ -523,9 +492,14 @@ class PolServer:
     self._accepted = asyncio.Event()
 
   async def start(self):
-    ''' Takes the control port and waits for the shard to dial in '''
+    '''! Takes the control port and waits for the shard to dial in.
+
+    Unbounded: the shard dials in from the client test package's setup, which can be minutes
+    into a run, and not at all when POL exits before it. testsuite/runshard.py stops this
+    process once POL exits.
+    '''
     self.server = await self._listen(self.CONTROL_PORT)
-    await self._accept(self.lconf.getint('port'))
+    await self._accepted.wait()
 
   async def _listen(self, port):
     # Retry, and log the reason: a bare bind failure left no trace. 127.0.0.1 with
@@ -557,30 +531,6 @@ class PolServer:
       sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     self.reader, self.writer = reader, writer
     self._accepted.set()
-
-  async def _accept(self, gameport):
-    '''! Waits for the shard to dial in, or decides that it never will.
-
-    Checked once a second rather than waited out in one go: no test package here
-    connects until the shard runs the one that drives this client, which can be
-    minutes into a full run, so the wait cannot be bounded by a constant. What ends
-    it is the shard going away -- the same condition deafclient.py and rawpeer.py
-    stop on, so a run which selects no client test (POLCORE_TEST_FILTER) ends with the
-    shard. testsuite/runshard.py stops this process a few seconds after POL exits, so the
-    deadline below only matters for a POL that hangs before it listens.
-    '''
-    started = time.monotonic()
-    shard_seen = False
-    while time.monotonic() - started < HARD_DEADLINE_SECS:
-      try:
-        await asyncio.wait_for(self._accepted.wait(), 1.0)
-        return
-      except asyncio.TimeoutError:
-        if not game_port_free(gameport):
-          shard_seen = True
-        elif shard_seen:
-          raise ShardGone('shard stopped without connecting a test client')
-    raise ShardGone('shard never appeared within {}s'.format(HARD_DEADLINE_SECS))
 
   async def run(self):
     while True:

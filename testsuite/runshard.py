@@ -5,18 +5,15 @@ cmake/core_tests_start.cmake calls this as the test's one command:
     runshard.py <testsuite dir> <pol executable> [--email] [--timeout <secs>]
 
 The helpers are testclient.py, deafclient.py and rawpeer.py, plus smtpd.py with --email. Each
-serves the shard's test packages over its own port and learns that the shard is up by probing
-it. They start before POL, so they are listening by the time a test package needs them.
+serves the shard's test packages over its own port until it is stopped, and none of them
+watches the shard itself. They start before POL, so they are listening by the time a test
+package needs them.
 
 POL gets stdin from the null device. Its console thread reads stdin, and an open pipe there
 would keep that thread blocked in read() through shutdown, past the 30 second watchdog.
 
-Once POL exits, each helper normally sees the shard gone and exits within a second or two.
-Whatever is still running after GRACE_SECS is stopped. That also covers a POL that exits
-before it listens on any port, when the helpers would otherwise wait for a shard that never
-comes.
-
-The exit code is POL's. A helper's exit code is reported but does not change it.
+Once POL exits, every helper still running is stopped. A helper that has already exited with
+an error is reported, but the exit code is POL's.
 """
 
 import argparse
@@ -24,10 +21,6 @@ import os
 import signal
 import subprocess
 import sys
-import time
-
-# How long the helpers get to exit on their own once POL has gone.
-GRACE_SECS = 5
 
 
 def log(message):
@@ -85,14 +78,10 @@ def main():
             stop(pol, "pol")
             code = 1
 
-        deadline = time.monotonic() + GRACE_SECS
         for name, proc in helpers:
-            try:
-                proc.wait(timeout=max(0.0, deadline - time.monotonic()))
-            except subprocess.TimeoutExpired:
+            if proc.poll() is None:
                 stop(proc, name)
-                continue
-            if proc.returncode:
+            elif proc.returncode:
                 log(f"{name} exited with {proc.returncode}")
         return code
     finally:

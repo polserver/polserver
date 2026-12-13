@@ -45,7 +45,6 @@ import time
 # not show up as a startup error -- it shows up as slowreader failing to get a listener.
 CONTROL_PORT = 5013
 GAME_PORT = 5003  # testsuite/pol/config/servers.cfg, and testclient.cfg
-HARD_DEADLINE_SECS = 540  # backstop for a shard that never appears, see main()
 
 # How long to wait for the shard to drop the connection before calling it OPEN.
 # Generous: the verdict is about whether it *ever* closes, not how fast.
@@ -60,29 +59,6 @@ START = time.monotonic()
 
 def log(message):
     logfile.write(f"[{time.monotonic() - START:7.2f}s] {message}\n")
-
-
-def game_port_free():
-    """True once nothing is listening on the game port, i.e. the shard is gone.
-
-    The bind must use the wildcard address, not 127.0.0.1: POL's game listener binds
-    INADDR_ANY (clib/network/wnsckt.cpp, listen() with loopback_only false), and Windows
-    lets a socket bind a specific address while another holds the wildcard on the same
-    port. A loopback probe therefore succeeds every time, the shard is never seen, and
-    this process runs to its hard deadline instead of exiting with the shard -- which
-    pins shard_test_1 at 540s no matter what POLCORE_TEST_FILTER selects. The webserver
-    probe in deafclient.py is loopback-bound on both ends, so it does not have this
-    problem. Binding rather than connecting is still deliberate: a connection to the game
-    port would make POL build a client for it once a second.
-    """
-    probe = socket.socket()
-    try:
-        probe.bind(("0.0.0.0", GAME_PORT))
-        return True
-    except OSError:
-        return False
-    finally:
-        probe.close()
 
 
 def read_line(sock):
@@ -181,29 +157,10 @@ def main():
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", CONTROL_PORT))
     listener.listen(4)
-    listener.settimeout(1.0)
     log(f"raw peer helper listening on 127.0.0.1:{CONTROL_PORT}")
-
-    started = time.monotonic()
-    shard_seen = False
+    # Serves until testsuite/runshard.py stops it, once POL has exited.
     while True:
-        try:
-            control, _ = listener.accept()
-        except socket.timeout:
-            if not game_port_free():
-                shard_seen = True
-            elif shard_seen and threading.active_count() == 1:
-                log("shard gone, exiting")
-                return
-            # The deadline only ends a wait for a shard that never turned up. Once one has
-            # been seen this helper waits for it to go, however long the run takes: a
-            # deadline that also applies then takes the helper away part way through, and
-            # every test that needs it afterwards fails to connect. The run itself is
-            # bounded by ctest.
-            if not shard_seen and time.monotonic() - started >= HARD_DEADLINE_SECS:
-                log("hard deadline reached without a shard, exiting")
-                return
-            continue
+        control, _ = listener.accept()
         threading.Thread(target=handle, args=(control,), daemon=True).start()
 
 
