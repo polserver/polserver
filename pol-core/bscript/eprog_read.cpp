@@ -136,6 +136,8 @@ int EScriptProgram::read( const char* fname )
       }
     }
     fclose( fp );
+    // create_instructions() can throw, and the handlers below close fp when it is set
+    fp = nullptr;
 
     return create_instructions();
   }

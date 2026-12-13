@@ -28,17 +28,26 @@ SymbolContainer::~SymbolContainer()
 
 void SymbolContainer::read( FILE* fp )
 {
-  size_t fread_res = fread( &usedLen, sizeof usedLen, 1, fp );
-  if ( fread_res != 1 )
+  unsigned len;
+  if ( fread( &len, sizeof len, 1, fp ) != 1 )
     throw std::runtime_error( "failed to read in SymbolContainer::read()." );
-  char* new_s = (char*)realloc( s, usedLen );
+  // Check the length before realloc(): realloc( s, 0 ) frees s and returns null, and a length
+  // past the end of the file would allocate memory the read can never fill.
+  const long pos = ftell( fp );
+  if ( pos < 0 || fseek( fp, 0, SEEK_END ) != 0 )
+    throw std::runtime_error( "failed to read in SymbolContainer::read()." );
+  const long end = ftell( fp );
+  if ( end < 0 || fseek( fp, pos, SEEK_SET ) != 0 )
+    throw std::runtime_error( "failed to read in SymbolContainer::read()." );
+  if ( len == 0 || len > static_cast<unsigned long>( end - pos ) )
+    throw std::runtime_error( "bad section length in SymbolContainer::read()." );
+  char* new_s = (char*)realloc( s, len );
   if ( !new_s )
     throw std::runtime_error( "allocation failure in SymbolContainer::read()." );
   s = new_s;
-  fread_res = fread( s, usedLen, 1, fp );
-  if ( fread_res != 1 )
+  usedLen = allocLen = len;
+  if ( fread( s, len, 1, fp ) != 1 )
     throw std::runtime_error( "failed to read in SymbolContainer::read()." );
-  allocLen = usedLen;
 }
 
 void StoredTokenContainer::atGet1( unsigned position, StoredToken& sToken ) const
