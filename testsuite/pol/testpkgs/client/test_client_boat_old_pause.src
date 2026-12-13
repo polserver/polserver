@@ -1,0 +1,104 @@
+include "communication";
+include "clientpkt";
+include "testutil";
+
+use os;
+use uo;
+
+// A client older than 7.0 is sent a boat as a 0x1A, and the core pauses it around that send.
+// The core keeps every paused client in one list until the boat operation restarts them. A
+// colour change or set_alternate_multiid() sends the boat this way, so each has to restart the
+// list as well. A client left in it is used after it has disconnected, by the next boat
+// operation. An ASan build reports that every time. A plain build crashes only sometimes.
+
+const ACCOUNT := "testclientboatold";
+const CLIENT_ID := 36;
+const BOAT_X := 20;
+const BOAT_Y := 30;
+const BOAT_Z := -4;
+const SMALL_BOAT := 0x11000;
+// Before 5.0.7 a version ends in a patch letter. "4.0.0.0" would read as no version at all.
+const VERSION_OLD := "4.0.0a";
+
+var chr;
+var clientcon := getClientConnection();
+
+program test_client_boat_old_pause()
+  chr := createAccountWithChar( ACCOUNT, "pass" );
+  if ( !chr )
+    return chr;
+  endif
+  return 1;
+endprogram
+
+exported function boat_old_client_disconnect( resmgr )
+  var boat := resmgr.CreateMultiAtLocation( BOAT_X, BOAT_Y, BOAT_Z, SMALL_BOAT,
+                                            CRMULTI_FACING_EAST );
+  if ( !boat )
+    return ret_error( $"could not create a boat: {boat}" );
+  endif
+  MoveObjectToLocation( chr, BOAT_X, BOAT_Y + 6, 0, flags := MOVEOBJECT_FORCELOCATION );
+
+  var res := connect_old_client();
+  if ( res )
+    // Both send the boat to the old client in range as a 0x1A, which pauses it.
+    boat.color := 0x21;
+    res := boat.set_alternate_multiid( 1 );
+    if ( res != 1 )
+      res := ret_error( $"set_alternate_multiid( 1 ) failed: {res}" );
+    endif
+  endif
+
+  clientcon.sendevent( struct{ todo := "disconnect", id := CLIENT_ID } );
+  var off := wait_offline();
+  if ( !res )
+    return res;
+  elseif ( !off )
+    return off;
+  endif
+
+  // Any boat operation restarts the paused clients, including one that has gone.
+  var other := resmgr.CreateMultiAtLocation( BOAT_X - 10, BOAT_Y + 20, BOAT_Z, SMALL_BOAT,
+                                             CRMULTI_FACING_EAST );
+  if ( !other )
+    return ret_error( $"could not create the second boat: {other}" );
+  endif
+  return 1;
+endfunction
+
+function connect_old_client()
+  clientcon.sendevent( struct{ todo := "connect", account := ACCOUNT, psw := "pass",
+                               chrindex := 0, name := "BoatOld", id := CLIENT_ID } );
+  var ev := waitForClient( CLIENT_ID, { EVT_INIT }, 20 );
+  if ( !ev || ev.type != EVT_INIT )
+    return ret_error( $"could not log in: {ev}" );
+  endif
+  var res := send_client_packet( clientcon, CLIENT_ID,
+                                 struct{ packet := "version", text := VERSION_OLD } );
+  if ( !res )
+    return res;
+  endif
+  // The shard reads one packet at a time, so hearing the client speak proves it read the version.
+  clientcon.sendevent( struct{ todo := "speech", arg := "claimed old", id := CLIENT_ID } );
+  ev := wait_for_speech( CLIENT_ID, "claimed old" );
+  if ( !ev )
+    return ret_error( "the shard never read the old version" );
+  endif
+  if ( chr.client.clientversion != VERSION_OLD )
+    return ret_error( $"the client is version {chr.client.clientversion}, expected {VERSION_OLD}" );
+  endif
+  return 1;
+endfunction
+
+// A later package asserts nobody is online, and the character stays in use for a moment after
+// the socket drops.
+function wait_offline()
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ReadMillisecondClock() < deadline )
+    if ( !chr.client && !chr.logged_in )
+      return 1;
+    endif
+    sleepms( 50 );
+  endwhile
+  return ret_error( "the character stayed online" );
+endfunction

@@ -255,6 +255,9 @@ Bscript::BObjectImp* destroy_boat( UBoat* boat );
 unsigned int get_component_objtype( unsigned char type );
 bool BoatShapeExists( u16 multiid );
 void clean_boatshapes();
+// Restarts the clients send_boat_old() paused. Every path that sends a boat has to call it, or
+// a paused client stays listed after it disconnects.
+void unpause_paused();
 }  // namespace Pol::Multi
 
 #endif

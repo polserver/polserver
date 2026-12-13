@@ -8,6 +8,14 @@
 		<entry>
 			<date>12-13-2026</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">a client older than 7.0 could crash the server. If it saw a boat change colour or<br/>
+boat.set_alternate_multiid(), and then disconnected, the next boat creation, move or<br/>
+turn crashed. With uoclient.cfg EnableFlowControlPackets on, the client also stayed<br/>
+frozen until then.</change>
+		</entry>
+		<entry>
+			<date>12-13-2026</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">memory leak in justice regions with an EnterScript or LeaveScript, on every crossing<br/>
 into or out of the region.</change>
 		</entry>

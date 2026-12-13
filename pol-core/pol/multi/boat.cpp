@@ -1029,6 +1029,7 @@ void UBoat::move_offline_mobiles( const Core::Pos4d& newpos )
 void UBoat::on_color_changed()
 {
   send_display_boat_to_inrange( {} );
+  unpause_paused();
 }
 
 bool UBoat::deck_empty() const

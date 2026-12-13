@@ -3999,6 +3999,7 @@ BObjectImp* UBoat::script_method_id( const int id, Core::UOExecutor& ex )
     }
     transform_components( boatshape() );
     send_display_boat_to_inrange( {} );
+    unpause_paused();
     return new BLong( 1 );
   }
   default:
