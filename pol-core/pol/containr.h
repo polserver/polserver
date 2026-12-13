@@ -133,16 +133,12 @@ public:
   Items::Item* find( u32 serial ) const;
   Items::Item* find_toplevel( u32 serial ) const;
   Items::Item* find_toplevel_objtype( u32 objtype ) const;
-  Items::Item* find_toplevel_objtype( u32 objtype, unsigned short maxamount ) const;
   Items::Item* find_toplevel_polclass( unsigned int polclass ) const;
   Items::Item* find_addable_stack( const Items::Item* adding_item ) const;
 
   Items::Item* find_toplevel_objtype_noninuse( u32 objtype ) const;
-  Items::Item* find_toplevel_objtype_noninuse( u32 objtype, unsigned short maxamount ) const;
   Items::Item* find_objtype_noninuse( u32 objtype ) const;
   Items::Item* find_objtype( u32 objtype, int flags ) const;
-
-  virtual void for_each_item( void ( *f )( Item* item, void* a ), void* arg );
 
   bool script_isa( unsigned isatype ) const override;
   Items::Item* clone() const override;
@@ -154,9 +150,6 @@ public:
 
   UContainer* find_container( u32 serial ) const;
 
-  // remove(): tells what subcontainer used to hold the item
-  //           points item->container to nullptr on removal
-  virtual Items::Item* remove( u32 serial, UContainer** found_in = nullptr );
   virtual void remove( Items::Item* item );  // item must be in this container
   virtual void remove( iterator itr );
 
@@ -235,10 +228,6 @@ protected:
   unsigned int held_item_count_;
 
   Items::Item* operator[]( unsigned idx ) const;
-
-  Items::Item* find(
-      u32 serial,
-      iterator& where_in_container );  // return the position in the array where it was found.
 
   // sticky places that currently need to know the internals:
   friend class UContainerIterator;

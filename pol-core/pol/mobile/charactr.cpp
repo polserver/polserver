@@ -752,11 +752,6 @@ std::string_view Character::classname() const
   return "Character";
 }
 
-void Character::printSelfOn( Clib::StreamWriter& sw ) const
-{
-  base::printOn( sw );
-}
-
 void Character::printOn( Clib::StreamWriter& sw ) const
 {
   base::printOn( sw );

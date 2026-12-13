@@ -2298,12 +2298,6 @@ BObjectImp* UOExecutorModule::mf_POLCore()
   return new PolCore;
 }
 
-BObjectImp* MakeMapCacheImp()
-{
-  ObjArray* arr = new ObjArray;
-  return arr;
-}
-
 
 BObjectImp* UOExecutorModule::mf_CreateAccount()
 {

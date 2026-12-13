@@ -123,7 +123,6 @@ public:
 protected:
   std::string_view classname() const override;
   void printOn( Clib::StreamWriter& sw ) const override;
-  void printSelfOn( Clib::StreamWriter& sw ) const override;
   void printProperties( Clib::StreamWriter& sw ) const override;
   void printDebugProperties( Clib::StreamWriter& sw ) const override;
 

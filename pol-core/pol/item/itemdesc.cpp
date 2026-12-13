@@ -1204,13 +1204,6 @@ const ContainerDesc& find_container_desc( u32 objtype )
   return *cd;
 }
 
-const DoorDesc& fast_find_doordesc( u32 objtype )
-{
-  const DoorDesc* dd = static_cast<const DoorDesc*>( &find_itemdesc( objtype ) );
-  passert( dd->type == ItemDesc::DOORDESC );
-  return *dd;
-}
-
 const MultiDesc& find_multidesc( u32 objtype )
 {
   const MultiDesc* md = static_cast<const MultiDesc*>( &find_itemdesc( objtype ) );

@@ -170,7 +170,6 @@ GameState::GameState()
       Global_Ignore_CProps(),
       target_cursors(),
       textcmds(),
-      paramtextcmds(),
       uo_skills(),
       task_thread_pool(),
       save_callback_pool(),
@@ -298,7 +297,6 @@ void GameState::deinitialize()
   menus.clear();
 
   textcmds.clear();
-  paramtextcmds.clear();
   Global_Ignore_CProps.clear();
   mime_types.clear();
   console_commands.clear();
@@ -614,7 +612,6 @@ GameState::Memory GameState::estimateSize( bool include_realms ) const
   usage.misc += Clib::memsize( task_queue );
   usage.misc += Clib::memsize( Global_Ignore_CProps );
   usage.misc += Clib::memsize( textcmds );
-  usage.misc += Clib::memsize( paramtextcmds );
 
   for ( const auto& elem : uo_skills )
   {

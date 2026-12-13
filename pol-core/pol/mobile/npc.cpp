@@ -254,11 +254,6 @@ void NPC::printOn( Clib::StreamWriter& sw ) const
   sw.end();
 }
 
-void NPC::printSelfOn( Clib::StreamWriter& sw ) const
-{
-  printOn( sw );
-}
-
 void NPC::printProperties( Clib::StreamWriter& sw ) const
 {
   base::printProperties( sw );
