@@ -173,6 +173,9 @@ class TestBrain(brain.Brain):
       if todo=="disconnect":
         self.client.addTodo(brain.Event(brain.Event.EVT_EXIT))
         return False
+      elif todo=="expect_disconnect":
+        # The test is about to have the server drop this client (a ban, DisconnectClient).
+        self.client.disconnect_expected = True
       elif todo=="speech":
         if isinstance(arg, str):
           self.client.say(arg)
@@ -462,6 +465,19 @@ async def main(lifecycle):
   return 1 if serv.failed else 0
 
 
+def pol_exited():
+  '''True once POL has exited: testsuite/runpol.py writes pol.exited when it does.
+
+  The marker holds the pid of the cmake process running the pipeline, which is this
+  process's parent too; one naming another parent is left over from an earlier run.
+  '''
+  try:
+    with open('pol.exited', encoding='utf-8') as marker:
+      return int(marker.read().strip() or 0) == os.getppid()
+  except (OSError, ValueError):
+    return False
+
+
 def game_port_free(port):
   '''True once nothing is listening on the game port, i.e. the shard is gone.
 
@@ -575,6 +591,8 @@ class PolServer:
           shard_seen = True
         elif shard_seen:
           raise ShardGone('shard stopped without connecting a test client')
+        elif pol_exited():
+          raise ShardGone('pol exited before the shard came up')
     raise ShardGone('shard never appeared within {}s'.format(HARD_DEADLINE_SECS))
 
   async def run(self):
@@ -676,9 +694,18 @@ class PolServer:
   async def startclient(self,user,psw,charname,charidx,id,create=None,clientinfo=None):
     c = client.Client(id)
     self.clients.append(c)
-    await c.connect(self.lconf.get('ip'), self.lconf.getint('port'), user, psw,
-                    clientinfo=clientinfo)
-    await c.selectServer(self.lconf.getint('serveridx'))
+    try:
+      await c.connect(self.lconf.get('ip'), self.lconf.getint('port'), user, psw,
+                      clientinfo=clientinfo)
+      await c.selectServer(self.lconf.getint('serveridx'))
+    except client.LoginDeniedError as ex:
+      # A refusal the test asked for, reported rather than failing the run.
+      self.log.info("login for %s denied with reason %d", user, ex.code)
+      if getattr(c, "net", None) is not None:
+        c.net.close()
+        await c.net.wait_closed()
+      self.sendEvent(brain.Event(brain.Event.EVT_LOGIN_DENIED, clientid=id, reason=ex.code))
+      return
     if create is None:
       await c.selectCharacter(charname, charidx)
     else:
@@ -733,7 +760,7 @@ class PolServer:
     res={}
     res["id"]=ev.clientid
     res["type"]=ev.typestr()
-    if ev.type==Event.EVT_INIT or ev.type==Event.EVT_EXIT:
+    if ev.type in (Event.EVT_INIT, Event.EVT_EXIT, Event.EVT_DISCONNECTED):
       pass
     elif (ev.type==Event.EVT_HP_CHANGED or
         ev.type==Event.EVT_MANA_CHANGED or
@@ -963,6 +990,8 @@ class PolServer:
       pass
     elif ev.type==Event.EVT_SYNC:
       res['token']=ev.token
+    elif ev.type==Event.EVT_LOGIN_DENIED:
+      res['reason']=ev.reason
     elif ev.type==Event.EVT_WORLDMAP:
       res['subcmd']=ev.subcmd
       res['locations']=1 if ev.locations else 0
