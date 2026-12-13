@@ -596,8 +596,8 @@ class Client:
 
   ## Minimum interval between two pings
   PING_INTERVAL = 30
-  ## Login handshake timeout. Nothing may wait unbounded: this process holds cmake's
-  ## pipeline open.
+  ## Login handshake timeout. Nothing may wait unbounded: a stuck login holds up the client
+  ## tests.
   LOGIN_TIMEOUT = 30
   ## Version sent to server
   VERSION = '7.0.9.1'

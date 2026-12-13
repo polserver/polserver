@@ -2,7 +2,7 @@
 
 The test needs a peer that requests a page and then stops reading; an eScript client
 cannot do it, because POL's aux reader thread always drains its socket. Started
-alongside the shard by cmake/core_tests_start.cmake, like testsuite/smtpd/smtpd.py.
+before the shard by testsuite/runshard.py, like testsuite/smtpd/smtpd.py.
 
 Control protocol (line based, spoken by testpkgs/slowreader/deafctl.src):
 
@@ -45,40 +45,10 @@ def log(message):
     line = f"[{time.monotonic() - START:7.2f}s] {message}\n"
     logfile.write(line)
     # Also to stderr: deafclient.log stays in the working directory, which a CI job does not
-    # collect, and this process is a stage of the pipeline cmake waits on -- when it is the one
-    # that will not exit, the reason has to be visible in the job output.
+    # collect, so when this process is the one that will not exit, the reason has to be
+    # visible in the job output.
     sys.stderr.write("      deafclient:" + line)
     sys.stderr.flush()
-
-
-def release_stdout():
-    """Let POL's stdin reach EOF immediately.
-
-    cmake's execute_process chains its COMMANDs into a pipeline, so this process's
-    stdout is POL's stdin -- and POL's console thread calls read() on stdin once a
-    second (the VMIN/VTIME its keyboard hook sets do not apply to a pipe, so the read
-    blocks). Anything still holding the write end keeps that thread inside read()
-    through shutdown, which drags the shard past the 30 second "no clock movement"
-    watchdog. testclient.py and smtpd.py get away with holding it because they exit
-    mid-run; this helper deliberately outlives the shard, so it hands the fd back.
-    """
-    devnull = os.open(os.devnull, os.O_WRONLY)
-    os.dup2(devnull, 1)
-    os.close(devnull)
-
-
-def pol_exited():
-    """True once POL has exited: testsuite/runpol.py writes pol.exited when it does.
-
-    The marker holds the pid of the cmake process running the pipeline, which is this
-    process's parent too; one naming another parent is left over from an earlier run. This is
-    what ends the wait for a shard that stopped before it ever listened on a port.
-    """
-    try:
-        with open("pol.exited", encoding="utf-8") as marker:
-            return int(marker.read().strip() or 0) == os.getppid()
-    except (OSError, ValueError):
-        return False
 
 
 def webserver_port_free():
@@ -190,7 +160,6 @@ def handle(control):
 
 
 def main():
-    release_stdout()
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", CONTROL_PORT))
@@ -216,9 +185,6 @@ def main():
             # it afterwards fails to connect to it. The run itself is bounded by ctest.
             if not shard_seen and waited >= HARD_DEADLINE_SECS:
                 log("hard deadline reached without a shard, exiting")
-                return
-            if not shard_seen and pol_exited():
-                log("pol exited without a shard, exiting")
                 return
             # Which of the three conditions is holding this process open, once a minute. Without
             # it a stuck deafclient is indistinguishable from a stuck shard: both end as one

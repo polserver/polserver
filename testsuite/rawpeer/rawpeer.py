@@ -8,7 +8,7 @@ while a Packet handed to `transmit()` is stringified as ASCII hex
 string -- which is also how the issue's dumps are written -- and this process turns
 them back into bytes.
 
-Started alongside the shard by cmake/core_tests_start.cmake, like deafclient.py.
+Started before the shard by testsuite/runshard.py, like deafclient.py.
 
 Control protocol (line based, spoken by testpkgs/rawpacket/rawctl.src):
 
@@ -34,7 +34,6 @@ the first four bytes are consumed as the seed and never parsed as a message
 (pol/network/clientthread.cpp). The seed is the caller's business -- it is just the
 first hex word -- but a test that forgets it is testing an offset it did not intend.
 """
-import os
 import socket
 import threading
 import time
@@ -61,27 +60,6 @@ START = time.monotonic()
 
 def log(message):
     logfile.write(f"[{time.monotonic() - START:7.2f}s] {message}\n")
-
-
-def release_stdout():
-    """Let POL's stdin reach EOF immediately -- see deafclient.py for the full why."""
-    devnull = os.open(os.devnull, os.O_WRONLY)
-    os.dup2(devnull, 1)
-    os.close(devnull)
-
-
-def pol_exited():
-    """True once POL has exited: testsuite/runpol.py writes pol.exited when it does.
-
-    The marker holds the pid of the cmake process running the pipeline, which is this
-    process's parent too; one naming another parent is left over from an earlier run. This is
-    what ends the wait for a shard that stopped before it ever listened on a port.
-    """
-    try:
-        with open("pol.exited", encoding="utf-8") as marker:
-            return int(marker.read().strip() or 0) == os.getppid()
-    except (OSError, ValueError):
-        return False
 
 
 def game_port_free():
@@ -199,7 +177,6 @@ def handle(control):
 
 
 def main():
-    release_stdout()
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", CONTROL_PORT))
@@ -225,9 +202,6 @@ def main():
             # bounded by ctest.
             if not shard_seen and time.monotonic() - started >= HARD_DEADLINE_SECS:
                 log("hard deadline reached without a shard, exiting")
-                return
-            if not shard_seen and pol_exited():
-                log("pol exited without a shard, exiting")
                 return
             continue
         threading.Thread(target=handle, args=(control,), daemon=True).start()
