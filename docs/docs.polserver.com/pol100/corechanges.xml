@@ -2,9 +2,19 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-12-2026</datemodified>
+		<datemodified>12-13-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-13-2026</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">account.setname() accepted a name that another account already had, in any case.<br/>
+After a restart, the renamed account's characters could end up on the other account.<br/>
+It now returns the error &quot;Account already exists.&quot;</change>
+			<change type="Changed">account.split() takes the new account's password as a third parameter. It is<br/>
+required when RetainCleartextPasswords is off. Without it, the new account kept a<br/>
+password hash made for the old name, and no password logged in to it.</change>
+		</entry>
 		<entry>
 			<date>12-12-2026</date>
 			<author>AsYlum:</author>
