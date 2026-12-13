@@ -38,22 +38,6 @@ void WornItemsContainer::adopt( const Mobile::Character& chr )
   set_location( Items::Detached{} );
 }
 
-void WornItemsContainer::for_each_item( void ( *f )( Items::Item* item, void* a ), void* arg )
-{
-  for ( auto& item : contents_ )
-  {
-    if ( item != nullptr )
-    {
-      if ( item->isa( UOBJ_CLASS::CLASS_CONTAINER ) )
-      {
-        UContainer* cont = static_cast<UContainer*>( item );
-        cont->for_each_item( f, arg );
-      }
-      ( *f )( item, arg );
-    }
-  }
-}
-
 void WornItemsContainer::PutItemOnLayer( Items::Item* item )
 {
   passert( Items::valid_equip_layer(

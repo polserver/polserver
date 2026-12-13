@@ -306,7 +306,6 @@ public:
 
 const ItemDesc& find_itemdesc( unsigned int objtype );
 const ContainerDesc& find_container_desc( u32 objtype );
-const DoorDesc& fast_find_doordesc( u32 objtype );
 const MultiDesc& find_multidesc( u32 objtype );
 
 bool has_itemdesc( u32 objtype );

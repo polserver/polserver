@@ -43,7 +43,6 @@ public:
                                                                      const SourceFileIdentifier& );
   EscriptGrammar::EscriptParser::EvaluateUnitContext* get_evaluate_unit( Report& );
 
-  antlr4::Token* get_token_at( const Position& position );
   std::vector<antlr4::Token*> get_all_tokens();
   std::vector<antlr4::Token*> get_hidden_tokens_before( const Position& position );
   std::vector<antlr4::Token*> get_hidden_tokens_before( size_t tokenIndex );

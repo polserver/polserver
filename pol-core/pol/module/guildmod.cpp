@@ -68,28 +68,6 @@ BObjectImp* GuildExecutorModule::CreateGuildRefObjImp( Core::Guild* guild )
   return new EGuildRefObjImp( ref_ptr<Core::Guild>( guild ) );
 }
 
-bool getGuildParam( Executor& exec, unsigned param, Core::Guild*& guild, BError*& err )
-{
-  BApplicObjBase* aob = nullptr;
-  if ( exec.hasParams( param + 1 ) )
-    aob = exec.getApplicObjParam( param, &guild_type );
-
-  if ( aob == nullptr )
-  {
-    err = new BError( "Invalid parameter type" );
-    return false;
-  }
-
-  EGuildRefObjImp* gr = static_cast<EGuildRefObjImp*>( aob );
-  guild = gr->value().get();
-  if ( guild->disbanded() )
-  {
-    err = new BError( "Guild has disbanded" );
-    return false;
-  }
-  return true;
-}
-
 BObjectRef EGuildRefObjImp::get_member_id( const int id )  // id test
 {
   if ( obj_->_disbanded )
@@ -222,7 +200,7 @@ BObjectImp* EGuildRefObjImp::call_polmethod_id( const int id, UOExecutor& ex, bo
       return new BError( "Not enough parameters" );
     Core::Guild* allyguild;
     BError* err;
-    if ( getGuildParam( ex, 0, allyguild, err ) )
+    if ( ex.getGuildParam( 0, allyguild, err ) )
       return new BLong(
           static_cast<int>( obj_->_allyguild_serials.count( allyguild->guildid() ) ) );
     return err;
@@ -234,7 +212,7 @@ BObjectImp* EGuildRefObjImp::call_polmethod_id( const int id, UOExecutor& ex, bo
       return new BError( "Not enough parameters" );
     Core::Guild* enemyguild;
     BError* err;
-    if ( getGuildParam( ex, 0, enemyguild, err ) )
+    if ( ex.getGuildParam( 0, enemyguild, err ) )
       return new BLong(
           static_cast<int>( obj_->_enemyguild_serials.count( enemyguild->guildid() ) ) );
     return err;
@@ -265,7 +243,7 @@ BObjectImp* EGuildRefObjImp::call_polmethod_id( const int id, UOExecutor& ex, bo
       return new BError( "Not enough parameters" );
     Core::Guild* allyguild;
     BError* err;
-    if ( getGuildParam( ex, 0, allyguild, err ) )
+    if ( ex.getGuildParam( 0, allyguild, err ) )
     {
       if ( obj_->_enemyguild_serials.count( allyguild->guildid() ) )
         return new BError( "That is an enemy guild" );
@@ -290,7 +268,7 @@ BObjectImp* EGuildRefObjImp::call_polmethod_id( const int id, UOExecutor& ex, bo
       return new BError( "Not enough parameters" );
     Core::Guild* enemyguild;
     BError* err;
-    if ( getGuildParam( ex, 0, enemyguild, err ) )
+    if ( ex.getGuildParam( 0, enemyguild, err ) )
     {
       if ( obj_->_allyguild_serials.count( enemyguild->guildid() ) )
         return new BError( "That is an ally guild" );
@@ -334,7 +312,7 @@ BObjectImp* EGuildRefObjImp::call_polmethod_id( const int id, UOExecutor& ex, bo
       return new BError( "Not enough parameters" );
     Core::Guild* allyguild;
     BError* err;
-    if ( getGuildParam( ex, 0, allyguild, err ) )
+    if ( ex.getGuildParam( 0, allyguild, err ) )
     {
       if ( !obj_->_allyguild_serials.count( allyguild->guildid() ) )
         return new BError( "That is not an ally guild" );
@@ -357,7 +335,7 @@ BObjectImp* EGuildRefObjImp::call_polmethod_id( const int id, UOExecutor& ex, bo
       return new BError( "Not enough parameters" );
     Core::Guild* enemyguild;
     BError* err;
-    if ( getGuildParam( ex, 0, enemyguild, err ) )
+    if ( ex.getGuildParam( 0, enemyguild, err ) )
     {
       if ( !obj_->_enemyguild_serials.count( enemyguild->guildid() ) )
         return new BError( "That is not an enemy guild" );
@@ -429,7 +407,7 @@ BObjectImp* GuildExecutorModule::mf_DestroyGuild()
 {
   Core::Guild* guild;
   BError* err;
-  if ( getGuildParam( exec, 0, guild, err ) )
+  if ( uoexec().getGuildParam( 0, guild, err ) )
   {
     if ( guild->hasMembers() )
       return new BError( "Guild has members" );

@@ -121,8 +121,6 @@ using PropSet = std::set<std::string>;
 
 using TextCmdFunc = void ( * )( Network::Client* );
 using TextCmds = std::map<std::string, TextCmdFunc, Clib::ci_cmp_pred>;
-using ParamTextCmdFunc = void ( * )( Network::Client*, const std::string& );
-using ParamTextCmds = std::map<std::string, ParamTextCmdFunc, wordicmp>;
 
 
 class GameState
@@ -238,7 +236,6 @@ public:
   Cursors target_cursors;
 
   TextCmds textcmds;
-  ParamTextCmds paramtextcmds;
 
   std::vector<UOSkill> uo_skills;
 

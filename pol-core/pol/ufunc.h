@@ -137,7 +137,6 @@ void send_mode( Network::Client* client );
 void send_item_move_failure( Network::Client* client, u8 reason );
 u16 convert_objtype_to_spellnum( u32 objtype, int school );
 
-void send_stamina_level( Network::Client* client );
 void send_mana_level( Network::Client* client );
 
 UContainer* find_legal_container( const Mobile::Character* chr, u32 serial );

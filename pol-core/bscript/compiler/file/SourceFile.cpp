@@ -184,25 +184,6 @@ std::vector<antlr4::Token*> SourceFile::get_hidden_tokens_before( size_t tokenIn
   return token_stream.getHiddenTokensToLeft( tokenIndex );
 }
 
-antlr4::Token* SourceFile::get_token_at( const Position& position )
-{
-  auto tokens = get_all_tokens();
-  auto result =
-      std::find_if( tokens.begin(), tokens.end(),
-                    [&]( const auto& token )
-                    {
-                      return token->getLine() == position.line_number &&
-                             token->getCharPositionInLine() + 1 <= position.character_column &&
-                             token->getCharPositionInLine() + 1 + token->getText().length() >=
-                                 position.character_column;
-                    } );
-  if ( result != tokens.end() )
-  {
-    return *result;
-  }
-  return nullptr;
-}
-
 std::vector<antlr4::Token*> SourceFile::get_all_tokens()
 {
   return token_stream.getTokens();

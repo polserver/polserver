@@ -56,8 +56,6 @@ public:
   UObject* self_as_owner() override;
   const UObject* self_as_owner() const override;
 
-  void for_each_item( void ( *f )( Items::Item* item, void* a ), void* arg ) override;
-
   Items::Item* GetItemOnLayer( unsigned idx ) const;
 
 

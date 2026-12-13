@@ -56,28 +56,6 @@ BObjectImp* CreatePartyRefObjImp( Core::Party* party )
 }
 
 // party.em Functions:
-bool getPartyParam( Executor& exec, unsigned param, Core::Party*& party, BError*& err )
-{
-  BApplicObjBase* aob = nullptr;
-  if ( exec.hasParams( param + 1 ) )
-    aob = exec.getApplicObjParam( param, &party_type );
-
-  if ( aob == nullptr )
-  {
-    err = new BError( "Invalid parameter type" );
-    return false;
-  }
-
-  EPartyRefObjImp* pr = static_cast<EPartyRefObjImp*>( aob );
-  party = pr->value().get();
-  if ( Core::system_find_mobile( party->leader() ) == nullptr )
-  {
-    err = new BError( "Party has no leader" );
-    return false;
-  }
-  return true;
-}
-
 BObjectImp* PartyExecutorModule::mf_CreateParty()
 {
   Mobile::Character* leader;
@@ -127,7 +105,7 @@ BObjectImp* PartyExecutorModule::mf_DisbandParty()
 {
   Core::Party* party;
   BError* err;
-  if ( getPartyParam( exec, 0, party, err ) )
+  if ( uoexec().getPartyParam( 0, party, err ) )
   {
     Core::disband_party( party->leader() );
     return new BLong( 1 );
@@ -139,7 +117,7 @@ BObjectImp* PartyExecutorModule::mf_SendPartyMsg()
 {
   Core::Party* party;
   BError* err;
-  if ( getPartyParam( exec, 0, party, err ) )
+  if ( uoexec().getPartyParam( 0, party, err ) )
   {
     const String* text;
     Mobile::Character* chr;
@@ -173,7 +151,7 @@ BObjectImp* PartyExecutorModule::mf_SendPrivatePartyMsg()
 {
   Core::Party* party;
   BError* err;
-  if ( getPartyParam( exec, 0, party, err ) )
+  if ( uoexec().getPartyParam( 0, party, err ) )
   {
     const String* text;
     Mobile::Character* chr;

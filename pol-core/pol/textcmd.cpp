@@ -73,21 +73,9 @@
 
 namespace Pol::Core
 {
-bool wordicmp::operator()( const std::string& lhs, const std::string& rhs ) const
-{
-  size_t len = std::min( lhs.size(), rhs.size() );
-
-  return ( strnicmp( lhs.c_str(), rhs.c_str(), len ) < 0 );
-}
-
-
 void register_command( const std::string& cmd, TextCmdFunc f )
 {
   gamestate.textcmds.insert( TextCmds::value_type( cmd, f ) );
-}
-void register_command( const std::string& cmd, ParamTextCmdFunc f )
-{
-  gamestate.paramtextcmds.insert( ParamTextCmds::value_type( cmd, f ) );
 }
 
 namespace
@@ -237,14 +225,6 @@ Bscript::BObjectImp* equip_from_template( Mobile::Character* chr, const std::str
 
 // FIXME should do a command handler table like for messages received.
 void send_client_char_data( Mobile::Character* chr, Network::Client* client );
-
-void send_move_if_inrange2( Mobile::Character* chr, Network::Client* client )
-{
-  if ( client->ready && client->chr && client->chr != chr && client->chr->in_visual_range( chr ) )
-  {
-    send_move( client, chr );
-  }
-}
 
 void textcmd_resendchars( Network::Client* client )
 {
@@ -693,15 +673,6 @@ bool process_command( Network::Client* client, const std::string& text,
     {
       TextCmdFunc f = ( *itr2 ).second;
       ( *f )( client );
-      return true;
-    }
-
-    ParamTextCmds::iterator itr1 = gamestate.paramtextcmds.find( cmd );
-    if ( itr1 != gamestate.paramtextcmds.end() )
-    {
-      ParamTextCmdFunc f = ( *itr1 ).second;
-
-      ( *f )( client, cmd.substr( ( *itr1 ).first.size() + 1 ) );
       return true;
     }
   }

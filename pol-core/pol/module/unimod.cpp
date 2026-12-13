@@ -269,14 +269,6 @@ BObjectImp* UnicodeExecutorModule::mf_SendSysMessageUC()
   return new BError( "Invalid parameter type" );
 }
 
-BObjectImp* UnicodeExecutorModule::mf_SendTextEntryGumpUC()
-{
-  // SendTextEntryGumpUC(who, uc_text1, cancel := TE_CANCEL_ENABLE,
-  //            style := TE_STYLE_NORMAL, maximum := 40, uc_text2 := {} );
-
-  return new BError( "Function not implimented" );
-}
-
 size_t UnicodeExecutorModule::sizeEstimate() const
 {
   return sizeof( *this );

@@ -388,32 +388,6 @@ void NoLosCharacterCursor::on_target_cursor( Mobile::Character* targetter, PKTBI
     ( *func )( targetter, chr );
 }
 
-NoLosUObjectCursor::NoLosUObjectCursor( void ( *func )( Mobile::Character*, UObject* ),
-                                        bool inform_on_cancel )
-    : TargetCursor( inform_on_cancel ), func( func )
-{
-}
-
-void NoLosUObjectCursor::on_target_cursor( Mobile::Character* targetter, PKTBI_6C* msgin )
-{
-  if ( msgin == nullptr )
-  {
-    ( *func )( targetter, nullptr );
-    return;
-  }
-  u32 selected_serial = cfBEu32( msgin->selected_serial );
-
-  UObject* obj = system_find_object( selected_serial );
-  if ( obj )
-  {
-    ( *func )( targetter, obj );
-  }
-  else if ( inform_on_cancel_ )
-  {
-    ( *func )( targetter, nullptr );
-  }
-}
-
 Cursors::Cursors()
     : _cursorid_count( 1 ),  // NOTE: the id is 1-based (seems that the stealth client has problem
                              // with serial==0)

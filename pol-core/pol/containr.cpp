@@ -427,27 +427,6 @@ Items::Item* UContainer::find_toplevel_objtype_noninuse( u32 objtype ) const
   return nullptr;
 }
 
-Items::Item* UContainer::find_toplevel_objtype( u32 objtype, unsigned short maxamount ) const
-{
-  for ( auto& item : contents_ )
-  {
-    if ( item && ( item->objtype_ == objtype ) && ( item->getamount() <= maxamount ) )
-      return item;
-  }
-  return nullptr;
-}
-Items::Item* UContainer::find_toplevel_objtype_noninuse( u32 objtype,
-                                                         unsigned short maxamount ) const
-{
-  for ( auto& item : contents_ )
-  {
-    if ( item && ( item->objtype_ == objtype ) && ( item->getamount() <= maxamount ) &&
-         !item->inuse() )
-      return item;
-  }
-  return nullptr;
-}
-
 Items::Item* UContainer::find_addable_stack( const Items::Item* adding_item ) const
 {
   if ( !adding_item->stackable() )
@@ -555,23 +534,6 @@ void UContainer::consume_sumof_objtype_noninuse( u32 objtype, unsigned int amoun
   }
 }
 
-Items::Item* UContainer::remove( u32 objserial, UContainer** found_in )
-{
-  Items::Item* item;
-  iterator itr;
-
-  item = find( objserial, itr );
-  if ( item != nullptr )
-  {
-    UContainer* holder = item->container();
-    if ( found_in != nullptr )
-      *found_in = holder;
-
-    holder->remove( itr );
-  }
-  return item;
-}
-
 void UContainer::remove( Items::Item* item )
 {
   if ( const UContainer* holder = item->container(); holder != this )
@@ -602,13 +564,7 @@ void UContainer::remove( Items::Item* item )
   }
 }
 
-// This is the only function that actually removes the item from the container. This could be
-// inlined into UContainer::remove(Item *item) if we change UContainer::remove(u32 serial, ...)
-// to call remove(*itr) instead of remove(itr). The code would be cleaner at the cost of an extra
-// find.
-// As I don't have time to test if that would make a big difference, I leave this note for the
-// future.
-// I wish you luck. (Nando, 2014/10/30)
+// This is the only function that actually removes the item from the container.
 void UContainer::remove( iterator itr )
 {
   Items::Item* item = *itr;
@@ -631,34 +587,6 @@ UContainer* UContainer::find_container( u32 objserial ) const
       cont = cont->find_container( objserial );
       if ( cont != nullptr )
         return cont;
-    }
-  }
-  return nullptr;
-}
-
-Items::Item* UContainer::find( u32 objserial, iterator& where_in_container )
-{
-  for ( iterator itr = contents_.begin(); itr != contents_.end(); ++itr )
-  {
-    Items::Item* item = *itr;
-    passert( item != nullptr );
-    if ( item != nullptr )
-    {
-      if ( item->serial == objserial )
-      {
-        where_in_container = itr;
-        return item;
-      }
-      if ( item->isa( UOBJ_CLASS::CLASS_CONTAINER ) )
-      {
-        UContainer* cont = static_cast<UContainer*>( item );
-        if ( !cont->locked() )
-        {
-          item = cont->find( objserial, where_in_container );
-          if ( item != nullptr )
-            return item;
-        }
-      }
     }
   }
   return nullptr;
@@ -701,19 +629,6 @@ Items::Item* UContainer::find_toplevel( u32 objserial ) const
     }
   }
   return nullptr;
-}
-
-void UContainer::for_each_item( void ( *f )( Items::Item* item, void* a ), void* arg )
-{
-  for ( auto& item : contents_ )
-  {
-    if ( item->isa( UOBJ_CLASS::CLASS_CONTAINER ) )
-    {
-      UContainer* cont = static_cast<UContainer*>( item );
-      cont->for_each_item( f, arg );
-    }
-    ( *f )( item, arg );
-  }
 }
 
 UContainer::const_iterator UContainer::begin() const

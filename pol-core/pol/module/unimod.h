@@ -59,8 +59,6 @@ public:
   [[nodiscard]] Bscript::BObjectImp* mf_SendSysMessageUC();  // Character, Text
 
   [[nodiscard]] Bscript::BObjectImp* mf_RequestInputUC();  // ToChar, Item, TextPrompt
-  [[nodiscard]] Bscript::BObjectImp*
-  mf_SendTextEntryGumpUC();  // ToChar, Text1, Cancel, Style, MaxLen, Text2
 
   Mobile::Character* prompt_chr;
 

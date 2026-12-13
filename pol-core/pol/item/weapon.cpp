@@ -65,24 +65,6 @@ Core::UACTION remove_action( Clib::ConfigElem& elem, const char* name, Core::UAC
 
   elem.throw_error( std::string( name ) + " is out of range" );
 }
-Core::UACTION remove_action( Clib::ConfigElem& elem, const char* name )
-{
-  unsigned short tmp = elem.remove_ushort( name );
-  if ( Core::UACTION_IS_VALID( tmp ) )
-  {
-    return static_cast<Core::UACTION>( tmp );
-  }
-
-  elem.throw_error( std::string( name ) + " is out of range" );
-}
-
-Core::UACTION default_anim( bool two_handed )
-{
-  if ( two_handed )
-    return Core::ACTION_RIDINGHORSE7;
-  return Core::ACTION_RIDINGHORSE4;
-}
-
 WeaponDesc::WeaponDesc( u32 objtype, Clib::ConfigElem& elem, const Plib::Package* pkg )
     : EquipDesc( objtype, elem, WEAPONDESC, pkg ),
       pAttr( nullptr ),
