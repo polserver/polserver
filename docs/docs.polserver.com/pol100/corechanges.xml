@@ -8,6 +8,13 @@
 		<entry>
 			<date>12-13-2026</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">a client version before 5.0.7 with a revision of 7 or more, such as 4.0.11c, was<br/>
+read without its patch letter. client.clientver_detail gave patch 0, and a<br/>
+packethooks.cfg Client version was compared the same way.</change>
+		</entry>
+		<entry>
+			<date>12-13-2026</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">a PROXY protocol v2 LOCAL header that carried a payload left the connection unable<br/>
 to log in.</change>
 		</entry>
