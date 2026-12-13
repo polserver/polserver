@@ -602,11 +602,14 @@ class PolServer:
       arg=res.get("arg",None)
       if todo in ("connect","createchar"):
         kwargs={}
+        if res.get("clientinfo"):
+          kwargs["clientinfo"] = res["clientinfo"]
         if todo=="createchar":
           # everything past the account is handed to the create packet, so a test can pin any
           # of the values the server validates without another todo per field
           kwargs["create"] = {k:v for k,v in res.items()
-                              if k not in ("todo","account","psw","name","chrindex","id")}
+                              if k not in ("todo","account","psw","name","chrindex","id",
+                                           "clientinfo")}
         t = asyncio.create_task(
               self.startclient(res["account"],res["psw"],res["name"],res["chrindex"],
                                res["id"], **kwargs),
@@ -670,10 +673,11 @@ class PolServer:
         self.log.error("LIFECYCLE control connection stopped draining: %s", ex)
         return True
 
-  async def startclient(self,user,psw,charname,charidx,id,create=None):
+  async def startclient(self,user,psw,charname,charidx,id,create=None,clientinfo=None):
     c = client.Client(id)
     self.clients.append(c)
-    await c.connect(self.lconf.get('ip'), self.lconf.getint('port'), user, psw)
+    await c.connect(self.lconf.get('ip'), self.lconf.getint('port'), user, psw,
+                    clientinfo=clientinfo)
     await c.selectServer(self.lconf.getint('serveridx'))
     if create is None:
       await c.selectCharacter(charname, charidx)

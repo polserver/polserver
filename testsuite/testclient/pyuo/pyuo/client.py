@@ -693,10 +693,12 @@ class Client:
     self.maps = {}
 
   @status('disconnected')
-  async def connect(self, host, port, user, pwd):
+  async def connect(self, host, port, user, pwd, clientinfo=None):
     '''! Connnects to the server, returns a list of gameservers
       @param host string: Server IP address or hostname
       @param port string: Server port
+      @param clientinfo dict: the fields of a 0xD9 hardware report to send after the
+                              server list, or None to send none
       @param user string: Username
       @param pwd string: Password
       @return list of dicts{name, tz, full, idx, ip}
@@ -738,6 +740,12 @@ class Client:
     if isinstance(pkt, packets.LoginDeniedPacket):
       self.log.error('login denied')
       raise LoginDeniedError(pkt.reason)
+
+    # A real client sends its hardware report here, right after the server list.
+    if clientinfo is not None:
+      po = packets.HardwareInfoPacket()
+      po.fill(**clientinfo)
+      self.queue(po)
 
     self.log.debug("Received serverlist: %s", str(pkt.servers))
 
