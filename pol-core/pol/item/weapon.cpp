@@ -9,8 +9,6 @@
 
 #include "pol/item/weapon.h"
 
-#include <cctype>
-#include <cstdlib>
 #include <stddef.h>
 #include <string>
 
@@ -153,13 +151,10 @@ WeaponDesc::WeaponDesc( u32 objtype, Clib::ConfigElem& elem, const Plib::Package
 
   if ( projectile )
   {
-    // remove_ulong would read a malformed objtype as 0 without an error
-    const std::string type = elem.remove_string( "ProjectileType" );
-    char* end = nullptr;
-    projectile_type = static_cast<u32>( std::strtoul( type.c_str(), &end, 0 ) );
-    if ( *end != '\0' && !std::isspace( static_cast<unsigned char>( *end ) ) )
-      elem.throw_error(
-          fmt::format( "Poorly formed number in property 'ProjectileType': {}", type ) );
+    // remove_ulong reads a name or other non-number as 0, and no ammunition has objtype 0
+    projectile_type = elem.remove_ulong( "ProjectileType" );
+    if ( projectile_type == 0 )
+      elem.throw_error( "ProjectileType must be a nonzero objtype" );
     projectile_anim = elem.remove_ushort( "ProjectileAnim" );
     projectile_sound = elem.remove_ushort( "ProjectileSound" );
   }

@@ -2,6 +2,8 @@
 12-13-2026 AsYlum:
     Fixed: a weapon whose ProjectileType was an objtype above 0xFFFF looked for the wrong
            ammunition, so it never fired. The objtype was cut to its low 16 bits.
+  Changed: ProjectileType 0 on a projectile weapon is a config error, and the server does not
+           start. Such a weapon never fired.
 12-13-2026 AsYlum:
     Fixed: a client version before 5.0.7 with a revision of 7 or more, such as 4.0.11c, was
            read without its patch letter. client.clientver_detail gave patch 0, and a

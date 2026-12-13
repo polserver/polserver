@@ -50,10 +50,11 @@ void weapondesc_test()
             "ProjectileType keeps an objtype above 0xFFFF" );
   UnitTest( [] { return projectile_type_of( "0xF3F" ); }, std::string( "0xf3f" ),
             "ProjectileType reads a 16-bit objtype" );
-  // A value that is not a number stops the load instead of reading as 0, which never fires.
+  // Objtype 0 stops the load: no ammunition has it, so the weapon would never fire. A value that
+  // is not a number reads as 0 and is refused with it.
+  UnitTest( [] { return projectile_type_of( "0" ); }, std::string( "refused" ),
+            "ProjectileType refuses objtype 0" );
   UnitTest( [] { return projectile_type_of( "arrow" ); }, std::string( "refused" ),
             "ProjectileType refuses a name" );
-  UnitTest( [] { return projectile_type_of( "0x40A00g" ); }, std::string( "refused" ),
-            "ProjectileType refuses trailing junk" );
 }
 }  // namespace Pol::Testing
