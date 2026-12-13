@@ -151,7 +151,10 @@ WeaponDesc::WeaponDesc( u32 objtype, Clib::ConfigElem& elem, const Plib::Package
 
   if ( projectile )
   {
-    projectile_type = elem.remove_ushort( "ProjectileType" );
+    // remove_ulong reads a name or other non-number as 0, and no ammunition has objtype 0
+    projectile_type = elem.remove_ulong( "ProjectileType" );
+    if ( projectile_type == 0 )
+      elem.throw_error( "ProjectileType must be a nonzero objtype" );
     projectile_anim = elem.remove_ushort( "ProjectileAnim" );
     projectile_sound = elem.remove_ushort( "ProjectileSound" );
   }
@@ -204,7 +207,7 @@ size_t WeaponDesc::estimatedSize() const
          + sizeof( Core::ScriptDef )                                /*hit_script*/
          + sizeof( Core::Dice )                                     /*damage_dice*/
          + sizeof( bool )                                           /*projectile*/
-         + sizeof( unsigned short )                                 /*projectile_type*/
+         + sizeof( u32 )                                            /*projectile_type*/
          + sizeof( unsigned short )                                 /*projectile_anim*/
          + sizeof( unsigned short )                                 /*projectile_sound*/
          + sizeof( Core::UACTION )                                  /*anim*/

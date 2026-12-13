@@ -109,6 +109,7 @@ void clamp_test();
 void cfg_value_test();
 void cprop_dict_key_test();
 void clientversion_test();
+void weapondesc_test();
 void crypt_test();
 void network_test();
 void webscript_test();
