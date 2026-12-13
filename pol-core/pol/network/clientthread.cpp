@@ -591,6 +591,7 @@ bool process_data( Network::ThreadedClient* session )
       {
         // local commands shouldn't have payload, but in case they do it should be skipped
         session->recv_state = Network::ThreadedClient::RECV_STATE_CRYPTSEED_WAIT;
+        session->bytes_received = 0;
         return true;
       }
 

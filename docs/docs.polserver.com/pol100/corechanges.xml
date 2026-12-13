@@ -8,6 +8,12 @@
 		<entry>
 			<date>12-13-2026</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">a PROXY protocol v2 LOCAL header that carried a payload left the connection unable<br/>
+to log in.</change>
+		</entry>
+		<entry>
+			<date>12-13-2026</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">client.clientinfo read all zeros in game. A client sends its 0xD9 hardware report to<br/>
 the login server, and the report was lost when the client reconnected to the game<br/>
 server.</change>
