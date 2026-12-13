@@ -1,3 +1,12 @@
+# The shard tests run their helpers, the test client and the world comparer in python.
+# 3.8, for asyncio.run and the stream API. Building the server does not need python, so a
+# configure without it only loses these tests.
+find_package(Python3 3.8 COMPONENTS Interpreter)
+if(NOT Python3_FOUND)
+  message(WARNING "Python 3.8 or newer not found: the core tests are not added")
+  return()
+endif()
+
 set(testsuite ${CMAKE_CURRENT_SOURCE_DIR}/testsuite/pol)
 
 # cleanup as initial fixture, to have at the end of the run still all testdata
@@ -191,58 +200,48 @@ set_tests_properties( shard_ecompile PROPERTIES FIXTURES_REQUIRED shard)
 set_tests_properties( shard_ecompile PROPERTIES FIXTURES_SETUP ecompile)
 
 # first test run
-# 3.8, for asyncio.run and the stream API. An older python disables the client
-# rather than failing the build.
-find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
-if (${Python3_FOUND})
-  execute_process(
-      COMMAND ${Python3_EXECUTABLE} -c "import aiosmtpd"
-      RESULT_VARIABLE _aiosmtpd_status
-      OUTPUT_QUIET
-      ERROR_QUIET
-  )
-  if(_aiosmtpd_status EQUAL 0)
-    set(HAS_AIOSMTPD TRUE)
-  else()
-    set(HAS_AIOSMTPD FALSE)
-  endif()
-
-  add_test(NAME shard_test_1
-    COMMAND ${CMAKE_COMMAND}
-      -Dpol=$<TARGET_FILE:pol>
-      -Dtestdir=${CMAKE_CURRENT_SOURCE_DIR}/testsuite
-      -Dtestemail=${HAS_AIOSMTPD}
-      -Dpython=${Python3_EXECUTABLE}
-      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/core_tests_start.cmake
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/coretest
-  )
-  add_test(NAME ecompile_watch_test
-    COMMAND ${CMAKE_COMMAND}
-      -Decompile=$<TARGET_FILE:ecompile>
-      -Dtestdir=${CMAKE_CURRENT_SOURCE_DIR}/testsuite
-      -Dpython=${Python3_EXECUTABLE}
-      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/core_tests_ecompile_watch.cmake
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/coretest
-    )
-    set_tests_properties(ecompile_watch_test PROPERTIES FIXTURES_REQUIRED shard)
-
-  # Pure python: no shard, so no fixture and no coretest lock. It covers packet
-  # framing that loopback rarely exercises, such as a packet split across reads.
-  add_test(NAME pyuo_framing_test
-    COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/testsuite/testclient/pyuo/tests/test_framing.py
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testsuite/testclient/pyuo
-  )
+# The email tests also need aiosmtpd, which is not part of python, so they stay optional.
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c "import aiosmtpd"
+    RESULT_VARIABLE _aiosmtpd_status
+    OUTPUT_QUIET
+    ERROR_QUIET
+)
+if(_aiosmtpd_status EQUAL 0)
+  set(HAS_AIOSMTPD TRUE)
 else()
-  message(" - core test without testclient: no python3 3.8 or newer")
-  add_test(NAME shard_test_1
-    COMMAND pol
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/coretest
-  )
+  set(HAS_AIOSMTPD FALSE)
 endif()
+
+add_test(NAME shard_test_1
+  COMMAND ${CMAKE_COMMAND}
+    -Dpol=$<TARGET_FILE:pol>
+    -Dtestdir=${CMAKE_CURRENT_SOURCE_DIR}/testsuite
+    -Dtestemail=${HAS_AIOSMTPD}
+    -Dpython=${Python3_EXECUTABLE}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/core_tests_start.cmake
+  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/coretest
+)
+add_test(NAME ecompile_watch_test
+  COMMAND ${CMAKE_COMMAND}
+    -Decompile=$<TARGET_FILE:ecompile>
+    -Dtestdir=${CMAKE_CURRENT_SOURCE_DIR}/testsuite
+    -Dpython=${Python3_EXECUTABLE}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/core_tests_ecompile_watch.cmake
+  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/coretest
+)
+set_tests_properties(ecompile_watch_test PROPERTIES FIXTURES_REQUIRED shard)
+
+# Pure python: no shard, so no fixture and no coretest lock. It covers packet
+# framing that loopback rarely exercises, such as a packet split across reads.
+add_test(NAME pyuo_framing_test
+  COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/testsuite/testclient/pyuo/tests/test_framing.py
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testsuite/testclient/pyuo
+)
 set_tests_properties( shard_test_1 PROPERTIES FIXTURES_REQUIRED "client;shard;uoconvert;ecompile")
 # needed for test_env
-set(SHARD_TEST_1_ENV "POLCORE_TEST=1;POLCORE_TEST_RUN=1;POLCORE_TEST_NOACCESS=foo;POLCORE_TESTCLIENT=${Python3_FOUND};POLCORE_TESTEMAIL=${HAS_AIOSMTPD};POLCORE_TESTSLOWREADER=${Python3_FOUND};POLCORE_TESTRAWPEER=${Python3_FOUND}")
+set(SHARD_TEST_1_ENV "POLCORE_TEST=1;POLCORE_TEST_RUN=1;POLCORE_TEST_NOACCESS=foo;POLCORE_TESTEMAIL=${HAS_AIOSMTPD}")
 
 # How much the client test log says. Both are empty by default so the values
 # compiled into clientconnection.src apply; listing one here overrides the
@@ -268,19 +267,17 @@ set_tests_properties( shard_test_2 PROPERTIES FIXTURES_REQUIRED "client;shard;uo
 set_tests_properties( shard_test_2 PROPERTIES ENVIRONMENT "POLCORE_TEST_RUN=2")
 
 # world-save round trip: load the world the previous pass wrote, save it again, compare.
-# Needs python for the normalising comparer, and runs last because it re-saves data/.
-if (${Python3_FOUND})
-  add_test(NAME shard_test_roundtrip
-    COMMAND ${CMAKE_COMMAND}
-      -Dpol=$<TARGET_FILE:pol>
-      -Dtestdir=${CMAKE_CURRENT_SOURCE_DIR}/testsuite
-      -Dpython=${Python3_EXECUTABLE}
-      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/core_tests_roundtrip.cmake
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/coretest
-  )
-  set_tests_properties( shard_test_roundtrip PROPERTIES FIXTURES_REQUIRED "client;shard;uoconvert;ecompile;shard_test")
-  set_tests_properties( shard_test_roundtrip PROPERTIES DEPENDS shard_test_2)
-endif()
+# Runs last because it re-saves data/.
+add_test(NAME shard_test_roundtrip
+  COMMAND ${CMAKE_COMMAND}
+    -Dpol=$<TARGET_FILE:pol>
+    -Dtestdir=${CMAKE_CURRENT_SOURCE_DIR}/testsuite
+    -Dpython=${Python3_EXECUTABLE}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/core_tests_roundtrip.cmake
+  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/coretest
+)
+set_tests_properties( shard_test_roundtrip PROPERTIES FIXTURES_REQUIRED "client;shard;uoconvert;ecompile;shard_test")
+set_tests_properties( shard_test_roundtrip PROPERTIES DEPENDS shard_test_2)
 
 # unit test
 add_test(NAME unittest_pol
@@ -291,19 +288,15 @@ set_tests_properties( unittest_pol PROPERTIES FIXTURES_REQUIRED "client;shard;uo
 
 # Everything that runs in coretest also writes to it, and the fixtures order only
 # the shard tests. The lock stops ctest -jN starting one on top of another.
-set(CORETEST_LOCK_TESTS shard_test_1 shard_test_2 unittest_pol)
-if (${Python3_FOUND})
-  list(APPEND CORETEST_LOCK_TESTS shard_test_roundtrip ecompile_watch_test)
-endif()
+set(CORETEST_LOCK_TESTS shard_test_1 shard_test_2 unittest_pol shard_test_roundtrip
+    ecompile_watch_test)
 set_tests_properties(${CORETEST_LOCK_TESTS} PROPERTIES RESOURCE_LOCK coretest)
 
 # Order within the family: unittest_pol wants the shard as ecompile left it, and
 # ecompile_watch_test rewrites .src files, so it runs last. DEPENDS only orders;
 # a failed dependency does not skip the dependent.
 set_tests_properties(shard_test_1 PROPERTIES DEPENDS unittest_pol)
-if (${Python3_FOUND})
-  set_tests_properties(ecompile_watch_test PROPERTIES DEPENDS shard_test_roundtrip)
-endif()
+set_tests_properties(ecompile_watch_test PROPERTIES DEPENDS shard_test_roundtrip)
 
 # shard_test_1 is mostly waiting and gates the family, so a parallel run starts
 # it first and the escript suite runs underneath it.
