@@ -1,5 +1,10 @@
 -- POL100.3.0 --
 12-13-2026 AsYlum:
+    Fixed: a client older than 7.0 could crash the server. If it saw a boat change colour or
+           boat.set_alternate_multiid(), and then disconnected, the next boat creation, move or
+           turn crashed. With uoclient.cfg EnableFlowControlPackets on, the client also stayed
+           frozen until then.
+12-13-2026 AsYlum:
     Fixed: memory leak in justice regions with an EnterScript or LeaveScript, on every crossing
            into or out of the region.
 12-13-2026 AsYlum:
