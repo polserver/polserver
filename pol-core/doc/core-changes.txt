@@ -1,5 +1,8 @@
 -- POL100.3.0 --
 12-13-2026 AsYlum:
+    Fixed: memory leak in justice regions with an EnterScript or LeaveScript, on every crossing
+           into or out of the region.
+12-13-2026 AsYlum:
     Fixed: a weapon whose ProjectileType was an objtype above 0xFFFF looked for the wrong
            ammunition, so it never fired. The objtype was cut to its low 16 bits.
   Changed: ProjectileType 0 on a projectile weapon is a config error, and the server does not
