@@ -16,12 +16,16 @@
 #include "pol/globals/network.h"
 #include "pol/globals/settings.h"
 #include "pol/globals/uvars.h"
+#include "pol/guilds.h"
+#include "pol/guildscrobj.h"
 #include "pol/item/itemdesc.h"
 #include "pol/mobile/attribute.h"
 #include "pol/mobile/charactr.h"
 #include "pol/module/osmod.h"
 #include "pol/multi/multi.h"
 #include "pol/network/client.h"
+#include "pol/party.h"
+#include "pol/partyscrobj.h"
 #include "pol/polclock.h"
 #include "pol/realms/realm.h"
 #include "pol/realms/realms.h"
@@ -739,6 +743,50 @@ bool UOExecutor::getVitalParam( unsigned param, const Vital*& vital )
     return false;
   }
 
+  return true;
+}
+
+bool UOExecutor::getGuildParam( unsigned param, Core::Guild*& guild, Bscript::BError*& err )
+{
+  BApplicObjBase* aob = nullptr;
+  if ( hasParams( param + 1 ) )
+    aob = getApplicObjParam( param, &guild_type );
+
+  if ( aob == nullptr )
+  {
+    err = new BError( "Invalid parameter type" );
+    return false;
+  }
+
+  EGuildRefObjImp* gr = static_cast<EGuildRefObjImp*>( aob );
+  guild = gr->value().get();
+  if ( guild->disbanded() )
+  {
+    err = new BError( "Guild has disbanded" );
+    return false;
+  }
+  return true;
+}
+
+bool UOExecutor::getPartyParam( unsigned param, Core::Party*& party, BError*& err )
+{
+  BApplicObjBase* aob = nullptr;
+  if ( hasParams( param + 1 ) )
+    aob = getApplicObjParam( param, &party_type );
+
+  if ( aob == nullptr )
+  {
+    err = new BError( "Invalid parameter type" );
+    return false;
+  }
+
+  EPartyRefObjImp* pr = static_cast<EPartyRefObjImp*>( aob );
+  party = pr->value().get();
+  if ( Core::system_find_mobile( party->leader() ) == nullptr )
+  {
+    err = new BError( "Party has no leader" );
+    return false;
+  }
   return true;
 }
 
