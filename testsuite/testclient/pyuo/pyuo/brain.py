@@ -241,7 +241,7 @@ class Event:
   EVT_OPEN_URL = 141
   # The answer to a harness ping. See client_sync() in communication.inc.
   EVT_SYNC = 142
-  # The login server's 0x82 refusal, raised instead of failing the run.
+  # A 0x82 refusal of the login or of a character request, raised instead of failing the run.
   EVT_LOGIN_DENIED = 143
   # The server dropped a client that had been told to expect it.
   EVT_DISCONNECTED = 144

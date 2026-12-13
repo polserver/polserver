@@ -710,8 +710,14 @@ class PolServer:
     else:
       await c.createCharacter(charname, charidx, **create)
     b = TestBrain(c,self)
-    await client.supervise(self.log, c.start(b),
-                           asyncio.create_task(b.run(), name="brain{}".format(id)))
+    try:
+      await client.supervise(self.log, c.start(b),
+                             asyncio.create_task(b.run(), name="brain{}".format(id)))
+    except client.LoginDeniedError as ex:
+      # The game server's 0x82 answer to a character request it refused, such as a slot or a
+      # starting location that does not exist. Reported like a refused login.
+      self.log.info("character request for %s denied with reason %d", user, ex.code)
+      self.sendEvent(brain.Event(brain.Event.EVT_LOGIN_DENIED, clientid=id, reason=ex.code))
 
   async def holdcharlist(self, user, psw, id):
     ''' Logs in and stays on the character list, with no brain, until a disconnect todo '''

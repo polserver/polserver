@@ -865,6 +865,10 @@ class Client:
         # refused character creation. End this client without failing the run.
         self.log.info('server closed the connection before the login completed')
         return
+      if isinstance(e, LoginDeniedError) and not self.lc:
+        # The caller decides whether the refusal was expected, so it is not logged as a crash.
+        self.log.info('server refused the character request')
+        raise
       if isinstance(e, net.Disconnected) and self.disconnect_expected:
         self.log.info('server closed the connection, as the test expected')
         self.brain.event(brain.Event(brain.Event.EVT_DISCONNECTED))
