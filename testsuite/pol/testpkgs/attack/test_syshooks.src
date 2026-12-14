@@ -212,11 +212,21 @@ exported function hook_ammunition_and_parry( resmgr )
   return 1;
 endfunction
 
+// The resource manager removes the npc with npc.kill(), which the CanDie hook would refuse too.
+// So every way out of the test answers 1 again.
 exported function hook_candie_refuses_death( resmgr )
   var npc := hooked_npc( resmgr, "hookimmortal", 141, dictionary{ "CanDie" -> 0 } );
   if ( !npc )
     return npc;
   endif
+  var res := candie_refuses_death( npc );
+  if ( SystemFindObjectBySerial( npc.serial ) )
+    set_answer( npc, "CanDie", 1 );
+  endif
+  return res;
+endfunction
+
+function candie_refuses_death( npc )
   var serial := npc.serial;
   Clear_Event_Queue();
   npc.kill();

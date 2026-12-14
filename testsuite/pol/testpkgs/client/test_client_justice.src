@@ -3,6 +3,7 @@ include "testutil";
 
 use os;
 use uo;
+use vitals;
 
 // What a player notices crossing into or out of a justice region: its enter and leave texts, its
 // EnterScript and LeaveScript, and in a NoCombat region the end of any fight. The regions are in
@@ -120,11 +121,23 @@ function attack( id, victim )
   return client_sync( clientcon, id );
 endfunction
 
+// Also undoes what the swings did, since the later client tests share both characters: their
+// Life, and the repsys flags of attacking each other.
 function stop_fighting()
   clientcon.sendevent( struct{ todo := "war_mode", arg := 0, id := 0 } );
   clientcon.sendevent( struct{ todo := "war_mode", arg := 0, id := 1 } );
   client_sync( clientcon, 0 );
   client_sync( clientcon, 1 );
+  foreach chr in ( { char, char2 } )
+    SetVital( chr, "Life", GetVitalMaximumValue( chr, "Life" ) );
+    chr.setcriminal( 0 );
+    foreach entry in ( chr.aggressorto )
+      chr.clearaggressorto( entry.ref );
+    endforeach
+    foreach entry in ( chr.lawfullydamaged )
+      chr.clearlawfullydamagedto( entry.ref );
+    endforeach
+  endforeach
 endfunction
 
 // Walking into a NoCombat region ends the fight on both sides, and a player standing in one
