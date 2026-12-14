@@ -3,13 +3,8 @@
 #include <utility>
 
 #include "clib/rawtypes.h"
+#include "pol/mobile/charactr.h"
 #include "pol/testing/testenv.h"
-
-namespace Pol::Mobile
-{
-// Defined in charactr.cpp with no header of its own; npc.cpp declares it the same way.
-unsigned short calc_thru_damage( double damage, unsigned short ar );
-}  // namespace Pol::Mobile
 
 namespace Pol::Testing
 {

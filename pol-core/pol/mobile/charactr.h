@@ -1118,6 +1118,9 @@ inline void NpcPropagateLeftArea( Character* chr, Character* wholeft )
   }
 }
 
+// The damage left after armor of the given ar absorbs its part, for Character and NPC alike.
+unsigned short calc_thru_damage( double damage, unsigned short ar );
+
 inline void NpcPropagateEnteredArea( Character* chr, Character* whoentered )
 {
   if ( chr != whoentered )
