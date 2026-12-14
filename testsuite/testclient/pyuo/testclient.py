@@ -339,6 +339,8 @@ class TestBrain(brain.Brain):
         if arg.get('canloot', None) is not None:
           args.append(int(arg['canloot']))
         self.client.party(int(arg['partycmd']), *args)
+      elif todo=="use_skill":
+        self.client.useSkill(int(arg))
       elif todo=="cast":
         # a book serial picks the "cast out of this book" form of the text
         # command, and select the spellbook gump's route instead of either

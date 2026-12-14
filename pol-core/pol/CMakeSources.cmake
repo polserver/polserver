@@ -412,6 +412,7 @@ set (pol_sources  # sorted !
   testing/testclientversion.cpp
   testing/testcrypt.cpp
   testing/testdecay.cpp
+  testing/testdeferred.cpp
   testing/testenv.cpp
   testing/testenv.h
   testing/testequipcolors.cpp
@@ -425,6 +426,7 @@ set (pol_sources  # sorted !
   testing/testmisc.cpp
   testing/testnetwork.cpp
   testing/testpos.cpp
+  testing/testproplist.cpp
   testing/testrange.cpp
   testing/testresolve.cpp
   testing/testskill.cpp

@@ -89,6 +89,89 @@ exported function account_list_all( unused resmngr )
   return 1;
 endfunction
 
+exported function account_ban_and_unban( unused resmngr )
+  var res := acct.ban();
+  if ( !res || !acct.banned )
+    return ret_error( $"ban did not set banned: {res}" );
+  endif
+  res := acct.unban();
+  if ( !res || acct.banned )
+    return ret_error( $"unban did not clear banned: {res}" );
+  endif
+  res := acct.unban( 1 );
+  if ( res )
+    return ret_error( "unban accepted a parameter" );
+  endif
+  return 1;
+endfunction
+
+exported function account_disable_and_enable( unused resmngr )
+  var res := acct.disable();
+  if ( !res || acct.enabled )
+    return ret_error( $"disable did not clear enabled: {res}" );
+  endif
+  res := acct.enable();
+  if ( !res || !acct.enabled )
+    return ret_error( $"enable did not set enabled: {res}" );
+  endif
+  res := acct.enable( 1 );
+  if ( res )
+    return ret_error( "enable accepted a parameter" );
+  endif
+  return 1;
+endfunction
+
+exported function account_set_and_check_password( unused resmngr )
+  if ( acct.checkpassword( "pass" ) != 1 )
+    return ret_error( "the creation password does not check" );
+  endif
+  var res := acct.setpassword( "other" );
+  if ( !res )
+    return ret_error( $"setpassword failed: {res}" );
+  endif
+  var new_ok := acct.checkpassword( "other" );
+  var old_ok := acct.checkpassword( "pass" );
+  acct.setpassword( "pass" );
+  if ( new_ok != 1 || old_ok != 0 )
+    return ret_error( $"after setpassword: new checks {new_ok}, old checks {old_ok}" );
+  endif
+  return 1;
+endfunction
+
+// The password hash is taken over the account name, so a rename with a password rehashes it.
+// With RetainCleartextPasswords off, a rename without a password is refused.
+exported function account_setname( unused resmngr )
+  var res := acct.setname( "testrenamed" );
+  if ( res )
+    acct.setname( "test", "pass" );
+    return ret_error( "setname without a password was accepted with cleartext passwords off" );
+  endif
+  if ( acct.setname( "", "pass" ) )
+    return ret_error( "an empty account name was accepted" );
+  endif
+
+  res := acct.setname( "testrenamed", "pass" );
+  if ( !res )
+    return ret_error( $"setname failed: {res}" );
+  endif
+  var found_new := FindAccount( "testrenamed" );
+  var found_old := FindAccount( "test" );
+  var pw_ok := acct.checkpassword( "pass" );
+  var chr_acct := acct.getcharacter( 1 ).acctname;
+  acct.setname( "test", "pass" );
+
+  if ( !found_new || found_old )
+    return ret_error( $"after the rename, new name: {found_new}, old name: {found_old}" );
+  endif
+  if ( pw_ok != 1 )
+    return ret_error( "the password does not check after the rename" );
+  endif
+  if ( chr_acct != "testrenamed" )
+    return ret_error( $"the character reports account {chr_acct}" );
+  endif
+  return 1;
+endfunction
+
 // Account names match case-insensitively, and a character finds its account by name when the
 // world loads. A second account with the same name would take over the first one's characters.
 exported function account_setname_refuses_taken( unused resmngr )
@@ -113,6 +196,49 @@ exported function account_setname_refuses_taken( unused resmngr )
   acct.setname( "test", "pass" );
   if ( !res )
     return ret_error( $"a rename that changes only the case was refused: {res}" );
+  endif
+  return 1;
+endfunction
+
+exported function account_props( unused resmngr )
+  acct.setprop( "a", 1 );
+  acct.setprop( "b", "two" );
+  var names := acct.propnames();
+  if ( !( "a" in names ) || !( "b" in names ) )
+    return ret_error( $"propnames is missing a property: {names}" );
+  endif
+  acct.eraseprop( "a" );
+  if ( TypeOf( acct.getprop( "a" ) ) != "Error" )
+    return ret_error( "an erased property still reads" );
+  endif
+  if ( "a" in acct.propnames() )
+    return ret_error( "an erased property is still listed" );
+  endif
+  if ( acct.getprop( "b" ) != "two" )
+    return ret_error( $"the other property changed: {acct.getprop( "b" )}" );
+  endif
+  acct.eraseprop( "b" );
+  return 1;
+endfunction
+
+exported function account_get_member( unused resmngr )
+  if ( acct.get_member( "name" ) != "test" )
+    return ret_error( $"get_member(\"name\") returned {acct.get_member( "name" )}" );
+  endif
+  var res := acct.get_member( "no_such_member" );
+  if ( res || res.errortext != "Member no_such_member not found on that object" )
+    return ret_error( $"unknown member: {res}" );
+  endif
+  return 1;
+endfunction
+
+exported function account_delete_needs_no_chars( unused resmngr )
+  var res := acct.delete();
+  if ( res || res.errortext != "You must delete all Character first." )
+    return ret_error( $"an account with a character was deleted: {res}" );
+  endif
+  if ( !FindAccount( "test" ) )
+    return ret_error( "the account is gone" );
   endif
   return 1;
 endfunction
