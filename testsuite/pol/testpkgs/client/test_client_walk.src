@@ -175,10 +175,14 @@ exported function walk_poisoned_shows_green()
     return res;
   endif
   char.SetPoisoned( 1 );
+  // SetPoisoned sends the green bar itself. The barrier keeps that one from passing for the
+  // step's.
+  client_sync( clientcon, 0 );
+  client_sync( clientcon, 1 );
 
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := "move", arg := FACING_EAST, id := 0 } );
-  res := wait_health_bar( 1 );
+  res := step_and_health_bar( 1 );
   char.SetPoisoned( 0 );
   return res;
 endfunction
@@ -225,16 +229,31 @@ function walk_step( dir, own := "" )
   return got;
 endfunction
 
-function wait_health_bar( id, timeout := 10 )
+// Waits for client 0's step to be acknowledged and for client `id` to be sent the poisoned
+// character's health bar. Returning before the ack would leave the step to land in the next test.
+function step_and_health_bar( id, timeout := 10 )
+  var moved := 0, bar := 0;
   var deadline := ReadMillisecondClock() + timeout * 1000;
-  while ( ReadMillisecondClock() < deadline )
+  while ( ( !moved or !bar ) and ReadMillisecondClock() < deadline )
     var ev := Wait_For_Event( 1 );
-    if ( !ev or ev.type != EVT_HEALTH_BAR or CInt( ev.id ) != id or ev.serial != char.serial )
+    if ( !ev )
       continue;
-    elseif ( CInt( ev.color ) != HEALTH_BAR_GREEN or !CInt( ev.flags ) )
-      return ret_error( $"client {id} was sent colour {ev.color}, flags {ev.flags}" );
+    elseif ( ev.type == EVT_MOVED and CInt( ev.id ) == 0 )
+      if ( !ev.ack )
+        return ret_error( $"the step from {char.x},{char.y},{char.z} was refused" );
+      endif
+      moved := 1;
+    elseif ( ev.type == EVT_HEALTH_BAR and CInt( ev.id ) == id and ev.serial == char.serial )
+      if ( CInt( ev.color ) != HEALTH_BAR_GREEN or !CInt( ev.flags ) )
+        return ret_error( $"client {id} was sent colour {ev.color}, flags {ev.flags}" );
+      endif
+      bar := 1;
     endif
-    return 1;
   endwhile
-  return ret_error( $"client {id} was not told the health bar of the poisoned character" );
+  if ( !moved )
+    return ret_error( "client 0 was not answered for its step" );
+  elseif ( !bar )
+    return ret_error( $"client {id} was not told the health bar of the poisoned character" );
+  endif
+  return 1;
 endfunction
