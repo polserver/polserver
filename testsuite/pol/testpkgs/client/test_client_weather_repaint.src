@@ -389,3 +389,42 @@ exported function light_restored_after_season( unused resources )
   drain_events();
   return leave_dark( res );
 endfunction
+
+// SetRegionLightLevel repaints a client standing in the region at once, and sends nothing to a
+// client outside it.
+exported function light_region_level_changes( unused resources )
+  var res := enter_dark();
+  if ( !res )
+    return res;
+  endif
+  res := SetRegionLightLevel( "TestLightDark", 20 );
+  if ( !res )
+    return leave_dark( ret_error( $"SetRegionLightLevel failed: {res}" ) );
+  endif
+  res := wait_light( 20, "the region darkened" );
+  SetRegionLightLevel( "TestLightDark", DARK_LEVEL );
+  if ( res )
+    res := wait_light( DARK_LEVEL, "the region restored" );
+  endif
+  res := leave_dark( res );
+  if ( !res )
+    return res;
+  endif
+
+  watch_weather( 1 );
+  // the toggle has to have landed, or the silence below proves nothing
+  client_sync( clientcon, CLIENT_ID );
+  drain_events();
+  SetRegionLightLevel( "TestLightDark", 20 );
+  var deadline := ReadMillisecondClock() + 1000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( POLL_INTERVAL );
+    if ( ev && ev.type == EVT_LIGHT && CInt( ev.id ) == CLIENT_ID )
+      res := ret_error( $"a client outside the region was sent light {ev.level}" );
+      break;
+    endif
+  endwhile
+  SetRegionLightLevel( "TestLightDark", DARK_LEVEL );
+  watch_weather( 0 );
+  return res;
+endfunction

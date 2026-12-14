@@ -1,0 +1,177 @@
+include "communication";
+include "testutil";
+
+use os;
+use uo;
+
+// The ClientRef a script gets from chr.client: its members, the two it can set, its comparison
+// and compareversion(). Shards gate features on the client version and keep staff online with
+// disable_inactivity_timeout. A reference to a client that has gone answers with an error.
+
+const GONE_ACCOUNT := "testclientref";
+const GONE_CLIENT_ID := 34;
+const NOT_CONNECTED := "Client not ready or disconnected";
+
+var char;
+var char2;
+
+program test_client_clientref()
+  char := FindAccount( "testclient0" ).getcharacter( 1 );
+  char2 := FindAccount( "testclient1" ).getcharacter( 1 );
+  if ( !char || !char2 )
+    return ret_error( "could not find the characters of clients 0 and 1" );
+  endif
+  var gone := createAccountWithChar( GONE_ACCOUNT, "pass" );
+  if ( !gone )
+    return gone;
+  endif
+  return 1;
+endprogram
+
+exported function clientref_members( unused resmgr )
+  var client := char.client;
+  if ( client.ip != "127.0.0.1" )
+    return ret_error( $"ip is {client.ip}" );
+  endif
+  if ( client.port <= 0 )
+    return ret_error( $"port is {client.port}" );
+  endif
+  if ( TypeOf( client.clienttype ) != "Integer" || TypeOf( client.uo_expansion_client ) != "Integer" )
+    return ret_error( $"clienttype {client.clienttype}, uo_expansion_client {client.uo_expansion_client}" );
+  endif
+
+  // clientver_detail is clientversion taken apart
+  var detail := client.clientver_detail;
+  var parts := SplitWords( client.clientversion, "." );
+  var expected := struct{ major := CInt( parts[1] ), minor := CInt( parts[2] ),
+                          rev := CInt( parts[3] ), patch := CInt( parts[4] ) };
+  if ( detail.major != expected.major || detail.minor != expected.minor ||
+       detail.rev != expected.rev || detail.patch != expected.patch )
+    return ret_error( $"clientver_detail {detail} for clientversion {client.clientversion}" );
+  endif
+
+  // both stamps are polclock seconds, and the client has sent something by now
+  if ( client.last_activity_at <= 0 || client.last_packet_at <= 0 )
+    return ret_error( $"last_activity_at {client.last_activity_at}, last_packet_at {client.last_packet_at}" );
+  endif
+
+  // a member of other objects that a ClientRef does not answer, and a name no object has
+  if ( TypeOf( client.serial ) != "Uninit" )
+    return ret_error( $"serial on a ClientRef answered {client.serial}" );
+  endif
+  if ( TypeOf( client.no_such_member ) != "Uninit" )
+    return ret_error( $"no_such_member on a ClientRef answered {client.no_such_member}" );
+  endif
+  return 1;
+endfunction
+
+exported function clientref_settable_members( unused resmgr )
+  var client := char.client;
+  var timeout := client.disable_inactivity_timeout;
+  var range := client.visual_range;
+
+  client.disable_inactivity_timeout := 1;
+  var res := 1;
+  if ( client.disable_inactivity_timeout != 1 )
+    res := ret_error( "disable_inactivity_timeout did not turn on" );
+  endif
+  if ( res )
+    client.visual_range := 12;
+    if ( client.visual_range != 12 )
+      res := ret_error( $"visual_range is {client.visual_range} after setting 12" );
+    endif
+  endif
+  // a member that cannot be set, a name no object has, and a value that is not an integer,
+  // change nothing
+  if ( res )
+    client.port := 1;
+    client.no_such_member := 1;
+    client.visual_range := "15";
+    if ( client.visual_range != 12 )
+      res := ret_error( $"a string set visual_range to {client.visual_range}" );
+    endif
+  endif
+
+  client.disable_inactivity_timeout := timeout;
+  client.visual_range := range;
+  return res;
+endfunction
+
+exported function clientref_compares( unused resmgr )
+  var client := char.client;
+  if ( !( client == char.client ) )
+    return ret_error( "two references to client 0 are not equal" );
+  endif
+  if ( client == char2.client )
+    return ret_error( "the references to clients 0 and 1 are equal" );
+  endif
+  // a connected client compares equal to true, and to nothing else
+  if ( !( client == true ) || client == false || client == 1 )
+    return ret_error( "a connected client compares wrongly with true, false or 1" );
+  endif
+  return 1;
+endfunction
+
+exported function clientref_compareversion( unused resmgr )
+  var client := char.client;
+  if ( client.compareversion( client.clientversion ) != 1 )
+    return ret_error( "the client is not at least its own version" );
+  endif
+  if ( client.compareversion( "1.0.0.0" ) != 1 )
+    return ret_error( "the client is not at least 1.0.0.0" );
+  endif
+  if ( client.compareversion( "99.0.0.0" ) != 0 )
+    return ret_error( "the client is at least 99.0.0.0" );
+  endif
+  var res := client.compareversion();
+  if ( res || res.errortext != "Not enough parameters" )
+    return ret_error( $"compareversion() answered {res}" );
+  endif
+  res := client.compareversion( 7 );
+  if ( res || res.errortext != "Invalid parameter type" )
+    return ret_error( $"compareversion( 7 ) answered {res}" );
+  endif
+  return 1;
+endfunction
+
+// A reference kept after its client logged out answers every member, setter and method with an
+// error instead of reaching the gone client.
+exported function clientref_after_disconnect( unused resmgr )
+  var clientcon := getClientConnection();
+  clientcon.sendevent( struct{ todo := "connect", account := GONE_ACCOUNT, psw := "pass",
+                               chrindex := 0, name := "ClientRef", id := GONE_CLIENT_ID } );
+  var ev := waitForClient( GONE_CLIENT_ID, { EVT_INIT, EVT_LOGIN_DENIED }, 20 );
+  if ( !ev || ev.type != EVT_INIT )
+    return ret_error( $"could not log in: {ev}" );
+  endif
+  var chr := FindAccount( GONE_ACCOUNT ).getcharacter( 1 );
+  var client := chr.client;
+  if ( !client )
+    return ret_error( "the new character has no client" );
+  endif
+  clientcon.sendevent( struct{ todo := "disconnect", id := GONE_CLIENT_ID } );
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ( chr.client || chr.logged_in ) && ReadMillisecondClock() < deadline )
+    sleepms( 50 );
+  endwhile
+  if ( chr.client || chr.logged_in )
+    return ret_error( "the character stayed online" );
+  endif
+
+  if ( client )
+    return ret_error( "a gone client is still true" );
+  endif
+  // must not reach the gone client
+  client.visual_range := 5;
+  client.no_such_member := 5;
+  var checks := dictionary{ "port" -> client.port,
+                            "no_such_member" -> client.no_such_member,
+                            "compareversion" -> client.compareversion( "1.0.0.0" ),
+                            "a method by name" -> client.no_such_method() };
+  foreach res in ( checks )
+    if ( res || res.errortext != NOT_CONNECTED )
+      return ret_error( $"{_res_iter} on a gone client answered {res}" );
+    endif
+  endforeach
+  return 1;
+endfunction

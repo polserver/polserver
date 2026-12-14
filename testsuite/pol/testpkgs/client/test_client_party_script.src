@@ -1,0 +1,196 @@
+// The party methods a script calls on characters that are online: adding a member, inviting
+// one, withdrawing the invitation and removing a member. Each one tells the clients, and the
+// script API tests without clients never reach that part.
+//
+// CreateParty() needs a first member, so these parties start as client 0 and an NPC.
+
+include "party";
+
+program test_party_script()
+  return party_setup();
+endprogram
+
+exported function script_addmember_online( resmgn )
+  var party := npc_party( resmgn );
+  if ( !party )
+    return party;
+  endif
+
+  Clear_Event_Queue();
+  var res := party.addmember( char2 );
+  if ( res != 3 )
+    return party_fail( $"addmember returned {res}, expected 3 members" );
+  endif
+
+  res := collect_events( { want_cliloc( 1, CLP_ADDED ), want_cliloc( 0, CLP_JOINED ),
+                           want_party( 0, PARTYCMD_ADD ), want_party( 1, PARTYCMD_ADD ) } );
+  if ( !res )
+    return party_fail( res.errortext );
+  endif
+  var members := party_members( res[4] );
+  if ( !( char2.serial in members ) )
+    return party_fail( $"client 1 was sent the members {members}, without itself" );
+  endif
+  if ( char2.party.leader.serial != char.serial )
+    return party_fail( "client 1 is not in the party" );
+  endif
+  return party_finish( 1 );
+endfunction
+
+exported function script_addcandidate_online( resmgn )
+  var party := npc_party( resmgn );
+  if ( !party )
+    return party;
+  endif
+
+  Clear_Event_Queue();
+  var res := party.addcandidate( char2 );
+  if ( res != 1 )
+    return party_fail( $"addcandidate returned {res}" );
+  endif
+  res := wait_for_party( 1, PARTYCMD_INVITE_MEMBER );
+  if ( !res )
+    return party_fail( "client 1 was not invited" );
+  endif
+  var candidates := party.candidates;
+  if ( candidates.size() != 1 or candidates[1].serial != char2.serial )
+    return party_fail( $"the candidates are {candidates}" );
+  endif
+
+  res := party.addcandidate( char2 );
+  if ( res or res.errortext != "Character is already candidate of a party" )
+    return party_fail( $"inviting a candidate again answered {res}" );
+  endif
+
+  // Adding a candidate takes it off the candidate list.
+  Clear_Event_Queue();
+  res := party.addmember( char2 );
+  if ( res != 3 )
+    return party_fail( $"addmember of the candidate returned {res}" );
+  endif
+  res := wait_for_party( 1, PARTYCMD_ADD );
+  if ( !res )
+    return party_fail( "client 1 was not sent the member list" );
+  elseif ( party.candidates.size() or char2.candidate_of_party )
+    return party_fail( "the new member is still a candidate" );
+  endif
+  return party_finish( 1 );
+endfunction
+
+exported function script_removecandidate_online( resmgn )
+  var party := npc_party( resmgn );
+  if ( !party )
+    return party;
+  endif
+
+  Clear_Event_Queue();
+  var res := party.addcandidate( char2 );
+  if ( res != 1 )
+    return party_fail( $"addcandidate returned {res}" );
+  endif
+  res := wait_for_party( 1, PARTYCMD_INVITE_MEMBER );
+  if ( !res )
+    return party_fail( "client 1 was not invited" );
+  endif
+
+  Clear_Event_Queue();
+  res := party.removecandidate( char2 );
+  if ( res != 1 )
+    return party_fail( $"removecandidate returned {res}" );
+  endif
+  // Both sides are told as if the candidate had declined.
+  res := collect_events( { want_cliloc( 1, CLP_DECLINE ), want_cliloc( 0, CLP_NOTIFY_DECLINE ) } );
+  if ( !res )
+    return party_fail( res.errortext );
+  elseif ( party.candidates.size() or char2.candidate_of_party )
+    return party_fail( "client 1 is still a candidate" );
+  endif
+  return party_finish( 1 );
+endfunction
+
+exported function script_removemember_online( unused resmgn )
+  var res := build_party();
+  if ( !res )
+    return res;
+  endif
+
+  Clear_Event_Queue();
+  res := char.party.removemember( char2 );
+  if ( res != 1 )
+    return party_fail( $"removemember returned {res}" );
+  endif
+  // The removed member is told, and is sent a party of nobody. With one member left the party
+  // ends.
+  res := collect_events( { want_cliloc( 1, CLP_REMOVED ), want_party( 1, PARTYCMD_REMOVE ) } );
+  if ( !res )
+    return party_fail( res.errortext );
+  elseif ( char2.party )
+    return party_fail( "client 1 is still in the party" );
+  endif
+  return party_finish( 1 );
+endfunction
+
+// The methods check their argument before anything else, and an unknown member name reads as
+// uninitialized.
+exported function script_party_refusals( resmgn )
+  var party := npc_party( resmgn );
+  if ( !party )
+    return party;
+  endif
+
+  var refusals := array{
+    struct{ what := "removemember with a string", res := party.removemember( "not a character" ),
+            want := "Invalid parameter type" },
+    struct{ what := "removemember without arguments", res := party.removemember(),
+            want := "Not enough parameters" },
+    struct{ what := "setleader with a string", res := party.setleader( "not a character" ),
+            want := "Invalid parameter type" },
+    struct{ what := "setleader without arguments", res := party.setleader(),
+            want := "Not enough parameters" },
+    struct{ what := "addcandidate with a string", res := party.addcandidate( "not a character" ),
+            want := "Invalid parameter type" },
+    struct{ what := "addcandidate without arguments", res := party.addcandidate(),
+            want := "Not enough parameters" },
+    struct{ what := "removecandidate with a string", res := party.removecandidate( "not a character" ),
+            want := "Invalid parameter type" },
+    struct{ what := "removecandidate without arguments", res := party.removecandidate(),
+            want := "Not enough parameters" }
+  };
+  foreach refusal in refusals
+    if ( refusal.res or refusal.res.errortext != refusal.want )
+      return party_fail( $"{refusal.what} answered {refusal.res}" );
+    endif
+  endforeach
+
+  if ( TypeOfInt( party.no_such_member ) != OT_UNINIT )
+    return party_fail( $"an unknown member read {party.no_such_member}" );
+  endif
+  if ( !( party == true ) or party == false )
+    return party_fail( "a party does not compare equal to true" );
+  endif
+  if ( party == char )
+    return party_fail( "a party compares equal to a character" );
+  endif
+  return party_finish( 1 );
+endfunction
+
+/**
+ * Helper functions
+ */
+
+// A party led by client 0, with an NPC as its first member.
+function npc_party( resmgn )
+  var res := disband_parties();
+  if ( !res )
+    return res;
+  endif
+  var npc := resmgn.CreateNPCFromTemplate( ":testclient:test_snooping", 100, 52, 0 );
+  if ( !npc )
+    return ret_error( $"could not create an npc: {npc}" );
+  endif
+  res := CreateParty( char, npc );
+  if ( !res )
+    return ret_error( $"CreateParty failed: {res}" );
+  endif
+  return char.party;
+endfunction

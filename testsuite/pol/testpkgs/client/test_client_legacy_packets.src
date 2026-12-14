@@ -1,0 +1,229 @@
+// The older forms of packets the core sends to clients that claim an old version. Each case
+// claims a version, makes the core send one packet to client 0 and checks which form arrived.
+//
+// Before 5.0.7 a version ends in a patch letter, "4.0.0a"; the core reads "4.0.0.0" as no
+// version it knows and leaves the client type alone.
+//
+// The version has to be put back before a case returns. Below 7.0.9.0 every object is sent in an
+// older form, and below 6.0.1.7 a container gets a 0x25 the test client cannot read.
+
+use os;
+use uo;
+use vitals;
+
+include "testutil";
+include "communication";
+include "clientpkt";
+
+const HOME_X := 100;
+const HOME_Y := 50;
+const ROBE := 0x1F03;
+const ACTION_BOW := 0x20;
+
+var char;
+var clientcon := getClientConnection();
+
+program test_client_legacy_packets()
+  var a := FindAccount( "testclient0" );
+  char := a.getcharacter( 1 );
+  if ( !char )
+    return ret_error( "Could not find char at slot 1" );
+  endif
+  MoveObjectToLocation( char, HOME_X, HOME_Y, 0, flags := MOVEOBJECT_FORCELOCATION );
+  return wait_for_own_create( 0 );
+endprogram
+
+// Below 4.0.7.0 the damage goes out as 0xBF subcommand 0x22, not as the 0x0B.
+exported function damage_old_form()
+  return as_version( "4.0.0a", @damage_old_form_case );
+endfunction
+
+function damage_old_form_case( unused arg )
+  // The damage packet goes to the attacker, which a script's damage only has with a controller.
+  SetScriptController( char );
+  var res := ApplyRawDamage( char, 1, DAMAGE_NO_REPSYS, 1 );
+  SetScriptController( 0 );
+  if ( !res )
+    return ret_error( $"ApplyRawDamage() failed: {res}" );
+  endif
+  HealDamage( char, 1 );
+  while ( 1 )
+    var ev := waitForClient( 0, { EVT_DAMAGE } );
+    if ( !ev )
+      return ret_error( "the client was not sent the damage" );
+    elseif ( ev.serial != char.serial )
+      continue;
+    elseif ( CInt( ev.cmd ) != 0xBF )
+      return ret_error( $"the damage came as 0x{CInt( ev.cmd ):x}, expected 0xBF" );
+    elseif ( CInt( ev.damage ) != 1 )
+      return ret_error( $"the client was shown {ev.damage} damage, expected 1" );
+    endif
+    return 1;
+  endwhile
+endfunction
+
+// Below 7.0.0.0 an item on the ground is sent as a 0x1A, and below 5.0.0.0 its tooltip revision
+// as 0xBF subcommand 0x10 instead of the 0xDC.
+exported function world_item_old_form( resmgr )
+  return as_version( "4.0.0a", @world_item_old_form_case, resmgr );
+endfunction
+
+function world_item_old_form_case( resmgr )
+  var item := resmgr.CreateItemAtLocation( char.x + 1, char.y - 1, char.z, ROBE );
+  if ( !item )
+    return item;
+  endif
+  var drawn := 0;
+  var revised := 0;
+  while ( !drawn or !revised )
+    var ev := waitForClient( 0, { EVT_NEW_ITEM, EVT_OBJ_REVISION } );
+    if ( !ev )
+      return ret_error( $"the client was not sent the item (drawn {drawn}, revision {revised})" );
+    endif
+    var cmd := CInt( ev.cmd );
+    if ( ev.type == EVT_NEW_ITEM )
+      if ( ev.serial != item.serial )
+        continue;
+      elseif ( cmd != 0x1A )
+        return ret_error( $"the item was drawn with 0x{cmd:x}, expected 0x1A" );
+      endif
+      drawn := 1;
+    else
+      if ( ev.serial != item.serial )
+        continue;
+      elseif ( cmd != 0xBF )
+        return ret_error( $"the revision came as 0x{cmd:x}, expected 0xBF" );
+      endif
+      revised := 1;
+    endif
+  endwhile
+  return 1;
+endfunction
+
+// Below 7.0.9.0 an animation goes out as the 0x6E, not the 0xE2.
+exported function animation_old_form()
+  return as_version( "7.0.0.0", @animation_old_form_case );
+endfunction
+
+function animation_old_form_case( unused arg )
+  PerformAction( char, ACTION_BOW );
+  while ( 1 )
+    var ev := waitForClient( 0, { EVT_ANIMATION } );
+    if ( !ev )
+      return ret_error( "the client was not sent the animation" );
+    elseif ( ev.serial != char.serial )
+      continue;
+    elseif ( CInt( ev.cmd ) != 0x6E )
+      return ret_error( $"the animation came as 0x{CInt( ev.cmd ):x}, expected 0x6E" );
+    elseif ( CInt( ev.action ) != ACTION_BOW )
+      return ret_error( $"the animation is action {ev.action}, expected {ACTION_BOW}" );
+    endif
+    return 1;
+  endwhile
+endfunction
+
+// The status bar has a form per expansion. An ML account is sent form 5 from 5.0.0.0 to 7.0.30.0,
+// and form 4, the AOS one, before 5.0.0.0.
+exported function statbar_ml_form()
+  var acct := char.acct;
+  var expansion := acct.uo_expansion;
+  var res := acct.set_uo_expansion( "ML" );
+  if ( !res )
+    return ret_error( $"could not set the ML expansion: {res}" );
+  endif
+  res := as_version( "7.0.0.0", @statbar_form_case, 5 );
+  if ( res )
+    res := as_version( "4.0.0a", @statbar_form_case, 4 );
+  endif
+  acct.set_uo_expansion( expansion );
+  return res;
+endfunction
+
+function statbar_form_case( form )
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "request_status", arg := char.serial, id := 0 } );
+  while ( 1 )
+    var ev := waitForClient( 0, { EVT_STATUS_BAR } );
+    if ( !ev )
+      return ret_error( "the client was not sent its status" );
+    elseif ( ev.serial != char.serial )
+      continue;
+    elseif ( CInt( ev.flag ) != form )
+      return ret_error( $"the status bar came in form {ev.flag}, expected {form}" );
+    endif
+    return 1;
+  endwhile
+endfunction
+
+// Below 7.0.0.0 a boat is sent as a 0x1A carrying the multi id with 0x4000 set. Changing the
+// boat's colour sends it again to everyone in range.
+exported function boat_old_form( resmgr )
+  var boat := resmgr.CreateMultiAtLocation( 20, 30, -4, 0x11000, CRMULTI_FACING_EAST );
+  if ( !boat )
+    return ret_error( $"Failed to create boat: {boat}" );
+  endif
+  MoveObjectToLocation( char, 20, 36, 0, flags := MOVEOBJECT_FORCELOCATION );
+  var res := wait_for_own_create( 0 );
+  if ( res )
+    res := as_version( "4.0.0a", @boat_old_form_case, boat );
+  endif
+  MoveObjectToLocation( char, HOME_X, HOME_Y, 0, flags := MOVEOBJECT_FORCELOCATION );
+  var home := wait_for_own_create( 0 );
+  if ( !res )
+    return res;
+  endif
+  return home;
+endfunction
+
+function boat_old_form_case( boat )
+  boat.color := 0x21;
+  while ( 1 )
+    var ev := waitForClient( 0, { EVT_REFRESH_OBJ, EVT_NEW_ITEM } );
+    if ( !ev )
+      return ret_error( "the client was not sent the boat" );
+    elseif ( ev.serial != boat.serial )
+      continue;
+    elseif ( CInt( ev.cmd ) != 0x1A )
+      return ret_error( $"the boat came as 0x{CInt( ev.cmd ):x}, expected 0x1A" );
+    elseif ( CInt( ev.graphic ) != ( boat.multiid | 0x4000 ) )
+      return ret_error( $"the boat came as graphic 0x{CInt( ev.graphic ):x}, expected 0x{boat.multiid | 0x4000:x}" );
+    endif
+    return 1;
+  endwhile
+endfunction
+
+/**
+ * Helper functions
+ */
+
+// Runs `body` with client 0 claiming `version`, and claims its real version again afterwards.
+function as_version( version, body, arg := 0 )
+  var original := char.client.clientversion;
+  var res := claim_version( version );
+  if ( !res )
+    return res;
+  endif
+  Clear_Event_Queue();
+  res := body.call( arg );
+  var back := claim_version( original );
+  if ( !res )
+    return res;
+  endif
+  return back;
+endfunction
+
+// Makes the core read client 0 as `text`. The speech after the version packet is the barrier:
+// the core handles a client's packets in order.
+function claim_version( text )
+  var res := send_client_packet( clientcon, 0, struct{ packet := "version", text := text } );
+  if ( !res )
+    return res;
+  endif
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "speech", arg := $"claimed {text}", id := 0 } );
+  var ev := wait_for_speech( 0, $"claimed {text}" );
+  if ( !ev )
+    return ret_error( $"the shard never read the version {text}" );
+  endif
+  return 1;
+endfunction

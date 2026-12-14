@@ -796,14 +796,38 @@ class Client:
     return pkt.chars
 
   @status('loggedin')
-  async def createCharacter(self, name, idx, **kwargs):
-    ''' Creates a character in the given slot and enters the game with it '''
+  async def createCharacter(self, name, idx, packet=None, **kwargs):
+    '''! Creates a character in the given slot and enters the game with it
+    @param packet str: "f8" for the 7.0.16+ request with four skills, else the 0x00 one
+    '''
     self.log.info('creating character #%d %s', idx, name)
-    po = packets.CreateCharacterPacket()
+    if packet == 'f8':
+      po = packets.CreateCharacter70160Packet()
+    else:
+      po = packets.CreateCharacterPacket()
     po.fill(name, idx, **kwargs)
     self.queue(po)
 
     self.status = 'game'
+
+  @status('loggedin')
+  async def deleteCharacter(self, idx, password):
+    '''! Deletes a character from the character list
+    @return list of the character names the server sends back
+    @throws LoginDeniedError when the server refuses
+    '''
+    self.log.info('deleting character #%d', idx)
+    po = packets.DeleteCharacterPacket()
+    po.fill(password, idx)
+    self.queue(po)
+    # the list comes again as at login, after the features packet
+    while True:
+      pkt = await self.receive((packets.CharactersPacket, packets.LoginDeniedPacket,
+                                packets.EnableFeaturesPacket))
+      if isinstance(pkt, packets.LoginDeniedPacket):
+        raise LoginDeniedError(pkt.reason)
+      if isinstance(pkt, packets.CharactersPacket):
+        return [c['name'] for c in pkt.chars]
 
   @status('loggedin')
   async def selectCharacter(self, name, idx):
@@ -1125,11 +1149,12 @@ class Client:
       assert self.lc
       # the ascii twin of the unicode prompt below, and answered the same way:
       # RequestInput() suspends the script that raised it until this goes back
-      reply = self.next_prompt_reply
-      self.next_prompt_reply = None
-      po = packets.PromptPacket()
-      po.fill(pkt.serial, pkt.msgid, 'typed by the client' if reply is None else reply)
-      self.queue(po)
+      if not self.next_dialog_reply.pop('prompt', {}).get('skip', 0):
+        reply = self.next_prompt_reply
+        self.next_prompt_reply = None
+        po = packets.PromptPacket()
+        po.fill(pkt.serial, pkt.msgid, 'typed by the client' if reply is None else reply)
+        self.queue(po)
       self.brain.event(brain.Event(brain.Event.EVT_PROMPT, serial=pkt.serial,
           msgid=pkt.msgid, unicode=False))
 
@@ -1137,12 +1162,14 @@ class Client:
       assert self.lc
       # RequestInputUC suspends the script that raised the prompt until this is answered,
       # so the client always answers: what the prompt_reply todo armed, or a fixed line.
-      # An empty text is how a real client cancels.
-      reply = self.next_prompt_reply
-      self.next_prompt_reply = None
-      po = packets.UnicodePromptPacket()
-      po.fill(pkt.serial, pkt.msgid, 'typed by the client' if reply is None else reply)
-      self.queue(po)
+      # An empty text is how a real client cancels. A test that holds the prompt open arms a
+      # skip through the dialog_reply todo.
+      if not self.next_dialog_reply.pop('prompt', {}).get('skip', 0):
+        reply = self.next_prompt_reply
+        self.next_prompt_reply = None
+        po = packets.UnicodePromptPacket()
+        po.fill(pkt.serial, pkt.msgid, 'typed by the client' if reply is None else reply)
+        self.queue(po)
       self.brain.event(brain.Event(brain.Event.EVT_PROMPT, serial=pkt.serial,
           msgid=pkt.msgid, unicode=True))
 
@@ -1165,12 +1192,14 @@ class Client:
       # A menu blocks the script that opened it until it is answered, so the client always
       # answers: the first entry, or what the next_menu_choice todo armed. Nothing else in
       # this client picks an entry, so an unanswered menu would park the script for good.
-      choice = self.next_menu_choice
-      self.next_menu_choice = None
-      po = packets.MenuResponsePacket()
-      po.fill(pkt.serial, pkt.menuid, 1 if choice is None else int(choice),
-              pkt.entries[0]['graphic'] if pkt.entries else 0)
-      self.queue(po)
+      # A test that holds the menu open arms a skip through the dialog_reply todo.
+      if not self.next_dialog_reply.pop('menu', {}).get('skip', 0):
+        choice = self.next_menu_choice
+        self.next_menu_choice = None
+        po = packets.MenuResponsePacket()
+        po.fill(pkt.serial, pkt.menuid, 1 if choice is None else int(choice),
+                pkt.entries[0]['graphic'] if pkt.entries else 0)
+        self.queue(po)
       self.brain.event(brain.Event(brain.Event.EVT_MENU, menuid=pkt.menuid,
           title=pkt.title, entries=pkt.entries))
 
@@ -1249,7 +1278,7 @@ class Client:
     elif isinstance(pkt, packets.DamagePacket):
       assert self.lc
       self.brain.event(brain.Event(brain.Event.EVT_DAMAGE, serial=pkt.serial,
-          damage=pkt.damage))
+          damage=pkt.damage, cmd=pkt.cmd))
 
     elif isinstance(pkt, packets.BuffPacket):
       assert self.lc
@@ -1291,7 +1320,8 @@ class Client:
     elif isinstance(pkt, packets.ApproveDropItemPacket):
       self.brain.event(brain.Event(brain.Event.EVT_DROP_APPROVED))
     elif isinstance(pkt, packets.HealthBarStatusUpdate):
-      pass
+      self.brain.event(brain.Event(brain.Event.EVT_HEALTH_BAR, serial=pkt.serial,
+          color=pkt.color, flags=pkt.flags))
     elif isinstance(pkt, packets.StatusBarInfoPacket):
       self.handleStatusBar(pkt)
     elif isinstance(pkt, (packets.CompressedGumpPacket, packets.SendGumpDialogPacket)):
@@ -1327,7 +1357,7 @@ class Client:
       # up, because the interesting case is exactly the one we may not be holding: something in a
       # container that stands nowhere.
       self.brain.event(brain.Event(brain.Event.EVT_OBJ_REVISION,
-        serial = pkt.serial, revision = pkt.revision))
+        serial = pkt.serial, revision = pkt.revision, cmd = pkt.cmd))
     elif isinstance(pkt, packets.AOSTooltipPacket):
       self.brain.event(brain.Event(brain.Event.EVT_AOS_TOOLTIP, serial = pkt.serial, text=pkt.text))
 
@@ -1536,7 +1566,7 @@ class Client:
       # silent, so nothing could tell a re-send apart from never having been sent.
       # UpdateItem() is exactly that re-send.
       self.brain.event(brain.Event(brain.Event.EVT_REFRESH_OBJ, serial=pkt.serial,
-          graphic=pkt.graphic, color=self.objects[pkt.serial].color))
+          graphic=pkt.graphic, color=self.objects[pkt.serial].color, cmd=pkt.cmd))
     else:
       item = Item(self, pkt)
       if not self.player.inRange(item):
@@ -1553,7 +1583,7 @@ class Client:
       self.objects[item.serial] = item
       if not self.disable_item_logging:
         self.brain.event(brain.Event(brain.Event.EVT_NEW_ITEM, item=item, pos=[item.x,item.y,item.z,item.facing],
-                                     playerpos=[self.player.x,self.player.y,self.player.z]))
+                                     playerpos=[self.player.x,self.player.y,self.player.z], cmd=pkt.cmd))
 
   @status('game')
   @logincomplete
@@ -1719,7 +1749,7 @@ class Client:
         mob.maxmana = pkt.maxmana
     # TODO rest..
     self.brain.event(brain.Event(brain.Event.EVT_STATUS_BAR, serial=pkt.serial,
-      name=pkt.name, hp=pkt.hp, maxhp=pkt.maxhp))
+      name=pkt.name, hp=pkt.hp, maxhp=pkt.maxhp, flag=pkt.flag))
 
   @status('game')
   def handleGeneralInfoPacket(self, pkt):
@@ -1758,6 +1788,13 @@ class Client:
     elif pkt.sub == packets.GeneralInfoPacket.SUB_CLOSEWINDOW:
       self.brain.event(brain.Event(brain.Event.EVT_CLOSE_WINDOW,
         windowtype=pkt.windowtype, serial=pkt.serial))
+    elif pkt.sub == packets.GeneralInfoPacket.SUB_DAMAGE:
+      self.brain.event(brain.Event(brain.Event.EVT_DAMAGE, serial=pkt.serial,
+          damage=pkt.damage, cmd=pkt.cmd))
+    elif pkt.sub == packets.GeneralInfoPacket.SUB_MEGACLILOC:
+      # the revision of a tooltip, as a client before 5.0.0.0 is told it instead of the 0xDC
+      self.brain.event(brain.Event(brain.Event.EVT_OBJ_REVISION,
+        serial = pkt.serial, revision = pkt.revision, cmd = pkt.cmd))
     elif pkt.sub == packets.GeneralInfoPacket.SUB_RACECHANGER:
       # The server offering the race changer. Nothing is blocked on it - the answer is a
       # race_change todo whenever the test is ready to send one.
@@ -2212,10 +2249,10 @@ class Client:
     self.queue(po)
 
   @logincomplete
-  def drop(self, serial, x, y, z, dropped_on_serial):
-    ''' Sends a drop packet to server'''
+  def drop(self, serial, x, y, z, dropped_on_serial, v1=False):
+    ''' Sends a drop packet to server, in the pre-6.0.1.7 form if v1 is set'''
     po = packets.DropItemPacket()
-    po.fill(serial, x, y, z, dropped_on_serial)
+    po.fill(serial, x, y, z, dropped_on_serial, v1)
     self.queue(po)
 
   @logincomplete

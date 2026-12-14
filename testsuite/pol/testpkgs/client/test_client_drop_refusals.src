@@ -1,0 +1,223 @@
+// What the core refuses when a player drops an item into a container or onto the ground, and
+// the 14-byte drop packet of clients before 6.0.1.7. A refused drop must put the item back where
+// it was lifted from: anything else loses the item or duplicates it.
+
+include "trade";
+include "clientpkt";
+
+use os;
+use uo;
+
+// Item package fixture: its CanInsert script refuses while the container has #RefuseInsert.
+const REFUSING_CONTAINER := 0x200040;
+const ROBE := 0x1F03;
+// A wooden wall: 20 high, impassable and NoShoot in the test tiledata.
+const WALL := 0x6;
+
+program test_drop_refusals()
+  return trade_setup();
+endprogram
+
+exported function drop_into_full_container( resmgn )
+  var bag := resmgn.CreateItemInContainer( char.backpack, REFUSING_CONTAINER );
+  if ( !bag )
+    return bag;
+  endif
+  // A limit of 0 reads as no limit, so the bag holds one item and is capped at that.
+  var held := resmgn.CreateItemInContainer( bag, ROBE );
+  if ( !held )
+    return held;
+  endif
+  var item := resmgn.CreateItemInContainer( char.backpack, ROBE );
+  if ( !item )
+    return item;
+  endif
+  item.movable := 1;
+  bag.max_items_mod := 1 - GetItemDescriptor( bag.objtype ).MaxItems;
+
+  var res := drop_into_refused( item, bag );
+  if ( !res )
+    return res;
+  endif
+  res := wait_for_speech( 0, "That item is too heavy for the container or the container is full." );
+  return res ? 1 : res;
+endfunction
+
+exported function drop_into_refusing_caninsert( resmgn )
+  var bag := resmgn.CreateItemInContainer( char.backpack, REFUSING_CONTAINER );
+  if ( !bag )
+    return bag;
+  endif
+  var item := resmgn.CreateItemInContainer( char.backpack, ROBE );
+  if ( !item )
+    return item;
+  endif
+  item.movable := 1;
+  SetObjProperty( bag, "#RefuseInsert", 1 );
+
+  return drop_into_refused( item, bag );
+endfunction
+
+exported function drop_no_drop_item_on_ground( resmgn )
+  var item := resmgn.CreateItemInContainer( char.backpack, ROBE );
+  if ( !item )
+    return item;
+  endif
+  item.movable := 1;
+
+  var res := lift_item( item.serial );
+  if ( !res )
+    return res;
+  endif
+  item.no_drop := 1;
+  res := drop_on_ground_refused( item, char.x, char.y - 1, MOVE_ITEM_FAILURE_UNKNOWN );
+  if ( !res )
+    return res;
+  endif
+  return back_in_backpack( item );
+endfunction
+
+exported function drop_on_blocked_ground( resmgn )
+  var wall := resmgn.CreateItemAtLocation( char.x, char.y - 2, char.z, WALL );
+  if ( !wall )
+    return wall;
+  endif
+  var item := resmgn.CreateItemInContainer( char.backpack, ROBE );
+  if ( !item )
+    return item;
+  endif
+  item.movable := 1;
+
+  var res := lift_item( item.serial );
+  if ( !res )
+    return res;
+  endif
+  // The core answers a spot taken by something impassable as being too far away.
+  res := drop_on_ground_refused( item, wall.x, wall.y, MOVE_ITEM_FAILURE_TOO_FAR_AWAY );
+  if ( !res )
+    return res;
+  endif
+  return back_in_backpack( item );
+endfunction
+
+exported function drop_on_ground_out_of_sight( resmgn )
+  var wall := resmgn.CreateItemAtLocation( char.x - 1, char.y, char.z, WALL );
+  if ( !wall )
+    return wall;
+  endif
+  var item := resmgn.CreateItemInContainer( char.backpack, ROBE );
+  if ( !item )
+    return item;
+  endif
+  item.movable := 1;
+
+  var res := lift_item( item.serial );
+  if ( !res )
+    return res;
+  endif
+  res := drop_on_ground_refused( item, char.x - 2, char.y, MOVE_ITEM_FAILURE_OUT_OF_SIGHT );
+  if ( !res )
+    return res;
+  endif
+  return back_in_backpack( item );
+endfunction
+
+exported function drop_v1_packet_on_ground( resmgn )
+  // A client before 6.0.1.7 sends the drop without the grid index byte, and the core reads it
+  // with a handler of its own. The item is moved on the ground only: a client below 7.0.9.0 is
+  // sent the older container packet, which the test client cannot read.
+  var item := resmgn.CreateItemAtLocation( char.x, char.y - 1, char.z, ROBE );
+  if ( !item )
+    return item;
+  endif
+  item.movable := 1;
+  var res := lift_item( item.serial );
+  if ( !res )
+    return res;
+  endif
+
+  var original := char.client.clientversion;
+  res := claim_version( "6.0.0.0" );
+  if ( !res )
+    return res;
+  endif
+  clientcon.sendevent( struct{ todo := "drop_item",
+                               arg := struct{ serial := item.serial, x := char.x + 1,
+                                              y := char.y - 1, z := char.z,
+                                              dropped_on_serial := 0xFFFFFFFF, v1 := 1 },
+                               id := 0 } );
+  // The speech that confirms the version below is read after the drop.
+  var back := claim_version( original );
+  if ( !back )
+    return back;
+  endif
+
+  if ( item.container or item.x != char.x + 1 or item.y != char.y - 1 )
+    return ret_error( $"the V1 drop left the item at {item.x},{item.y} in 0x{item.container.serial:x}, expected {char.x + 1},{char.y - 1} on the ground" );
+  elseif ( char.getgottenitem() )
+    return ret_error( "the V1 drop left the item on the cursor" );
+  endif
+  return 1;
+endfunction
+
+/**
+ * Helper functions
+ */
+
+// Lifts `item` out of the backpack, drops it into `cont` and expects the core to put it back.
+function drop_into_refused( item, cont )
+  var res := lift_item( item.serial );
+  if ( !res )
+    return res;
+  endif
+  res := drop_in_container_denied( item.serial, cont.serial );
+  if ( !res )
+    return res;
+  endif
+  return back_in_backpack( item );
+endfunction
+
+// Drops the held item on the ground and expects the core to refuse it for `reason`.
+function drop_on_ground_refused( item, x, y, reason )
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "drop_item",
+                               arg := struct{ serial := item.serial, x := x, y := y, z := char.z,
+                                              dropped_on_serial := 0xFFFFFFFF },
+                               id := 0 } );
+  var ev := waitForClient( 0, { EVT_DROP_ITEM } );
+  if ( !ev )
+    return ret_error( $"client 0 did not drop 0x{item.serial:x}: {ev}" );
+  endif
+  ev := waitForClient( 0, { EVT_MOVE_ITEM_REJECTED } );
+  if ( !ev )
+    return ret_error( $"dropping 0x{item.serial:x} at {x},{y} was allowed" );
+  elseif ( ev.reason != reason )
+    return ret_error( $"dropping 0x{item.serial:x} at {x},{y} was refused with reason {ev.reason}, expected {reason}" );
+  endif
+  return 1;
+endfunction
+
+function back_in_backpack( item )
+  if ( item.container.serial != char.backpack.serial )
+    return ret_error( $"the refused item is in 0x{item.container.serial:x} at {item.x},{item.y}, expected the backpack 0x{char.backpack.serial:x}" );
+  elseif ( char.getgottenitem() )
+    return ret_error( "the refused item is still on the cursor" );
+  endif
+  return 1;
+endfunction
+
+// Makes the core read client 0 as `text`. The speech after the version packet is the barrier:
+// the core handles a client's packets in order.
+function claim_version( text )
+  var res := send_client_packet( clientcon, 0, struct{ packet := "version", text := text } );
+  if ( !res )
+    return res;
+  endif
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "speech", arg := $"claimed {text}", id := 0 } );
+  var ev := wait_for_speech( 0, $"claimed {text}" );
+  if ( !ev )
+    return ret_error( $"the shard never read the version {text}" );
+  endif
+  return 1;
+endfunction

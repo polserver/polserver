@@ -1,0 +1,240 @@
+// What a player's step does besides moving: it can be refused for fatigue, it walks a hidden
+// character out of stealth, it registers the character with a multi and runs WalkOn scripts,
+// a long drop calls the Ouch hook, and the characters around are told about poison.
+
+use os;
+use uo;
+use vitals;
+
+include "testutil";
+include "communication";
+
+const HOME_X := 100;
+const HOME_Y := 50;
+const FACING_EAST := 2;
+const FACING_WEST := 6;
+// Item package of this test: its WalkOnScript reports to the process in #WalkOnPid.
+const WALKON_ITEM := 0x400030;
+// House package: a ring of dirt with a hole in the middle, whose WalkOnScript reports to the
+// process in #TestPid.
+const DIRT_MULTI := 0x12002;
+const HEALTH_BAR_GREEN := 1;
+
+var char;
+var char2;
+var clientcon := getClientConnection();
+
+program test_client_walk()
+  var a := FindAccount( "testclient0" );
+  char := a.getcharacter( 1 );
+  if ( !char )
+    return ret_error( "Could not find char at slot 1" );
+  endif
+  a := FindAccount( "testclient1" );
+  char2 := a.getcharacter( 1 );
+  if ( !char2 )
+    return ret_error( "Could not find char2 at slot 1" );
+  endif
+  // out of the way of the steps east of HOME, where other tests park it
+  MoveObjectToLocation( char2, HOME_X - 3, HOME_Y + 3, 0, flags := MOVEOBJECT_FORCELOCATION );
+  return wait_for_own_create( 1 );
+endprogram
+
+// A step costs stamina even when the cost is 0, and a character with none left cannot take it.
+exported function walk_too_fatigued()
+  var res := go_to( HOME_X, HOME_Y, 0 );
+  if ( !res )
+    return res;
+  endif
+  SetVital( char, "Stamina", 0 );
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "move", arg := FACING_EAST, id := 0 } );
+  res := wait_for_speech( 0, "You are too fatigued to move." );
+  if ( res )
+    res := waitForClient( 0, { EVT_MOVED } );
+    if ( res and res.ack )
+      res := ret_error( "a character without stamina was allowed to step" );
+    endif
+  endif
+  SetVital( char, "Stamina", GetVitalMaximumValue( char, "Stamina" ) );
+  if ( !res )
+    return res;
+  elseif ( char.x != HOME_X )
+    return ret_error( $"the refused step moved the character to {char.x}" );
+  endif
+  return 1;
+endfunction
+
+// A hidden character keeps hiding while it has stealth steps left, and is revealed by the step
+// taken with none.
+exported function walk_uses_stealth_steps()
+  var res := go_to( HOME_X, HOME_Y, 0 );
+  if ( !res )
+    return res;
+  endif
+  char.hidden := 1;
+  char.stealthsteps := 1;
+
+  res := walk_step( FACING_EAST );
+  if ( res and ( !char.hidden or char.stealthsteps != 0 ) )
+    res := ret_error( $"after one step: hidden {char.hidden}, stealthsteps {char.stealthsteps}" );
+  endif
+  if ( res )
+    res := walk_step( FACING_EAST );
+    if ( res and char.hidden )
+      res := ret_error( "the step without stealth steps left the character hidden" );
+    endif
+  endif
+  char.hidden := 0;
+  return res;
+endfunction
+
+// Stepping onto a multi registers the character with it and runs its WalkOnScript; stepping
+// off unregisters it.
+exported function walk_onto_and_off_multi( resmgn )
+  var multi := resmgn.CreateMultiAtLocation( 106, 56, 0, DIRT_MULTI );
+  if ( !multi )
+    return ret_error( $"could not create the multi: {multi}" );
+  endif
+  var res := go_to( 103, 57, 0 );
+  if ( !res )
+    return res;
+  endif
+  SetObjProperty( char, "#TestPid", GetPid() );
+
+  res := walk_step( FACING_EAST, "walkon" );
+  if ( res )
+    if ( res.tile.serial != multi.serial )
+      res := ret_error( $"the WalkOnScript ran for 0x{res.tile.serial:x}" );
+    elseif ( char.multi.serial != multi.serial )
+      res := ret_error( $"the character stands on {char.multi}, expected the multi" );
+    endif
+  endif
+  if ( res )
+    char.facing := FACING_WEST;
+    res := walk_step( FACING_WEST );
+    if ( res and char.multi )
+      res := ret_error( "stepping off left the character on the multi" );
+    endif
+  endif
+  EraseObjProperty( char, "#TestPid" );
+  return res;
+endfunction
+
+exported function walk_onto_walkon_item( resmgn )
+  var res := go_to( HOME_X, HOME_Y, 0 );
+  if ( !res )
+    return res;
+  endif
+  var item := resmgn.CreateItemAtLocation( HOME_X + 1, HOME_Y, 0, WALKON_ITEM );
+  if ( !item )
+    return ret_error( $"could not create the item: {item}" );
+  endif
+  SetObjProperty( char, "#WalkOnPid", GetPid() );
+
+  res := walk_step( FACING_EAST, "walkon" );
+  if ( res )
+    if ( res.item.serial != item.serial )
+      res := ret_error( $"the WalkOnScript ran for 0x{res.item.serial:x}" );
+    endif
+  endif
+  EraseObjProperty( char, "#WalkOnPid" );
+  return res ? 1 : res;
+endfunction
+
+// A step that drops more than 21 z calls the Ouch hook with where the step started.
+exported function walk_drop_calls_ouch()
+  var res := go_to( HOME_X, HOME_Y, 40 );
+  if ( !res )
+    return res;
+  endif
+  SetObjProperty( char, "#OuchPid", GetPid() );
+
+  res := walk_step( FACING_EAST, "ouch" );
+  if ( res )
+    if ( ( res.lastx != HOME_X or res.lasty != HOME_Y or res.lastz != 40 ) )
+      res := ret_error( $"the hook was given {res.lastx},{res.lasty},{res.lastz}" );
+    elseif ( char.z != 0 )
+      res := ret_error( $"the character landed at z {char.z}" );
+    endif
+  endif
+  EraseObjProperty( char, "#OuchPid" );
+  return res ? 1 : res;
+endfunction
+
+// Everyone in range is told a poisoned character's health bar colour after each step, both a
+// client that saw it already and one it walks into range of.
+exported function walk_poisoned_shows_green()
+  var res := go_to( HOME_X, HOME_Y, 0 );
+  if ( !res )
+    return res;
+  endif
+  MoveObjectToLocation( char2, HOME_X + 3, HOME_Y + 1, 0, flags := MOVEOBJECT_FORCELOCATION );
+  res := wait_for_own_create( 1 );
+  if ( !res )
+    return res;
+  endif
+  char.SetPoisoned( 1 );
+
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "move", arg := FACING_EAST, id := 0 } );
+  res := wait_health_bar( 1 );
+  char.SetPoisoned( 0 );
+  return res;
+endfunction
+
+/**
+ * Helper functions
+ */
+
+// Puts client 0 at a spot facing east and waits for its client to hear about it.
+function go_to( x, y, z )
+  MoveObjectToLocation( char, x, y, z, flags := MOVEOBJECT_FORCELOCATION );
+  char.facing := FACING_EAST;
+  return wait_for_own_create( 0 );
+endfunction
+
+// Takes one step with client 0 in the direction it already faces, and expects it to be
+// acknowledged. With `own` set, also waits for the event of that type one of this test's scripts
+// sends, and returns it. The two are collected in one loop: the script's event usually arrives
+// first, and a wait for the client's answer alone would throw it away.
+function walk_step( dir, own := "" )
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "move", arg := dir, id := 0 } );
+  var moved := 0;
+  var got := own ? 0 : 1;
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ( !moved or !got ) and ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( 1 );
+    if ( !ev )
+      continue;
+    elseif ( own and ev.type == own )
+      got := ev;
+    elseif ( ev.type == EVT_MOVED and CInt( ev.id ) == 0 )
+      if ( !ev.ack )
+        return ret_error( $"the step from {char.x},{char.y},{char.z} was refused" );
+      endif
+      moved := 1;
+    endif
+  endwhile
+  if ( !moved )
+    return ret_error( "client 0 was not answered for its step" );
+  elseif ( !got )
+    return ret_error( $"no {own} event for the step" );
+  endif
+  return got;
+endfunction
+
+function wait_health_bar( id, timeout := 10 )
+  var deadline := ReadMillisecondClock() + timeout * 1000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( 1 );
+    if ( !ev or ev.type != EVT_HEALTH_BAR or CInt( ev.id ) != id or ev.serial != char.serial )
+      continue;
+    elseif ( CInt( ev.color ) != HEALTH_BAR_GREEN or !CInt( ev.flags ) )
+      return ret_error( $"client {id} was sent colour {ev.color}, flags {ev.flags}" );
+    endif
+    return 1;
+  endwhile
+  return ret_error( $"client {id} was not told the health bar of the poisoned character" );
+endfunction

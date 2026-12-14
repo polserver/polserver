@@ -244,7 +244,8 @@ class TestBrain(brain.Brain):
             speed = arg['speed'],
             ))
       elif todo=="drop_item":
-        self.client.drop(arg['serial'], arg['x'], arg['y'], arg['z'], arg['dropped_on_serial'])
+        self.client.drop(arg['serial'], arg['x'], arg['y'], arg['z'], arg['dropped_on_serial'],
+                         bool(arg.get('v1', 0)))
         self.server.addevent(
           brain.Event(brain.Event.EVT_DROP_ITEM,
             clientid = self.id,
@@ -296,8 +297,9 @@ class TestBrain(brain.Brain):
           self.client.bookPage(int(arg['serial']), int(arg['page']),
             arg['lines'] if action == 'write' else None)
       elif todo=="dialog_reply":
-        # Arms the answer the next dialog of that kind gets: "textentry", "color" or
-        # "resurrect". Acked for the same reason the gump reply is.
+        # Arms the answer the next dialog of that kind gets: "textentry", "color", "popup",
+        # "resurrect", or a skip for "prompt" or "menu". Acked for the same reason the gump
+        # reply is.
         self.client.next_dialog_reply[arg['kind']] = arg
         self.server.addevent(
           brain.Event(brain.Event.EVT_DIALOG_REPLY,
@@ -642,6 +644,13 @@ class PolServer:
                                 name="charlist{}".format(res["id"]))
         t.add_done_callback(self._clientDone)
         self.tasks.append(t)
+      elif todo=="delete_char":
+        # a client that stops at the character list, as a player does to delete one
+        t = asyncio.create_task(
+              self.deletechar(res["account"], res["psw"], int(res["chrindex"]), res["id"]),
+              name="client{}".format(res["id"]))
+        t.add_done_callback(self._clientDone)
+        self.tasks.append(t)
       elif todo=="exit":
         # Logged per step: this process is one stage of cmake's execute_process pipeline, so if a
         # client never ends, the join below holds up the whole job and the only symptom is a
@@ -732,6 +741,25 @@ class PolServer:
         await net.wait_closed()
       self.log.info("LIFECYCLE charlist client %s logged out", id)
 
+  async def deletechar(self, user, psw, charidx, id):
+    ''' Logs in to the character list, deletes one, and reports what came back '''
+    c = client.Client(id)
+    self.clients.append(c)
+    names = None
+    reason = None
+    try:
+      await c.connect(self.lconf.get('ip'), self.lconf.getint('port'), user, psw)
+      await c.selectServer(self.lconf.getint('serveridx'))
+      names = await c.deleteCharacter(charidx, psw)
+    except client.LoginDeniedError as ex:
+      reason = ex.code
+    finally:
+      if getattr(c, "net", None) is not None:
+        c.net.close()
+        await c.net.wait_closed()
+    self.sendEvent(brain.Event(brain.Event.EVT_CHAR_DELETED, clientid=id, names=names,
+                               reason=reason))
+
   def _clientDone(self, task):
     ''' Says what became of a client, since nothing else looks at a task's result '''
     if task.cancelled():
@@ -805,6 +833,9 @@ class PolServer:
       res["graphic"]=obj.graphic
       res["status"]=obj.status
       res["playerpos"]=ev.playerpos
+      # which packet drew it, for the forms an older client is sent
+      if getattr(ev, "cmd", None) is not None:
+        res["cmd"]=ev.cmd
       # how the server told this client to colour that mobile: a guild ally is
       # drawn as a friend, a guild enemy as an enemy
       if getattr(obj, "notoriety", None) is not None:
@@ -819,6 +850,7 @@ class PolServer:
     elif ev.type==Event.EVT_OBJ_REVISION:
       res["serial"]=ev.serial
       res["revision"]=ev.revision
+      res["cmd"]=getattr(ev, "cmd", None)
     elif ev.type==Event.EVT_EFFECT:
       # "cmd" tells the plain effect packet from the extended one, "kind" is the
       # effect type: 0 moving, 1 lightning, 2 fixed at a place, 3 following an
@@ -849,6 +881,7 @@ class PolServer:
     elif ev.type==Event.EVT_DAMAGE:
       res["serial"]=ev.serial
       res["damage"]=ev.damage
+      res["cmd"]=getattr(ev, "cmd", None)
     elif ev.type==Event.EVT_BUFF:
       res["serial"]=ev.serial
       res["icon"]=ev.icon
@@ -870,6 +903,7 @@ class PolServer:
       res["serial"]=ev.serial
       res["graphic"]=ev.graphic
       res["color"]=ev.color
+      res["cmd"]=getattr(ev, "cmd", None)
     elif ev.type==Event.EVT_MULTI_PLACED:
       res["res"]=1 if ev.res else 0
     elif ev.type==Event.EVT_MULTI_PLACEMENT:
@@ -994,6 +1028,9 @@ class PolServer:
       res['token']=ev.token
     elif ev.type==Event.EVT_LOGIN_DENIED:
       res['reason']=ev.reason
+    elif ev.type==Event.EVT_CHAR_DELETED:
+      res['names']=ev.names
+      res['reason']=ev.reason
     elif ev.type==Event.EVT_WORLDMAP:
       res['subcmd']=ev.subcmd
       res['locations']=1 if ev.locations else 0
@@ -1072,11 +1109,16 @@ class PolServer:
         res['serial']=ev.serial
       if ev.msg is not None:
         res['msg']=ev.msg
+    elif ev.type==Event.EVT_HEALTH_BAR:
+      res['serial']=ev.serial
+      res['color']=ev.color
+      res['flags']=ev.flags
     elif ev.type==Event.EVT_STATUS_BAR:
       res['serial']=ev.serial
       res['name']=ev.name
       res['hp']=ev.hp
       res['maxhp']=ev.maxhp
+      res['flag']=getattr(ev, 'flag', None)
     elif ev.type==Event.EVT_BUY_ITEMS or ev.type==Event.EVT_SELL_ITEMS:
       res['vendor_serial']=ev.vendor_serial
     elif ev.type==Event.EVT_RACE_CHANGE:

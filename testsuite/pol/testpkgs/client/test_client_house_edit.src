@@ -571,3 +571,57 @@ exported function house_add_multi_out_of_plot( resmgn )
   endif
   return quit_design( 0 );
 endfunction
+
+// While designing, a step only moves within the house, at the height of the floor being edited.
+// A step with a new facing turns without moving, and one that would leave the plot is refused.
+exported function house_walk_in_design( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+
+  char.facing := 0;
+  var res := design_move( 2 );
+  if ( !res )
+    return res;
+  elseif ( !res.ack or char.facing != 2 or char.x != house_x or char.y != house_y )
+    return ret_error( $"the turn answered {res.ack} and left the character at {char.x},{char.y} facing {char.facing}" );
+  endif
+
+  res := design_move( 2 );
+  if ( !res )
+    return res;
+  elseif ( !res.ack or char.x != house_x + 1 or char.y != house_y )
+    return ret_error( $"the step answered {res.ack} and left the character at {char.x},{char.y}" );
+  endif
+
+  var steps := 0;
+  while ( res.ack and steps < 10 )
+    res := design_move( 2 );
+    if ( !res )
+      return res;
+    endif
+    steps += 1;
+  endwhile
+  if ( res.ack )
+    return ret_error( $"the character walked off the plot to {char.x},{char.y}" );
+  elseif ( char.x - house_x > HOUSE_MAX_OFF )
+    return ret_error( $"the character stands at x offset {char.x - house_x}, past the plot" );
+  endif
+  return quit_design( 0 );
+endfunction
+
+// Sends one move with client 0 and returns the answer to it.
+function design_move( dir )
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "move", arg := dir, id := 0 } );
+  var ev := waitForClient( 0, { EVT_MOVED } );
+  if ( !ev )
+    return ret_error( "client 0 was not answered for its move" );
+  endif
+  return ev;
+endfunction
