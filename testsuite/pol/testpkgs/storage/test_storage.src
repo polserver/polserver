@@ -143,3 +143,51 @@ exported function move_item_realm()
   endif
   return 1;
 endfunction
+
+// foreach over a StorageArea walks its root items by name, and foreach over StorageAreas()
+// walks the areas by name. The key of each step is the name.
+exported function iterate_storage()
+  var area := CreateStorageArea( "teststorageiter" );
+  if ( !area )
+    return ret_error( $"could not create the area: {area}" );
+  endif
+  foreach name in ( { "b", "a", "c" } )
+    if ( !CreateRootItemInStorageArea( area, name, 0xe75 ) )
+      return ret_error( $"could not create root {name}" );
+    endif
+  endforeach
+
+  var seen := array{};
+  foreach root in ( area )
+    if ( root.serial != FindRootItemInStorageArea( area, _root_iter ).serial )
+      return ret_error( $"the root at key {_root_iter} is not the item filed under it" );
+    endif
+    seen.append( _root_iter );
+  endforeach
+  if ( seen != { "a", "b", "c" } )
+    return ret_error( $"the area walked {seen}" );
+  endif
+
+  var names := array{};
+  foreach found in ( StorageAreas() )
+    if ( found.count != StorageAreas()[_found_iter].count )
+      return ret_error( $"the area at key {_found_iter} is not the area of that name" );
+    endif
+    names.append( _found_iter );
+  endforeach
+  var last := "";
+  foreach name in ( names )
+    if ( name <= last )
+      return ret_error( $"StorageAreas() walked {names}, not sorted by name" );
+    endif
+    last := name;
+  endforeach
+  if ( !( "teststorageiter" in names ) || !( "teststorage" in names ) )
+    return ret_error( $"StorageAreas() walked {names}" );
+  endif
+
+  foreach name in ( { "a", "b", "c" } )
+    DestroyRootItemInStorageArea( area, name );
+  endforeach
+  return 1;
+endfunction

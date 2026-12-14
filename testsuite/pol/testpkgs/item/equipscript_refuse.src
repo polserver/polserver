@@ -1,0 +1,4 @@
+// An equip script that refuses every character.
+program equipscript_refuse( unused equipped_on, unused item, unused startup, unused equipped_by )
+  return error{ errortext := "equipscript_refuse refused" };
+endprogram

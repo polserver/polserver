@@ -1,0 +1,9 @@
+use uo;
+
+// Destroys the item that came in if the container has #DestroyInOnInsert.
+program oninsert( unused character, container, unused movetype, unused inserttype, adding_item,
+                  unused existing_stack, unused amount_to_add )
+  if ( GetObjProperty( container, "#DestroyInOnInsert" ) )
+    DestroyItem( adding_item );
+  endif
+endprogram
