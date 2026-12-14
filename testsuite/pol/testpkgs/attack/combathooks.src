@@ -1,6 +1,7 @@
-// The system hooks installed by syshook.cfg. A hook reports each call to the test process named
-// in the mobile's #HookPid cprop. It returns the value in the mobile's #HookAnswers dictionary
-// for that hook, if there is one, and otherwise what the core does without the hook.
+// The system hooks installed by syshook.cfg, for the whole shard. A hook reports each call to the
+// test process named in the mobile's #HookPid cprop. A deciding hook returns the value in the
+// mobile's #HookAnswers dictionary for that hook. Without #HookPid or an answer, it returns the
+// answer the core acts on without a hook. The core ignores what the other hooks return.
 use uo;
 use os;
 
