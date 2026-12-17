@@ -441,8 +441,8 @@ void char_select( Network::Client* client, PKTIN_5D* msg )
 
     chosen_char->client = nullptr;
 
-    // The old client's on_close now finds no character, so its disconnect_cleanup never runs. A
-    // trade window lived on that client and is never sent to the new one: end the trade here.
+    // The old client's on_close finds no character after this and skips disconnect_cleanup.
+    // Its trade window is never sent to the new client.
     if ( chosen_char->is_trading() )
       cancel_trade( chosen_char );
     reconnecting = true;

@@ -8,10 +8,10 @@
 		<entry>
 			<date>12-17-2026</date>
 			<author>Ins:</author>
-			<change type="Fixed">logging in to a character whose old connection was still attached (a client that lost<br/>
-its connection before the server noticed) left the character in its secure trade. The<br/>
-new client never had the window, and neither player could trade until the partner<br/>
-cancelled it. The trade now ends then: the partner is told and the items go back.</change>
+			<change type="Fixed">logging in to a character whose old connection was still attached, as after a client<br/>
+lost its connection unnoticed, kept the character in its secure trade. The new client<br/>
+never had the window, and neither player could trade until the partner cancelled it.<br/>
+The trade now ends on that login: the partner is told and the items go back.</change>
 		</entry>
 		<entry>
 			<date>12-13-2026</date>

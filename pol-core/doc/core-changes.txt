@@ -1,9 +1,9 @@
 -- POL100.3.0 --
 12-17-2026 Ins:
-    Fixed: logging in to a character whose old connection was still attached (a client that lost
-           its connection before the server noticed) left the character in its secure trade. The
-           new client never had the window, and neither player could trade until the partner
-           cancelled it. The trade now ends then: the partner is told and the items go back.
+    Fixed: logging in to a character whose old connection was still attached, as after a client
+           lost its connection unnoticed, kept the character in its secure trade. The new client
+           never had the window, and neither player could trade until the partner cancelled it.
+           The trade now ends on that login: the partner is told and the items go back.
 12-13-2026 AsYlum:
     Fixed: a client older than 7.0 could crash the server. If it saw a boat change colour or
            boat.set_alternate_multiid(), and then disconnected, the next boat creation, move or
