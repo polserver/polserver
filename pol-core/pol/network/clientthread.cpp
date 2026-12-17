@@ -221,10 +221,11 @@ void threadedclient_io_finalize( Network::ThreadedClient* session )
   }
 
   SESSION_CHECKPOINT( 15 );
-  if ( session->myClient.chr )
   {
+    // char_select clears chr under the lock when another client takes the character over.
     PolLock lck;
-    session->myClient.on_logoff();
+    if ( session->myClient.chr )
+      session->myClient.on_logoff();
   }
 }
 
@@ -238,9 +239,15 @@ void report_io_exception( Network::Client* client, const std::string& what )
 // so callers can say `return client_io_done( client );`.
 bool client_io_done( Network::Client* client )
 {
+  std::string account = "unknown";
+  {
+    // char_select clears acct under the lock when another client takes the character over.
+    PolLock lck;
+    if ( client->acct != nullptr )
+      account = client->acct->name();
+  }
   POLLOGLN( "Client#{} ({}): disconnected (account {})", client->instance_,
-            client->ipaddrAsString(),
-            ( ( client->acct != nullptr ) ? client->acct->name() : "unknown" ) );
+            client->ipaddrAsString(), account );
 
   try
   {

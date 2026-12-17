@@ -1,0 +1,166 @@
+// A player who logs in again while the old connection is still attached - a client that lost
+// its connection before the core noticed - takes the character over from the old client. A
+// trade window the character had open lived on that client, so it has to end with it: the
+// partner is told, neither character is still trading, and an offered item goes back.
+
+include "trade";
+
+const TRADER_ACCOUNT := "testclienttrader";
+const TRADER_OLD_ID := 37;
+const TRADER_NEW_ID := 38;
+
+var trader;
+
+program test_trade_reconnect()
+  trader := createAccountWithChar( TRADER_ACCOUNT, "pass" );
+  if ( !trader )
+    return trader;
+  endif
+  // A fresh character has none, and the case offers an item from it. Made out of the test
+  // clients' sight: they crash on a worn item of a mobile they have never been shown.
+  if ( !trader.backpack )
+    MoveObjectToLocation( trader, 150, 150, 0, flags := MOVEOBJECT_FORCELOCATION );
+    var res := EquipItem( trader, CreateItemAtLocation( trader.x, trader.y, trader.z, 0xE75 ) );
+    if ( !res )
+      return ret_error( $"Could not give the trader a backpack: {res}" );
+    endif
+  endif
+  return trade_setup();
+endprogram
+
+exported function reattach_cancels_the_trade( resmgn )
+  close_trades();
+  // next to client 1's character, which trade_setup parks at 101,50
+  MoveObjectToLocation( trader, 102, 50, 0, flags := MOVEOBJECT_FORCELOCATION );
+  var res := log_in( TRADER_OLD_ID );
+  if ( !res )
+    return res;
+  endif
+
+  Clear_Event_Queue();
+  res := SecureTradeWin( trader, char2 );
+  if ( !res )
+    log_out( TRADER_OLD_ID );
+    return ret_error( $"Could not open the trade window: {res}" );
+  endif
+  res := wait_for_client_trade( 1, TRADE_ACTION_INIT );
+  if ( !res )
+    log_out( TRADER_OLD_ID );
+    return res;
+  endif
+  var item := resmgn.CreateItemInContainer( trader.backpack, 0x1F03 );
+  res := MoveItemToSecureTradeWin( item, trader );
+  if ( !res )
+    log_out( TRADER_OLD_ID );
+    return ret_error( $"Could not offer the item: {res}" );
+  endif
+  var cont2 := char2.tradewindow.serial;
+
+  // the same account and character again, with the old client still attached
+  Clear_Event_Queue();
+  var cancel := log_in_again( TRADER_NEW_ID );
+  if ( cancel )
+    res := trade_ended( cancel, cont2, item );
+  else
+    res := cancel;
+  endif
+  log_out( TRADER_NEW_ID );
+  if ( trader.client )
+    log_out( TRADER_OLD_ID );
+  endif
+  return res;
+endfunction
+
+// What the reattach must leave: the partner told with its own container, nobody trading, the
+// offered item back in its owner's backpack.
+function trade_ended( cancel, cont2, item )
+  if ( CInt( cancel.serial ) != cont2 )
+    return ret_error( $"client 1 was told about 0x{CInt( cancel.serial ):x}, expected its own 0x{cont2:x}" );
+  endif
+  if ( trader.trading_with )
+    return ret_error( "the character still trades after logging in again" );
+  endif
+  if ( char2.trading_with )
+    return ret_error( "its partner still trades" );
+  endif
+  if ( item.container.serial != trader.backpack.serial )
+    return ret_error( $"the offered item is in 0x{item.container.serial:x}, expected the backpack" );
+  endif
+  return 1;
+endfunction
+
+// Logs the trader in again and collects, in one loop, the new client's arrival and the trade
+// cancel client 1 is sent: the core ends the trade before the new client is in game, and
+// waitForClient() would throw client 1's event away. Returns that cancel event.
+function log_in_again( id )
+  send_connect( id );
+  var arrived := 0;
+  var cancel := 0;
+  var deadline := ReadMillisecondClock() + 20000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( 1 );
+    if ( !ev )
+      continue;
+    endif
+    var from := CInt( ev.id );
+    if ( from == id && ev.type == EVT_LOGIN_DENIED )
+      return ret_error( $"client {id} could not log in: {ev}" );
+    elseif ( from == id && ev.type == EVT_INIT )
+      arrived := 1;
+    elseif ( from == 1 && ev.type == EVT_TRADE && ev.action == TRADE_ACTION_CANCEL )
+      cancel := ev;
+    endif
+    if ( arrived && cancel )
+      return cancel;
+    endif
+  endwhile
+  if ( !arrived )
+    return ret_error( $"client {id} never logged in" );
+  endif
+  return ret_error( "client 1 was never told the trade ended" );
+endfunction
+
+// One client's trade window event of the given action. Other events of that client, such as the
+// status updates an offered item sends, are passed over.
+function wait_for_client_trade( id, action, timeout := 10 )
+  var deadline := ReadMillisecondClock() + timeout * 1000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := waitForClient( id, { EVT_TRADE }, 1 );
+    if ( ev and ev.action == action )
+      return ev;
+    endif
+  endwhile
+  return ret_error( $"client {id} received no trade action {action} within {timeout}s" );
+endfunction
+
+function send_connect( id )
+  clientcon.sendevent( struct{ todo := "connect",
+                               account := TRADER_ACCOUNT,
+                               psw := "pass",
+                               chrindex := 0,
+                               name := $"Trader{id}",
+                               id := id } );
+endfunction
+
+function log_in( id )
+  send_connect( id );
+  var ev := waitForClient( id, { EVT_INIT, EVT_LOGIN_DENIED }, 20 );
+  if ( !ev || ev.type != EVT_INIT )
+    return ret_error( $"client {id} could not log in: {ev}" );
+  endif
+  return 1;
+endfunction
+
+// A later package asserts nobody is online, and the character stays in use for a moment after
+// the socket drops.
+function log_out( id )
+  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ReadMillisecondClock() < deadline )
+    if ( !trader.client && !trader.logged_in )
+      return 1;
+    endif
+    sleepms( 50 );
+  endwhile
+  return ret_error( "the trader stayed online" );
+endfunction

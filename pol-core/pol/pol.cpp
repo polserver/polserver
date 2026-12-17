@@ -377,6 +377,8 @@ void call_ondelete_scripts( Mobile::Character* chr )
   call_chr_scripts( chr, "scripts/misc/ondelete.ecl", "ondelete.ecl", true );
 }
 
+void cancel_trade( Mobile::Character* chr1 );
+
 // FIXME: Consider moving most of this into a function, so character
 // creation can use the same code.
 void char_select( Network::Client* client, PKTIN_5D* msg )
@@ -438,6 +440,11 @@ void char_select( Network::Client* client, PKTIN_5D* msg )
     chosen_char->client->chr = nullptr;
 
     chosen_char->client = nullptr;
+
+    // The old client's on_close finds no character after this and skips disconnect_cleanup.
+    // Its trade window is never sent to the new client.
+    if ( chosen_char->is_trading() )
+      cancel_trade( chosen_char );
     reconnecting = true;
   }
   else if ( !Plib::systemstate.config.allow_multi_clients_per_account &&

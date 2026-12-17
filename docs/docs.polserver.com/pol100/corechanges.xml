@@ -2,9 +2,17 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-13-2026</datemodified>
+		<datemodified>12-17-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-17-2026</date>
+			<author>Ins:</author>
+			<change type="Fixed">logging in to a character whose old connection was still attached, as after a client<br/>
+lost its connection unnoticed, kept the character in its secure trade. The new client<br/>
+never had the window, and neither player could trade until the partner cancelled it.<br/>
+The trade now ends on that login: the partner is told and the items go back.</change>
+		</entry>
 		<entry>
 			<date>12-13-2026</date>
 			<author>AsYlum:</author>
