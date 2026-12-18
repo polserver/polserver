@@ -52,11 +52,11 @@ if ( a )
 endif
 // the accounts test_client_createchar.src makes its characters in, one per case
 // plus the ones the account, ui teardown, see hidden, client info, party vitals, character
-// deletion, ClientRef and old-client boat tests log in to
+// deletion, ClientRef, old-client boat and gump reconnect tests log in to
 foreach name in ( { "testclient2", "testclient3", "testclient4", "testclient5", "testclient6",
                     "testclient7", "testclient8", "testclientacct", "testclientui",
                     "testclientghost", "testclientinfo", "testclientparty", "testclientdel",
-                    "testclientref", "testclientboatold" } )
+                    "testclientref", "testclientboatold", "testclientgump" } )
   a := FindAccount( name );
   if ( a )
     a.deletecharacter( 1 );

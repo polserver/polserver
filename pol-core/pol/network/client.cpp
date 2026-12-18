@@ -65,8 +65,8 @@
 #endif
 
 #ifdef _MSC_VER
-#pragma warning( \
-    disable : 4351 )  // new behavior: elements of array '...' will be default initialized
+#pragma warning( disable \
+                 : 4351 )  // new behavior: elements of array '...' will be default initialized
 #endif
 
 namespace Pol
@@ -181,6 +181,20 @@ void Client::unregister()
   Interface.deregister_client( this );
 }
 
+void Client::close_gumps()
+{
+  for ( const auto& gump : gd->gumpmods )
+  {
+    auto& [uoemod, event_based] = gump.second;
+    if ( event_based )
+      uoemod->uoexec().signal_event( new Module::GumpEvent( chr, new Bscript::BLong( 0 ) ) );
+    else
+      uoemod->uoexec().revive();
+    std::erase_if( uoemod->gump_chrs, [&]( auto& e ) { return e.first == chr; } );
+  }
+  gd->gumpmods.clear();
+}
+
 void Client::PreDelete()
 {
   closeConnection();
@@ -207,16 +221,7 @@ void Client::PreDelete()
   }
 
   // send closing event as long as client is attached to chr
-  for ( const auto& gump : gd->gumpmods )
-  {
-    auto& [uoemod, event_based] = gump.second;
-    if ( event_based )
-      uoemod->uoexec().signal_event( new Module::GumpEvent( chr, new Bscript::BLong( 0 ) ) );
-    else
-      uoemod->uoexec().revive();
-    std::erase_if( uoemod->gump_chrs, [&]( auto& e ) { return e.first == chr; } );
-  }
-  gd->gumpmods.clear();
+  close_gumps();
 
   // detach the account and character from this client, if they
   // are still associated with it.

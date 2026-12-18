@@ -285,6 +285,10 @@ public:
   bool isActive() const;
   void Disconnect();
 
+  // Answers every open gump with 0 and detaches it from its script. Needs chr: it is the source of
+  // the gump event, and a script that ends finds its gumps only through chr->client.
+  void close_gumps();
+
   void unregister();  // removes updater for vitals and takes client away from clientlist
 
   void transmit( const void* data, int len );  // always obtains PolLock when calling a SendFunction
