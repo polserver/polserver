@@ -1,0 +1,210 @@
+// A player who logs in again while the old connection is still attached takes the character over
+// from the old client. A gump that client had open has to end at the takeover, while the old
+// client still has its character: the gump event names the character as its source, and a script
+// that ends finds its gumps only through the character's current client.
+
+use os;
+use uo;
+
+include "testutil";
+include "communication";
+include "sysevent";
+
+const ACCOUNT := "testclientgump";
+const GUMP_ID := 100;
+// seconds, long enough for a login
+const LOGOFF_DELAY := 5;
+
+var clientcon := getClientConnection();
+var chr;
+var next_id := 60;
+
+program test_client_gump_reconnect()
+  chr := createAccountWithChar( ACCOUNT, "pass" );
+  if ( !chr )
+    return chr;
+  endif
+  return 1;
+endprogram
+
+function send_connect( id )
+  clientcon.sendevent( struct{ todo := "connect",
+                               account := ACCOUNT,
+                               psw := "pass",
+                               chrindex := 0,
+                               name := $"Gump{id}",
+                               id := id } );
+endfunction
+
+function log_in()
+  var id := next_id;
+  next_id += 1;
+  send_connect( id );
+  var ev := waitForClient( id, { EVT_INIT, EVT_LOGIN_DENIED }, 20 );
+  if ( !ev || ev.type != EVT_INIT )
+    return ret_error( $"client {id} could not log in: {ev}" );
+  endif
+  return id;
+endfunction
+
+// A later package asserts nobody is online, and the character stays in use for a moment after
+// the socket drops.
+function log_out( id )
+  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ReadMillisecondClock() < deadline )
+    if ( !chr.client && !chr.logged_in )
+      return 1;
+    endif
+    sleepms( 50 );
+  endwhile
+  return ret_error( "the character stayed online" );
+endfunction
+
+// Logs the character in again with the old client attached. Collects the new client's arrival and
+// the end of the gump in one loop, since either can come first. Returns the event that ended it.
+function take_over( is_gump_end )
+  var id := next_id;
+  next_id += 1;
+  send_connect( id );
+  var arrived := 0;
+  var gump_end := 0;
+  var deadline := ReadMillisecondClock() + 20000;
+  while ( ReadMillisecondClock() < deadline && !( arrived && gump_end ) )
+    var ev := Wait_For_Event( 1 );
+    if ( !ev )
+      continue;
+    endif
+    if ( is_gump_end( ev ) )
+      gump_end := ev;
+    elseif ( ev.type == EVT_INIT && CInt( ev.id ) == id )
+      arrived := 1;
+    endif
+  endwhile
+  var res := gump_end;
+  if ( !arrived )
+    res := ret_error( $"client {id} never logged in" );
+  elseif ( !gump_end )
+    res := ret_error( "the script was never told its gump ended" );
+  else
+    // the old client is deleted on another thread; the server has to survive that
+    var alive := client_sync( clientcon, id );
+    if ( !alive )
+      res := alive;
+    endif
+  endif
+  var off := log_out( id );
+  if ( res && !off )
+    return off;
+  endif
+  return res;
+endfunction
+
+exported function reconnect_ends_event_gump( unused resmgr )
+  var id := log_in();
+  if ( !id )
+    return id;
+  endif
+  Clear_Event_Queue();
+  var res := DisplayDialogGump( chr, { "no_close" }, { "held" }, gumpid := GUMP_ID );
+  if ( !res || !waitForClient( id, { EVT_GUMP } ) )
+    log_out( id );
+    return ret_error( $"the gump never opened: {res}" );
+  endif
+
+  var ev := take_over( @( ev ) {
+    return ev.type == SYSEVENT_GUMP_RESPONSE;
+  } );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.source.serial != chr.serial )
+    return ret_error( $"wrong gump event source: {ev}" );
+  endif
+  if ( ev.response != 0 )
+    return ret_error( $"wrong gump event response: {ev}" );
+  endif
+  return 1;
+endfunction
+
+exported function reconnect_ends_blocking_gump( resmgr )
+  var id := log_in();
+  if ( !id )
+    return id;
+  endif
+  Clear_Event_Queue();
+  var args := struct{ parent := GetProcess(), chr := chr, gumpid := GUMP_ID };
+  var waiter := resmgr.Start_Script( ":TestClient:gumpwaiter.ecl", args );
+  if ( !waiter || !waitForClient( id, { EVT_GUMP } ) )
+    log_out( id );
+    return ret_error( $"the gump never opened: {waiter}" );
+  endif
+
+  var ev := take_over( @( ev ) {
+    return ev.?closed;
+  } );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.closed != 0 )
+    return ret_error( $"wrong gump response: {ev}" );
+  endif
+  return 1;
+endfunction
+
+// During the logout delay the old client outlives its connection. The script that opened the gump
+// dies after the takeover, and the old client is deleted after that: it must not reach for the
+// script any more.
+exported function reconnect_then_script_dies( resmgr )
+  var id := log_in();
+  if ( !id )
+    return id;
+  endif
+  Clear_Event_Queue();
+  var args := struct{ parent := GetProcess(), chr := chr, gumpid := GUMP_ID };
+  var waiter := resmgr.Start_Script( ":TestClient:gumpwaiter.ecl", args );
+  if ( !waiter || !waitForClient( id, { EVT_GUMP } ) )
+    log_out( id );
+    return ret_error( $"the gump never opened: {waiter}" );
+  endif
+
+  // the delay counts from the client's last packet, which the sync puts after this clock reading
+  var start := ReadMillisecondClock();
+  var res := client_sync( clientcon, id );
+  if ( !res )
+    log_out( id );
+    return res;
+  endif
+  SetObjProperty( chr, "#LogoffDelay", LOGOFF_DELAY );
+  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
+  res := die_after_takeover( waiter, start );
+  EraseObjProperty( chr, "#LogoffDelay" );
+  var off := log_out( next_id - 1 );
+  if ( res && !off )
+    return off;
+  endif
+  return res;
+endfunction
+
+function die_after_takeover( waiter, start )
+  var deadline := start + LOGOFF_DELAY * 1000;
+  while ( chr.connected && ReadMillisecondClock() < deadline )
+    sleepms( 50 );
+  endwhile
+  if ( chr.connected || !chr.logged_in )
+    return ret_error( "the character is not waiting out its logout delay" );
+  endif
+
+  var id := log_in();
+  if ( !id )
+    return id;
+  endif
+  if ( ReadMillisecondClock() >= deadline )
+    return ret_error( "the login took longer than the logout delay, so nothing was taken over" );
+  endif
+  waiter.kill();
+
+  // the old client is deleted once the delay is over, which its thread checks every two seconds
+  sleepms( deadline - ReadMillisecondClock() + 3000 );
+  return client_sync( clientcon, id );
+endfunction

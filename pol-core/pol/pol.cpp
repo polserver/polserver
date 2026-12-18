@@ -431,6 +431,7 @@ void char_select( Network::Client* client, PKTIN_5D* msg )
     // a client attached, disconnect it.
 
     chosen_char->client->gd->clear();
+    chosen_char->client->close_gumps();
     chosen_char->client->forceDisconnect();
     chosen_char->client->ready = false;
     chosen_char->client->msgtype_filter = networkManager.disconnected_filter.get();

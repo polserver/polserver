@@ -1,4 +1,8 @@
 -- POL100.3.0 --
+12-18-2026 Turley:
+    Fixed: server crash after a player with an open script gump logged in again while the old
+           connection was still attached, as during the logout delay. The gump now closes on that
+           login, and its script gets the response 0.
 12-17-2026 Ins:
     Fixed: logging in to a character whose old connection was still attached, as after a client
            lost its connection unnoticed, kept the character in its secure trade. The new client

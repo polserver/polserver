@@ -1,0 +1,8 @@
+use uo;
+
+// Seconds a character stays in the world after its client dropped. A test asks for a delay by
+// setting the property. Every other character logs off at once.
+program logofftest( chr )
+  var delay := GetObjProperty( chr, "#LogoffDelay" );
+  return delay ? delay : 0;
+endprogram
