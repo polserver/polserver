@@ -134,6 +134,91 @@ exported function erase_front_step( resmgn )
   return quit_design( 0 );
 endfunction
 
+// A client can name the z of the floor being edited instead of the z 0 the core
+// gave a tile on the front step row. The tile has to come out all the same, a
+// stair graphic included, since DeleteStairs does not look at z 0.
+exported function erase_front_step_floor_z( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  var before := house.house_parts.size();
+
+  foreach graphic in ( array{ CH_DIRT, CH_STAIR } )
+    house_add( 0, graphic, 0, HOUSE_STEP_Y );
+    ev := house_settle( 0 );
+    if ( !ev )
+      return ev;
+    endif
+    var res := expect_part( house, graphic, 0, HOUSE_STEP_Y, CH_PLANE_Z );
+    if ( !res )
+      return res;
+    endif
+
+    house_erase( 0, graphic, 0, HOUSE_STEP_Y, CH_PLANE_Z1 );
+    ev := wait_for_design( 0 );
+    if ( !ev )
+      return ev;
+    endif
+
+    res := expect_no_part( house, graphic, 0, HOUSE_STEP_Y );
+    if ( !res )
+      return res;
+    endif
+    res := expect_parts( house, before, $"0x{graphic:x} put on the step row and erased" );
+    if ( !res )
+      return res;
+    endif
+  endforeach
+
+  return quit_design( 0 );
+endfunction
+
+// A stair multi keeps the z of its floor on the front step row too, so erasing
+// its lowest step there still has to take the whole staircase.
+exported function erase_stair_on_front_step( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+
+  house_add_multi( 0, CH_STAIR_MIN, 0, HOUSE_STEP_Y );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  var res := expect_part( house, CH_STAIR, 0, HOUSE_STEP_Y, CH_PLANE_Z1 );
+  if ( !res )
+    return res;
+  endif
+
+  house_erase( 0, CH_STAIR, 0, HOUSE_STEP_Y, CH_PLANE_Z1 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  res := expect_no_part( house, CH_STAIR, 0, HOUSE_STEP_Y );
+  if ( !res )
+    return res;
+  endif
+  // one row further in, only the step of the house multi itself is left
+  res := expect_part( house, CH_STAIR, 0, HOUSE_STEP_Y - 1, 2 );
+  if ( !res )
+    return res;
+  endif
+
+  return quit_design( 0 );
+endfunction
+
 // Emptying a tile of the first storey does not leave a hole in the house: the
 // core paves it with a dirt tile again, so the design keeps the size it had.
 exported function erase_repaves_the_floor( resmgn )

@@ -819,9 +819,14 @@ void CustomHousesErase( Core::PKTBI_D7* msg )
     return;
   }
 
+  // CustomHousesAdd stores tiles on the front step row at z 0, but the client can send the z of the
+  // current floor. Stair multis and roofs keep their own z there, so a miss falls through.
+  const bool erased_front_step = realy == house->WorkingDesign.height - 1 &&
+                                 house->WorkingDesign.EraseGraphicAt( graphic, x, y, 0 );
+
   // check if not deleting a stairs piece (if we are, DeleteStairs will do it)
   // check z == 0 to make sure all exterior stairs are deleted with EraseGraphicAt
-  if ( z == 0 || !house->WorkingDesign.DeleteStairs( graphic, x, y, z ) )
+  if ( !erased_front_step && ( z == 0 || !house->WorkingDesign.DeleteStairs( graphic, x, y, z ) ) )
   {
     house->WorkingDesign.EraseGraphicAt( graphic, x, y, z );
     // maybe replace empty ground floor with dirt tile
