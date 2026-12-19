@@ -62,6 +62,12 @@ const CH_STAIR_MIN := 0x1DB0;
 const CH_STAIR_MAX := 0x1DF3;
 const CH_STAIR_PARTS := 10;
 const CH_STAIR := 0x751;
+// the light stone stairs climbing the other ways, and two of the crystal ones
+const CH_STAIR_WEST := 0x752;
+const CH_STAIR_SOUTH := 0x753;
+const CH_STAIR_EAST := 0x754;
+const CH_CRYSTAL_NORTH := 0x35D4;
+const CH_CRYSTAL_WEST := 0x35D3;
 // a multi that is not one of them, and does exist - the range check has to
 // answer before anything looks the multi up
 const CH_NOT_A_STAIR := 0x6C;

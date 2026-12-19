@@ -12,6 +12,7 @@
 #include <iosfwd>   // for testprint()
 #include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,7 @@ namespace Multi
 #define TELEPORTER_END 0x1828
 
 class UHouse;
+enum class StairDir;
 
 enum
 {
@@ -144,8 +146,8 @@ public:
 
   // assumes x,y already added with xoff and yoff
   inline bool ValidLocation( u32 xidx, u32 yidx ) { return !( xidx >= width || yidx >= height ); }
-  static bool IsStair( u16 id, int& dir );
-  static bool IsStairBlock( u16 id );
+  static std::optional<StairDir> stair_direction( u16 id );
+  static bool is_stair_block( u16 id );
 
   u32 height, width;  // total sizes including front steps
   s32 xoff, yoff;     // offsets from center west-most and north-most indicies are 0

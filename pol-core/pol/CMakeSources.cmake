@@ -237,6 +237,7 @@ set (pol_sources  # sorted !
   multi/customhousehelp.cpp
   multi/customhouses.cpp
   multi/customhouses.h
+  multi/customhousestairs.h
   multi/house.cpp
   multi/house.h
   multi/multi.h
@@ -407,6 +408,7 @@ set (pol_sources  # sorted !
   testing/testboat.cpp
   testing/testclamp.cpp
   testing/testcombat.cpp
+  testing/testcustomhouse.cpp
   testing/testcfgfile.cpp
   testing/testclibmisc.cpp
   testing/testclibutil.cpp

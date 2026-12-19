@@ -302,6 +302,83 @@ exported function erase_takes_the_whole_stair( resmgn )
   return quit_design( 0 );
 endfunction
 
+// The way a stair climbs is read off its graphic. The light stone ones are four
+// graphics in a row, the crystal ones are not in the order of their directions.
+exported function erase_stair_west( resmgn )
+  return erase_stair_run( resmgn, CH_STAIR_WEST, -1, 0 );
+endfunction
+
+exported function erase_stair_south( resmgn )
+  return erase_stair_run( resmgn, CH_STAIR_SOUTH, 0, 1 );
+endfunction
+
+exported function erase_stair_east( resmgn )
+  return erase_stair_run( resmgn, CH_STAIR_EAST, 1, 0 );
+endfunction
+
+exported function erase_stair_crystal_north( resmgn )
+  return erase_stair_run( resmgn, CH_CRYSTAL_NORTH, 0, -1 );
+endfunction
+
+exported function erase_stair_crystal_west( resmgn )
+  return erase_stair_run( resmgn, CH_CRYSTAL_WEST, -1, 0 );
+endfunction
+
+// Lays a staircase of four steps climbing by xinc, yinc across the room, with a
+// wall behind its lowest step, and erases that step. The whole staircase has to
+// go. The wall is where a staircase climbing the other way would have been.
+function erase_stair_run( resmgn, graphic, xinc, yinc )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+
+  // a script can stack parts at any z, which the add command cannot
+  var res := house.addhousepart( CH_FOUNDATION, -2 * xinc, -2 * yinc, CH_PLANE_Z1 );
+  if ( !res )
+    return ret_error( $"could not place the wall: {res}" );
+  endif
+  for i := 0 to 3
+    for j := 0 to i
+      res := house.addhousepart( graphic, ( i - 1 ) * xinc, ( i - 1 ) * yinc, CH_PLANE_Z1 + 5 * j );
+      if ( !res )
+        return ret_error( $"could not place step {i}: {res}" );
+      endif
+    endfor
+  endfor
+  drain_events();
+
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  // the tool turns components into parts, so only the stair is counted from here
+  var before := house.house_parts.size();
+
+  house_erase( 0, graphic, -xinc, -yinc, CH_PLANE_Z1 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  for i := 0 to 3
+    res := expect_no_part( house, graphic, ( i - 1 ) * xinc, ( i - 1 ) * yinc );
+    if ( !res )
+      return res;
+    endif
+  endfor
+  res := expect_part( house, CH_FOUNDATION, -2 * xinc, -2 * yinc, CH_PLANE_Z1 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_parts( house, before - CH_STAIR_PARTS, "a staircase erased" );
+  if ( !res )
+    return res;
+  endif
+
+  return quit_design( 0 );
+endfunction
+
 // An erase names a graphic as well as a place, and the wrong graphic finds
 // nothing to take away. The command is not refused for it - the design goes
 // back to the client and the revision moves on all the same.
