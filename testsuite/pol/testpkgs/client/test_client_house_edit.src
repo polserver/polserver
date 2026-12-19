@@ -715,10 +715,8 @@ exported function house_revert_drops_edits( resmgn )
   return quit_design( 0 );
 endfunction
 
-// A multiid inside the stair range that the shard has no multi for adds nothing.
-// The range check passes it on and the lookup finds nothing, which is the whole
-// path: most of 0x1DB0..0x1DF3 is unused on a stock installation, so any client
-// with the editor open can name one.
+// A staircase the editor offers but the shard has no multi for adds nothing. The
+// command is accepted, so the revision moves on, and the lookup finds nothing.
 //
 // Neither this nor the case below is answered with a design - the command only
 // moves the revision on - so both settle with a synch rather than waiting for one.
@@ -733,12 +731,18 @@ exported function house_add_multi_unknown_id( resmgn )
   endif
   var before := house.house_parts.size();
 
-  // in range, and the test data only defines the first of the range
-  house_add_multi( 0, CH_STAIR_MIN + 1, 0, 2 );
+  var revision := CInt( ev.revision );
+
+  // the test data only defines the first staircase
+  house_add_multi( 0, CH_STAIR_MAX, 0, 2 );
 
   ev := house_settle( 0 );
   if ( !ev )
     return ev;
+  endif
+  var got := CInt( ev.revision );
+  if ( got != revision + 1 )
+    return ret_error( $"the last staircase left the revision at {got}, wanted {revision + 1}" );
   endif
 
   var res := expect_parts( house, before, "an unknown stair multiid" );

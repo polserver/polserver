@@ -10,6 +10,11 @@ namespace Pol::Testing
 {
 namespace
 {
+static_assert( Multi::is_stair_multi( 0x1DB0 ), "the first staircase" );
+static_assert( Multi::is_stair_multi( 0x1DFB ), "the last staircase" );
+static_assert( !Multi::is_stair_multi( 0x1DAF ) && !Multi::is_stair_multi( 0x1DFC ) );
+static_assert( !Multi::is_stair_multi( 0 ), "0 marks a missing staircase" );
+
 // The way the stair climbs: North, West, South or East, or "-" for a graphic that is no stair.
 std::string stair_direction( u16 graphic )
 {

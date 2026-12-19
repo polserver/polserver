@@ -55,11 +55,11 @@ const CH_PLANE_Z2 := 27;
 const CH_PLANE_Z3 := 47;
 const CH_PLANE_Z4 := 67;
 
-// the stair multiids the editor accepts, see STAIR_MULTIID_MIN/MAX. Only the
+// the stair multiids the editor accepts, see is_stair_multi. Only the
 // first of them is in the generated test data, as a ten tile pyramid of 0x751
 // climbing north over four tiles.
 const CH_STAIR_MIN := 0x1DB0;
-const CH_STAIR_MAX := 0x1DF3;
+const CH_STAIR_MAX := 0x1DFB;
 const CH_STAIR_PARTS := 10;
 const CH_STAIR := 0x751;
 // the light stone stairs climbing the other ways, and two of the crystal ones

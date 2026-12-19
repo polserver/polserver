@@ -48,6 +48,7 @@
 #include "pol/item/itemdesc.h"
 #include "pol/mkscrobj.h"
 #include "pol/mobile/charactr.h"
+#include "pol/multi/customhousestairs.h"
 #include "pol/multi/house.h"
 #include "pol/multi/multidef.h"
 #include "pol/network/cgdata.h"
@@ -797,7 +798,7 @@ void CustomHousesAddMulti( Core::PKTBI_D7* msg )
   s8 z = CustomHouseDesign::custom_house_z_xlate_table[house->editing_floor_num];
 
   // only allow stairs IDs
-  if ( itemID < STAIR_MULTIID_MIN || itemID > STAIR_MULTIID_MAX )
+  if ( !is_stair_multi( itemID ) )
   {
     Mobile::Character* chr = Core::find_character( serial );
     if ( chr != nullptr && chr->client != nullptr )
