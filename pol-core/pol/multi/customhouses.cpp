@@ -1239,13 +1239,11 @@ void UHouse::CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool s
 {
   ItemList itemlist = get_working_design_items( this );
 
+  CurrentDesign.FillComponents( this );
   if ( drop_changes )
     WorkingDesign = CurrentDesign;
   else
-  {
-    CurrentDesign.FillComponents( this );
     WorkingDesign.FillComponents( this, false );  // keep in sync
-  }
   revision++;
   std::vector<u8> newvec;
   WorkingCompressed.swap( newvec );
