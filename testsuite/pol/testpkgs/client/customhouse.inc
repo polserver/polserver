@@ -69,15 +69,19 @@ const CH_NOT_A_STAIR := 0x6C;
 // what an emptied ground floor tile is paved with again, see ReplaceDirtFloor
 const CH_DIRT := 0x31F4;
 
-// a roof shingle, the marker for everything that has to be a non-floor tile:
-// AddOrReplace only replaces like with like, and Plib::tileheight decides which
-// is which. It is part of the house multi at x 1 and nowhere else.
+// a roof shingle, which AddOrReplace tells from floors and walls by its tiledata
+// roof flag. It is part of the house multi at x 1 and nowhere else.
 const CH_ROOF := 0x5C2;
+// the roof the house multi has over the middle of the room, on the second storey
+const CH_HOUSE_ROOF := 0x5C4;
 
 // a wall of the house multi, on the west side of the foundation
 const CH_FOUNDATION := 0x64;
 const CH_FOUNDATION_X := -3;
 const CH_FOUNDATION_Y := 0;
+
+// another wall, to replace the one above with
+const CH_WALL := 0x63;
 
 // a floor board of the house multi, in the middle of the room and alone on its
 // plane there

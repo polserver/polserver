@@ -282,6 +282,219 @@ exported function house_roof_clamps_z( resmgn )
   return quit_design( 0 );
 endfunction
 
+// The lowest roof of the second storey sits at z 24, on the same design plane as
+// the walls of the first. The client draws both, so neither may replace the
+// other, whichever of them is placed first.
+exported function house_roof_keeps_wall( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  var before := house.house_parts.size();
+
+  // the wall first at x 0, the roof first at x -1
+  house_add( 0, CH_FOUNDATION, 0, 0 );
+  house_select_floor( 0, 2 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 0, -3 );
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, -1, 0, -3 );
+  house_select_floor( 0, 1 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  house_add( 0, CH_FOUNDATION, -1, 0 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  var res;
+  for x := -1 to 0
+    res := expect_part( house, CH_FOUNDATION, x, 0, CH_PLANE_Z1 );
+    if ( !res )
+      return res;
+    endif
+    res := expect_part( house, CH_ROOF, x, 0, CH_PLANE_Z2 - 3 );
+    if ( !res )
+      return res;
+    endif
+  endfor
+  // the new roofs took the place of the two the house had there on that storey
+  res := expect_parts( house, before + 2, "two walls under two roofs" );
+  if ( !res )
+    return res;
+  endif
+
+  return quit_design( 0 );
+endfunction
+
+// The lowest roof of the second storey shares a design plane with the roofs of
+// the first, and neither replaces the other. A roof of the same storey is
+// replaced even when the two sit on different planes.
+exported function house_roof_per_storey( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+
+  // the lower roof first at x 0, the upper one first at x -1
+  house_roof( 0, CH_SELECT_ROOF, CH_HOUSE_ROOF, 0, 0, 12 );
+  house_select_floor( 0, 2 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 0, -3 );
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, -1, 0, -3 );
+  // z 27 and then z 24, which are the second plane and the first
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, -2, 0, 0 );
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, -2, 0, -3 );
+  house_select_floor( 0, 1 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  house_roof( 0, CH_SELECT_ROOF, CH_HOUSE_ROOF, -1, 0, 12 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  var res;
+  for x := -1 to 0
+    res := expect_part( house, CH_HOUSE_ROOF, x, 0, CH_PLANE_Z1 + 12 );
+    if ( !res )
+      return res;
+    endif
+    res := expect_part( house, CH_ROOF, x, 0, CH_PLANE_Z2 - 3 );
+    if ( !res )
+      return res;
+    endif
+  endfor
+  res := expect_part( house, CH_ROOF, -2, 0, CH_PLANE_Z2 - 3 );
+  if ( !res )
+    return res;
+  endif
+
+  // the highest roof there is, which the next one of that storey replaces
+  house_select_floor( 0, 4 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 1, 12 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_part( house, CH_ROOF, 0, 1, CH_PLANE_Z4 + 12 );
+  if ( !res )
+    return res;
+  endif
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 1, -3 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_part( house, CH_ROOF, 0, 1, CH_PLANE_Z4 - 3 );
+  if ( !res )
+    return res;
+  endif
+
+  return quit_design( 0 );
+endfunction
+
+// Two roofs of one graphic can share a tile and a design plane, so a removal has
+// to go by the z it names.
+exported function house_roof_remove_by_z( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 0, 12 );
+  house_select_floor( 0, 2 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 0, -3 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  house_roof( 0, CH_DELETE_ROOF, CH_ROOF, 0, 0, CH_PLANE_Z2 - 3 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  var res := expect_part( house, CH_ROOF, 0, 0, CH_PLANE_Z1 + 12 );
+  if ( !res )
+    return res;
+  endif
+
+  return quit_design( 0 );
+endfunction
+
+// A roof still replaces the roof of its storey, and a wall the wall, with the
+// other one standing on the same tile.
+exported function house_replaces_like_with_like( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  var before := house.house_parts.size();
+
+  house_add( 0, CH_FOUNDATION, 0, 0 );
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 0, 3 );
+  house_roof( 0, CH_SELECT_ROOF, CH_ROOF, 0, 0, 6 );
+  house_add( 0, CH_WALL, 0, 0 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  var res := expect_part( house, CH_ROOF, 0, 0, CH_PLANE_Z1 + 6 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_part( house, CH_WALL, 0, 0, CH_PLANE_Z1 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_no_part( house, CH_FOUNDATION, 0, 0 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_parts( house, before + 2, "a wall and a roof each placed twice" );
+  if ( !res )
+    return res;
+  endif
+
+  return quit_design( 0 );
+endfunction
+
 // Removing a roof takes the tile out and moves the revision on; asking for one
 // that is not there answers with the design instead, leaving the revision alone.
 exported function house_roof_remove( resmgn )

@@ -21,6 +21,7 @@
 
 #include "pol/multi/customhouses.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <ranges>
 #include <stdlib.h>
@@ -39,6 +40,7 @@
 #include "clib/streamsaver.h"
 #include "plib/clidata.h"
 #include "plib/systemstate.h"
+#include "plib/ustruct.h"
 
 #include "pol/core.h"
 #include "pol/globals/uvars.h"
@@ -154,35 +156,52 @@ void CustomHouseDesign::Add( const CUSTOM_HOUSE_ELEMENT& elem )
 }
 
 // fixme: low walls not being replaced
-// Replaces an existing object depending on the 2 tile heights
+// Replaces an existing object of the same kind on the same floor: roof, floor tile (height 0) or
+// anything else.
 void CustomHouseDesign::AddOrReplace( const CUSTOM_HOUSE_ELEMENT& elem )
 {
-  int floor_num = z_to_custom_house_table( elem.z );
-  if ( floor_num == -1 )
+  const int plane = z_to_custom_house_table( elem.z );
+  if ( plane == -1 )
     return;
-  char adding_height = Plib::tileheight( elem.graphic );
 
-  u32 xidx = elem.xoffset + xoff;
-  u32 yidx = elem.yoffset + yoff;
+  const u32 xidx = elem.xoffset + xoff;
+  const u32 yidx = elem.yoffset + yoff;
   if ( !ValidLocation( xidx, yidx ) )
     return;
-  HouseFloorZColumn* column = &Elements[floor_num].data.at( xidx ).at( yidx );
-  for ( HouseFloorZColumn::iterator itr = column->begin(), itrend = column->end(); itr != itrend;
-        ++itr )
+
+  auto is_roof = []( const CUSTOM_HOUSE_ELEMENT& e )
+  { return ( Plib::tile_uoflags( e.graphic ) & Plib::USTRUCT_TILE::FLAG_ROOF ) != 0; };
+  auto is_floor_tile = []( const CUSTOM_HOUSE_ELEMENT& e )
+  { return Plib::tileheight( e.graphic ) == 0; };
+  // A roof sits between 3 below and 12 above the z of its floor, so the lowest one is on the plane
+  // of the floor beneath. Capped below plane 5, because floor 4 is the highest to build on.
+  auto roof_floor = []( const CUSTOM_HOUSE_ELEMENT& e )
+  { return z_to_custom_house_table( std::min( e.z + 3, custom_house_z_xlate_table[5] - 1 ) ); };
+
+  auto replace_in_plane = [&]( int floor_num, auto&& same_kind )
   {
-    char existing_height = Plib::tileheight( itr->graphic );
+    HouseFloorZColumn& column = Elements[floor_num].data.at( xidx ).at( yidx );
+    auto itr = std::ranges::find_if( column, same_kind );
+    if ( itr == column.end() )
+      return false;
+    column.erase( itr );
+    floor_sizes[floor_num]--;
+    return true;
+  };
 
-    if ( ( ( existing_height == 0 ) && ( adding_height == 0 ) ) ||  // replace floor with floor
-         ( ( existing_height != 0 ) && ( adding_height != 0 ) ) )   // or nonfloor with nonfloor
-
-    {
-      column->erase( itr );
-      floor_sizes[floor_num]--;
-      Add( elem );
-      return;
-    }
+  if ( is_roof( elem ) )
+  {
+    const int floor = roof_floor( elem );
+    auto same_roof = [&]( const CUSTOM_HOUSE_ELEMENT& e )
+    { return is_roof( e ) && roof_floor( e ) == floor; };
+    if ( !replace_in_plane( floor, same_roof ) && floor > 0 )
+      replace_in_plane( floor - 1, same_roof );
   }
-  // no replacement, just add
+  else
+  {
+    replace_in_plane( plane, [&]( const CUSTOM_HOUSE_ELEMENT& e )
+                      { return !is_roof( e ) && is_floor_tile( e ) == is_floor_tile( elem ); } );
+  }
   Add( elem );
 }
 
@@ -223,18 +242,18 @@ bool CustomHouseDesign::EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u
   u32 yidx = yoffset + yoff;
   if ( !ValidLocation( xidx, yidx ) )
     return false;
-  HouseFloorZColumn* column = &Elements[floor_num].data.at( xidx ).at( yidx );
-  for ( HouseFloorZColumn::iterator itr = column->begin(), itrend = column->end(); itr != itrend;
-        ++itr )
-  {
-    if ( itr->graphic == graphic )
-    {
-      column->erase( itr );
-      floor_sizes[floor_num]--;
-      return true;
-    }
-  }
-  return false;
+  HouseFloorZColumn& column = Elements[floor_num].data.at( xidx ).at( yidx );
+  // Two roofs of one graphic can share a plane, so an exact z wins. Otherwise any z on the plane
+  // will do, because a client can send the z of the floor instead of the z of the tile.
+  auto itr = std::ranges::find_if(
+      column, [&]( const CUSTOM_HOUSE_ELEMENT& e ) { return e.graphic == graphic && e.z == z; } );
+  if ( itr == column.end() )
+    itr = std::ranges::find( column, graphic, &CUSTOM_HOUSE_ELEMENT::graphic );
+  if ( itr == column.end() )
+    return false;
+  column.erase( itr );
+  floor_sizes[floor_num]--;
+  return true;
 }
 
 void CustomHouseDesign::ReplaceDirtFloor( s32 xoffset, s32 yoffset )
