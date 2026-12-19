@@ -2,9 +2,31 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-18-2026</datemodified>
+		<datemodified>12-19-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-19-2026</date>
+			<author>Turley:</author>
+			<change type="Fixed">custom house tiles on the front step row could not be deleted with ClassicUO or TazUO.<br/>
+They came back after a sync or commit.</change>
+			<change type="Fixed">placing a custom house roof tile over a wall removed the wall, and placing a wall under<br/>
+a roof removed the roof.</change>
+			<change type="Fixed">placing the lowest custom house roof of one floor removed the roof of the floor below.</change>
+			<change type="Fixed">deleting a crystal, shadow or gargish staircase in a custom house could remove walls next<br/>
+to it, or only a single step. Gothic and board and batten ones lost only a single step.</change>
+			<change type="Fixed">closing the house editor between the commit and house.acceptcommit() duplicated the doors<br/>
+and teleporters, or removed them if the commit was refused.</change>
+			<change type="Fixed">a door or teleporter placed in a custom house between the commit and<br/>
+house.acceptcommit() stayed a plain tile.</change>
+			<change type="Fixed">house.cancelediting() with drop_changes turned the doors and teleporters of the house<br/>
+into plain tiles.</change>
+			<change type="Fixed">house.erasehousepart() did not raise the revision of the house, so a client could keep<br/>
+showing the erased part.</change>
+			<change type="Fixed">jungle and shadowguard staircases could not be placed in a custom house.</change>
+			<change type="Changed">house.addhousepart(), house.erasehousepart() and house.set_multiid() return an error<br/>
+while a commit waits for house.acceptcommit().</change>
+		</entry>
 		<entry>
 			<date>12-18-2026</date>
 			<author>Turley:</author>

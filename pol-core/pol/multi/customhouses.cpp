@@ -21,6 +21,7 @@
 
 #include "pol/multi/customhouses.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <ranges>
 #include <stdlib.h>
@@ -39,6 +40,7 @@
 #include "clib/streamsaver.h"
 #include "plib/clidata.h"
 #include "plib/systemstate.h"
+#include "plib/ustruct.h"
 
 #include "pol/core.h"
 #include "pol/globals/uvars.h"
@@ -46,6 +48,7 @@
 #include "pol/item/itemdesc.h"
 #include "pol/mkscrobj.h"
 #include "pol/mobile/charactr.h"
+#include "pol/multi/customhousestairs.h"
 #include "pol/multi/house.h"
 #include "pol/multi/multidef.h"
 #include "pol/network/cgdata.h"
@@ -154,35 +157,52 @@ void CustomHouseDesign::Add( const CUSTOM_HOUSE_ELEMENT& elem )
 }
 
 // fixme: low walls not being replaced
-// Replaces an existing object depending on the 2 tile heights
+// Replaces an existing object of the same kind on the same floor: roof, floor tile (height 0) or
+// anything else.
 void CustomHouseDesign::AddOrReplace( const CUSTOM_HOUSE_ELEMENT& elem )
 {
-  int floor_num = z_to_custom_house_table( elem.z );
-  if ( floor_num == -1 )
+  const int plane = z_to_custom_house_table( elem.z );
+  if ( plane == -1 )
     return;
-  char adding_height = Plib::tileheight( elem.graphic );
 
-  u32 xidx = elem.xoffset + xoff;
-  u32 yidx = elem.yoffset + yoff;
+  const u32 xidx = elem.xoffset + xoff;
+  const u32 yidx = elem.yoffset + yoff;
   if ( !ValidLocation( xidx, yidx ) )
     return;
-  HouseFloorZColumn* column = &Elements[floor_num].data.at( xidx ).at( yidx );
-  for ( HouseFloorZColumn::iterator itr = column->begin(), itrend = column->end(); itr != itrend;
-        ++itr )
+
+  auto is_roof = []( const CUSTOM_HOUSE_ELEMENT& e )
+  { return ( Plib::tile_uoflags( e.graphic ) & Plib::USTRUCT_TILE::FLAG_ROOF ) != 0; };
+  auto is_floor_tile = []( const CUSTOM_HOUSE_ELEMENT& e )
+  { return Plib::tileheight( e.graphic ) == 0; };
+  // A roof sits between 3 below and 12 above the z of its floor, so the lowest one is on the plane
+  // of the floor beneath. Capped below plane 5, because floor 4 is the highest to build on.
+  auto roof_floor = []( const CUSTOM_HOUSE_ELEMENT& e )
+  { return z_to_custom_house_table( std::min( e.z + 3, custom_house_z_xlate_table[5] - 1 ) ); };
+
+  auto replace_in_plane = [&]( int floor_num, auto&& same_kind )
   {
-    char existing_height = Plib::tileheight( itr->graphic );
+    HouseFloorZColumn& column = Elements[floor_num].data.at( xidx ).at( yidx );
+    auto itr = std::ranges::find_if( column, same_kind );
+    if ( itr == column.end() )
+      return false;
+    column.erase( itr );
+    floor_sizes[floor_num]--;
+    return true;
+  };
 
-    if ( ( ( existing_height == 0 ) && ( adding_height == 0 ) ) ||  // replace floor with floor
-         ( ( existing_height != 0 ) && ( adding_height != 0 ) ) )   // or nonfloor with nonfloor
-
-    {
-      column->erase( itr );
-      floor_sizes[floor_num]--;
-      Add( elem );
-      return;
-    }
+  if ( is_roof( elem ) )
+  {
+    const int floor = roof_floor( elem );
+    auto same_roof = [&]( const CUSTOM_HOUSE_ELEMENT& e )
+    { return is_roof( e ) && roof_floor( e ) == floor; };
+    if ( !replace_in_plane( floor, same_roof ) && floor > 0 )
+      replace_in_plane( floor - 1, same_roof );
   }
-  // no replacement, just add
+  else
+  {
+    replace_in_plane( plane, [&]( const CUSTOM_HOUSE_ELEMENT& e )
+                      { return !is_roof( e ) && is_floor_tile( e ) == is_floor_tile( elem ); } );
+  }
   Add( elem );
 }
 
@@ -223,18 +243,18 @@ bool CustomHouseDesign::EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u
   u32 yidx = yoffset + yoff;
   if ( !ValidLocation( xidx, yidx ) )
     return false;
-  HouseFloorZColumn* column = &Elements[floor_num].data.at( xidx ).at( yidx );
-  for ( HouseFloorZColumn::iterator itr = column->begin(), itrend = column->end(); itr != itrend;
-        ++itr )
-  {
-    if ( itr->graphic == graphic )
-    {
-      column->erase( itr );
-      floor_sizes[floor_num]--;
-      return true;
-    }
-  }
-  return false;
+  HouseFloorZColumn& column = Elements[floor_num].data.at( xidx ).at( yidx );
+  // Two roofs of one graphic can share a plane, so an exact z wins. Otherwise any z on the plane
+  // will do, because a client can send the z of the floor instead of the z of the tile.
+  auto itr = std::ranges::find_if(
+      column, [&]( const CUSTOM_HOUSE_ELEMENT& e ) { return e.graphic == graphic && e.z == z; } );
+  if ( itr == column.end() )
+    itr = std::ranges::find( column, graphic, &CUSTOM_HOUSE_ELEMENT::graphic );
+  if ( itr == column.end() )
+    return false;
+  column.erase( itr );
+  floor_sizes[floor_num]--;
+  return true;
 }
 
 void CustomHouseDesign::ReplaceDirtFloor( s32 xoffset, s32 yoffset )
@@ -778,7 +798,7 @@ void CustomHousesAddMulti( Core::PKTBI_D7* msg )
   s8 z = CustomHouseDesign::custom_house_z_xlate_table[house->editing_floor_num];
 
   // only allow stairs IDs
-  if ( itemID < STAIR_MULTIID_MIN || itemID > STAIR_MULTIID_MAX )
+  if ( !is_stair_multi( itemID ) )
   {
     Mobile::Character* chr = Core::find_character( serial );
     if ( chr != nullptr && chr->client != nullptr )
@@ -819,9 +839,14 @@ void CustomHousesErase( Core::PKTBI_D7* msg )
     return;
   }
 
+  // CustomHousesAdd stores tiles on the front step row at z 0, but the client can send the z of the
+  // current floor. Stair multis and roofs keep their own z there, so a miss falls through.
+  const bool erased_front_step = realy == house->WorkingDesign.height - 1 &&
+                                 house->WorkingDesign.EraseGraphicAt( graphic, x, y, 0 );
+
   // check if not deleting a stairs piece (if we are, DeleteStairs will do it)
   // check z == 0 to make sure all exterior stairs are deleted with EraseGraphicAt
-  if ( z == 0 || !house->WorkingDesign.DeleteStairs( graphic, x, y, z ) )
+  if ( !erased_front_step && ( z == 0 || !house->WorkingDesign.DeleteStairs( graphic, x, y, z ) ) )
   {
     house->WorkingDesign.EraseGraphicAt( graphic, x, y, z );
     // maybe replace empty ground floor with dirt tile
@@ -840,6 +865,17 @@ void CustomHousesErase( Core::PKTBI_D7* msg )
     CustomHousesSendFull( house, chr->client, HOUSE_DESIGN_WORKING );
 }
 
+namespace
+{
+// For replacing the whole design while a commit waits: the doors and teleporters that commit has
+// put into the world belong to the old design.
+void drop_committed_components( UHouse* house )
+{
+  if ( house->IsWaitingForAccept() )
+    house->WorkingDesign.ClearComponents( house );
+}
+}  // namespace
+
 void CustomHousesClear( Core::PKTBI_D7* msg )
 {
   u32 serial = cfBEu32( msg->serial );
@@ -848,6 +884,7 @@ void CustomHousesClear( Core::PKTBI_D7* msg )
   if ( house == nullptr )
     return;
 
+  drop_committed_components( house );
   house->WorkingDesign.Clear();
 
   // invalidate stored packet
@@ -887,6 +924,8 @@ void CustomHousesCommit( Core::PKTBI_D7* msg )
 
   // remove dynamic bits (teleporters, doors)
   house->WorkingDesign.FillComponents( house );
+  std::vector<u8> newvec;
+  house->WorkingCompressed.swap( newvec );
 
   // call a script to do post processing (calc cost, yes/no confirm, consume cost, link teleporters)
   Core::ScriptDef sd;
@@ -954,7 +993,10 @@ void CustomHousesRestore( Core::PKTBI_D7* msg )
     return;
 
   if ( !house->BackupDesign.IsEmpty() )
+  {
+    drop_committed_components( house );
     house->WorkingDesign = house->BackupDesign;
+  }
 
   std::vector<u8> newvec;
   house->WorkingCompressed.swap( newvec );
@@ -980,6 +1022,7 @@ void CustomHousesRevert( Core::PKTBI_D7* msg )
   if ( house == nullptr )
     return;
 
+  drop_committed_components( house );
   house->WorkingDesign = house->CurrentDesign;
   std::vector<u8> newvec;
   house->WorkingCompressed.swap( newvec );
@@ -1212,14 +1255,24 @@ void UHouse::CustomHouseSetInitialState()
 
 void UHouse::CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool send_pkts )
 {
+  // a commit has already put its doors and teleporters into the world
+  if ( waiting_for_accept && drop_changes )
+  {
+    WorkingDesign.ClearComponents( this );
+    waiting_for_accept = false;
+  }
+
   ItemList itemlist = get_working_design_items( this );
 
-  if ( drop_changes )
-    WorkingDesign = CurrentDesign;
-  else
+  // While a commit waits, its components stay and the designs are left alone: the script may have
+  // set them up already, and AcceptHouseCommit settles both designs.
+  if ( !waiting_for_accept )
   {
     CurrentDesign.FillComponents( this );
-    WorkingDesign.FillComponents( this, false );  // keep in sync
+    if ( drop_changes )
+      WorkingDesign = CurrentDesign;
+    else
+      WorkingDesign.FillComponents( this, false );  // keep in sync
   }
   revision++;
   std::vector<u8> newvec;

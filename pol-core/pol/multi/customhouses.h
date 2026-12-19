@@ -12,6 +12,7 @@
 #include <iosfwd>   // for testprint()
 #include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -51,13 +52,12 @@ struct PKTBI_D7;
 namespace Multi
 {
 #define CUSTOM_HOUSE_NUM_PLANES 6
-#define STAIR_MULTIID_MIN 0x1DB0
-#define STAIR_MULTIID_MAX 0x1DF3
 #define DIRTY_TILE 0x31F4
 #define TELEPORTER_START 0x181D
 #define TELEPORTER_END 0x1828
 
 class UHouse;
+enum class StairDir;
 
 enum
 {
@@ -144,8 +144,8 @@ public:
 
   // assumes x,y already added with xoff and yoff
   inline bool ValidLocation( u32 xidx, u32 yidx ) { return !( xidx >= width || yidx >= height ); }
-  static bool IsStair( u16 id, int& dir );
-  static bool IsStairBlock( u16 id );
+  static std::optional<StairDir> stair_direction( u16 id );
+  static bool is_stair_block( u16 id );
 
   u32 height, width;  // total sizes including front steps
   s32 xoff, yoff;     // offsets from center west-most and north-most indicies are 0

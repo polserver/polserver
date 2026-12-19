@@ -4,7 +4,7 @@
 <ESCRIPT>
 <fileheader name="POL Script Types">
   <desc>This is a list of all the different script types used in the POL system. Some only pertain to specific objects, and/or specifc events, as described.</desc>
-  <datemodified>2025-11-17</datemodified>
+  <datemodified>2026-12-18</datemodified>
 </fileheader>
 
 
@@ -1513,7 +1513,8 @@ endprogram</example>
         and adding a signhanger/sign if you didnt added it during multifoundation buildup.</explain>
     <explain>Doors and Teleporters are added to house components as normal items
         before this script is called, without any special treatment so dont forget to add
-        scripts/itemdesc entries</explain>
+        scripts/itemdesc entries. The ones the client places while this script runs are added
+        by house.acceptcommit(chr,1).</explain>
     <explain>The core does not perform any validity checks on the elements, it's up to the script
         ensure that all house elements and components are valid graphics/objtypes.</explain>
     <explain>To get the current list of house parts use house.house_parts</explain>

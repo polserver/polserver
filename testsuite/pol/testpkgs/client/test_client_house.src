@@ -262,3 +262,40 @@ exported function house_plane_too_large( resmgn )
 
   return quit_design( 0 );
 endfunction
+
+// A client keeps the design it has until it hears of a newer revision, so a
+// script that adds or erases a part has to move the revision on.
+exported function house_part_moves_revision( resmgn )
+  var started := house_start( resmgn );
+  if ( !started )
+    return started;
+  endif
+  drain_events();
+
+  var res := house.addhousepart( CH_ROOF, 0, 0, CH_PLANE_Z1 + 3 );
+  if ( !res )
+    return ret_error( $"addhousepart refused: {res}" );
+  endif
+  var ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  var revision := CInt( ev.revision );
+
+  res := house.erasehousepart( CH_ROOF, 0, 0, CH_PLANE_Z1 + 3 );
+  if ( !res )
+    return ret_error( $"erasehousepart refused: {res}" );
+  endif
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  if ( design_tiles_at( ev, CH_ROOF, 0, 0 ).size() )
+    return ret_error( "the design after an erase still holds the part" );
+  endif
+  var got := CInt( ev.revision );
+  if ( got != revision + 1 )
+    return ret_error( $"an erased part left the house at revision {got}, wanted {revision + 1}" );
+  endif
+  return 1;
+endfunction

@@ -55,13 +55,19 @@ const CH_PLANE_Z2 := 27;
 const CH_PLANE_Z3 := 47;
 const CH_PLANE_Z4 := 67;
 
-// the stair multiids the editor accepts, see STAIR_MULTIID_MIN/MAX. Only the
+// the stair multiids the editor accepts, see is_stair_multi. Only the
 // first of them is in the generated test data, as a ten tile pyramid of 0x751
 // climbing north over four tiles.
 const CH_STAIR_MIN := 0x1DB0;
-const CH_STAIR_MAX := 0x1DF3;
+const CH_STAIR_MAX := 0x1DFB;
 const CH_STAIR_PARTS := 10;
 const CH_STAIR := 0x751;
+// the light stone stairs climbing the other ways, and two of the crystal ones
+const CH_STAIR_WEST := 0x752;
+const CH_STAIR_SOUTH := 0x753;
+const CH_STAIR_EAST := 0x754;
+const CH_CRYSTAL_NORTH := 0x35D4;
+const CH_CRYSTAL_WEST := 0x35D3;
 // a multi that is not one of them, and does exist - the range check has to
 // answer before anything looks the multi up
 const CH_NOT_A_STAIR := 0x6C;
@@ -69,15 +75,28 @@ const CH_NOT_A_STAIR := 0x6C;
 // what an emptied ground floor tile is paved with again, see ReplaceDirtFloor
 const CH_DIRT := 0x31F4;
 
-// a roof shingle, the marker for everything that has to be a non-floor tile:
-// AddOrReplace only replaces like with like, and Plib::tileheight decides which
-// is which. It is part of the house multi at x 1 and nowhere else.
+// a roof shingle, which AddOrReplace tells from floors and walls by its tiledata
+// roof flag. It is part of the house multi at x 1 and nowhere else.
 const CH_ROOF := 0x5C2;
+// the roof the house multi has over the middle of the room, on the second storey
+const CH_HOUSE_ROOF := 0x5C4;
 
 // a wall of the house multi, on the west side of the foundation
 const CH_FOUNDATION := 0x64;
 const CH_FOUNDATION_X := -3;
 const CH_FOUNDATION_Y := 0;
+
+// another wall, to replace the one above with
+const CH_WALL := 0x63;
+
+// the door of the house multi, which is a component rather than a design tile
+// unless the house is being edited
+const CH_DOOR := 0x6A5;
+const CH_DOOR_X := 0;
+const CH_DOOR_Y := 3;
+
+// the first of the house teleporters, see TELEPORTER_START
+const CH_TELEPORTER := 0x181D;
 
 // a floor board of the house multi, in the middle of the room and alone on its
 // plane there
