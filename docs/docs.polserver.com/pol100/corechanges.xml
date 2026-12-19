@@ -24,6 +24,9 @@ into plain tiles.</change>
 			<change type="Fixed">house.erasehousepart() did not raise the revision of the house, so a client could keep<br/>
 showing the erased part.</change>
 			<change type="Fixed">jungle and shadowguard staircases could not be placed in a custom house.</change>
+			<change type="Fixed">a script moving a player out of the custom house it was editing left the player unable to<br/>
+walk, or turned the doors and teleporters of the house into plain tiles. The editor now<br/>
+closes as if the player had closed it, and the CloseCustomHouse syshook is called.</change>
 			<change type="Changed">house.addhousepart(), house.erasehousepart() and house.set_multiid() return an error<br/>
 while a commit waits for house.acceptcommit().</change>
 		</entry>

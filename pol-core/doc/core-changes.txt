@@ -16,6 +16,9 @@
     Fixed: house.erasehousepart() did not raise the revision of the house, so a client could keep
            showing the erased part.
     Fixed: jungle and shadowguard staircases could not be placed in a custom house.
+    Fixed: a script moving a player out of the custom house it was editing left the player unable to
+           walk, or turned the doors and teleporters of the house into plain tiles. The editor now
+           closes as if the player had closed it, and the CloseCustomHouse syshook is called.
   Changed: house.addhousepart(), house.erasehousepart() and house.set_multiid() return an error
            while a commit waits for house.acceptcommit().
 12-18-2026 Turley:

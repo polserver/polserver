@@ -722,7 +722,7 @@ Bscript::ObjArray* CustomHouseDesign::list_parts() const
 }
 
 void CustomHouseStopEditing( Mobile::Character* chr, UHouse* house, ItemList& itemlist,
-                             bool send_pkts )
+                             bool send_pkts, bool stay_in_place )
 {
   if ( send_pkts && chr->client )
   {
@@ -736,13 +736,17 @@ void CustomHouseStopEditing( Mobile::Character* chr, UHouse* house, ItemList& it
     msg->Write<u8>( 0xFFu );         // fixme
     msg.Send( chr->client );
   }
-  const MultiDef& def = house->multidef();
-  Core::Pos4d newpos = house->pos() + Core::Vec2d( def.minrxyz.x(), def.maxrxyz.y() + 1 );
-  move_character_to( chr, newpos, Core::MOVEITEM_FORCELOCATION );
+  // before the move, because move_character_to quits the session of a character leaving its house
   if ( chr->client )
   {
     chr->client->gd->custom_house_serial = 0;
     chr->client->gd->custom_house_chrserial = 0;
+  }
+  if ( !stay_in_place )
+  {
+    const MultiDef& def = house->multidef();
+    Core::Pos4d newpos = house->pos() + Core::Vec2d( def.minrxyz.x(), def.maxrxyz.y() + 1 );
+    move_character_to( chr, newpos, Core::MOVEITEM_FORCELOCATION );
   }
   house->editing = false;
   if ( send_pkts && chr->client )
@@ -750,7 +754,8 @@ void CustomHouseStopEditing( Mobile::Character* chr, UHouse* house, ItemList& it
     while ( !itemlist.empty() )
     {
       Items::Item* item = itemlist.front();
-      send_item( chr->client, item );
+      if ( chr->in_visual_range( item ) )
+        send_item( chr->client, item );
       itemlist.pop_front();
     }
   }
@@ -1253,7 +1258,8 @@ void UHouse::CustomHouseSetInitialState()
   CurrentCompressed.swap( newvec2 );
 }
 
-void UHouse::CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool send_pkts )
+void UHouse::CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool send_pkts,
+                               bool stay_in_place )
 {
   // a commit has already put its doors and teleporters into the world
   if ( waiting_for_accept && drop_changes )
@@ -1282,8 +1288,8 @@ void UHouse::CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool s
   CurrentCompressed.swap( newvec2 );
   if ( chr )
   {
-    CustomHouseStopEditing( chr, this, itemlist, send_pkts );
-    if ( chr->client && send_pkts )
+    CustomHouseStopEditing( chr, this, itemlist, send_pkts, stay_in_place );
+    if ( chr->client && send_pkts && chr->in_visual_range( this ) )
       CustomHousesSendFull( this, chr->client, HOUSE_DESIGN_CURRENT );
     if ( Core::gamestate.system_hooks.close_customhouse_hook )
     {

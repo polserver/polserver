@@ -184,7 +184,7 @@ void CustomHousesSendFull( UHouse* house, Network::Client* client,
 void CustomHousesSendFullToInRange( UHouse* house, int design );
 void CustomHousesSendShort( UHouse* house, Network::Client* client );
 void CustomHouseStopEditing( Mobile::Character* chr, UHouse* house, ItemList& itemlist,
-                             bool send_pkts = true );
+                             bool send_pkts = true, bool stay_in_place = false );
 }  // namespace Multi
 }  // namespace Pol
 #endif
