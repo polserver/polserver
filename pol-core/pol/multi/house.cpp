@@ -525,6 +525,7 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
       WorkingCompressed.swap( newvec );
       std::vector<u8> newvec2;
       CurrentCompressed.swap( newvec2 );
+      revision++;
       CustomHousesSendFullToInRange( this, HOUSE_DESIGN_CURRENT );
     }
     return new BLong( success ? 1 : 0 );
