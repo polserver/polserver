@@ -1193,6 +1193,11 @@ void UHouse::AcceptHouseCommit( Mobile::Character* chr, bool accept )
   waiting_for_accept = false;
   if ( accept )
   {
+    // Doors and teleporters placed after the commit are still tiles. The first call drops the ones
+    // that exist as a component already, the second creates the others.
+    WorkingDesign.FillComponents( this, false );
+    WorkingDesign.FillComponents( this );
+
     auto itemlist = get_working_design_items( this );
 
     revision++;

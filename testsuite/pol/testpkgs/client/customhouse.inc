@@ -95,6 +95,9 @@ const CH_DOOR := 0x6A5;
 const CH_DOOR_X := 0;
 const CH_DOOR_Y := 3;
 
+// the first of the house teleporters, see TELEPORTER_START
+const CH_TELEPORTER := 0x181D;
+
 // a floor board of the house multi, in the middle of the room and alone on its
 // plane there
 const CH_BOARD := 0x4AC;

@@ -865,6 +865,17 @@ void CustomHousesErase( Core::PKTBI_D7* msg )
     CustomHousesSendFull( house, chr->client, HOUSE_DESIGN_WORKING );
 }
 
+namespace
+{
+// For replacing the whole design while a commit waits: the doors and teleporters that commit has
+// put into the world belong to the old design.
+void drop_committed_components( UHouse* house )
+{
+  if ( house->IsWaitingForAccept() )
+    house->WorkingDesign.ClearComponents( house );
+}
+}  // namespace
+
 void CustomHousesClear( Core::PKTBI_D7* msg )
 {
   u32 serial = cfBEu32( msg->serial );
@@ -873,6 +884,7 @@ void CustomHousesClear( Core::PKTBI_D7* msg )
   if ( house == nullptr )
     return;
 
+  drop_committed_components( house );
   house->WorkingDesign.Clear();
 
   // invalidate stored packet
@@ -912,6 +924,8 @@ void CustomHousesCommit( Core::PKTBI_D7* msg )
 
   // remove dynamic bits (teleporters, doors)
   house->WorkingDesign.FillComponents( house );
+  std::vector<u8> newvec;
+  house->WorkingCompressed.swap( newvec );
 
   // call a script to do post processing (calc cost, yes/no confirm, consume cost, link teleporters)
   Core::ScriptDef sd;
@@ -979,7 +993,10 @@ void CustomHousesRestore( Core::PKTBI_D7* msg )
     return;
 
   if ( !house->BackupDesign.IsEmpty() )
+  {
+    drop_committed_components( house );
     house->WorkingDesign = house->BackupDesign;
+  }
 
   std::vector<u8> newvec;
   house->WorkingCompressed.swap( newvec );
@@ -1005,6 +1022,7 @@ void CustomHousesRevert( Core::PKTBI_D7* msg )
   if ( house == nullptr )
     return;
 
+  drop_committed_components( house );
   house->WorkingDesign = house->CurrentDesign;
   std::vector<u8> newvec;
   house->WorkingCompressed.swap( newvec );
