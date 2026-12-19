@@ -1237,13 +1237,25 @@ void UHouse::CustomHouseSetInitialState()
 
 void UHouse::CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool send_pkts )
 {
+  // a commit has already put its doors and teleporters into the world
+  if ( waiting_for_accept && drop_changes )
+  {
+    WorkingDesign.ClearComponents( this );
+    waiting_for_accept = false;
+  }
+
   ItemList itemlist = get_working_design_items( this );
 
-  CurrentDesign.FillComponents( this );
-  if ( drop_changes )
-    WorkingDesign = CurrentDesign;
-  else
-    WorkingDesign.FillComponents( this, false );  // keep in sync
+  // While a commit waits, its components stay and the designs are left alone: the script may have
+  // set them up already, and AcceptHouseCommit settles both designs.
+  if ( !waiting_for_accept )
+  {
+    CurrentDesign.FillComponents( this );
+    if ( drop_changes )
+      WorkingDesign = CurrentDesign;
+    else
+      WorkingDesign.FillComponents( this, false );  // keep in sync
+  }
   revision++;
   std::vector<u8> newvec;
   WorkingCompressed.swap( newvec );

@@ -227,6 +227,161 @@ exported function close_hook_on_cancel( resmgn )
   return 1;
 endfunction
 
+// Closing the editor leaves the commit to be answered. Accepting it applies the
+// design, with the one door the commit made.
+exported function commit_accept_after_quit( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  var res := quit_design( 0 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_one_door( "a quit during a commit" );
+  if ( !res )
+    return res;
+  endif
+  res := house.erasehousepart( CH_BOARD, 0, 0, CH_PLANE_Z1 );
+  if ( res )
+    return ret_error( "erasehousepart changed a house waiting for a commit" );
+  endif
+
+  res := house.acceptcommit( char, 1 );
+  if ( !res )
+    return ret_error( $"acceptcommit refused: {res}" );
+  endif
+  var ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_part( house, CH_DIRT, 0, HOUSE_STEP_Y, CH_PLANE_Z );
+  if ( !res )
+    return res;
+  endif
+  return expect_door_component( "an accept after a quit" );
+endfunction
+
+// Refusing it keeps the house as it was before, door included, and the house can
+// be edited again.
+exported function commit_refuse_after_quit( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  var res := quit_design( 0 );
+  if ( !res )
+    return res;
+  endif
+
+  res := house.acceptcommit( char, 0 );
+  if ( !res )
+    return ret_error( $"acceptcommit( 0 ) refused: {res}" );
+  endif
+  var ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_no_part( house, CH_DIRT, 0, HOUSE_STEP_Y );
+  if ( !res )
+    return res;
+  endif
+  res := expect_door_component( "a refusal after a quit" );
+  if ( !res )
+    return res;
+  endif
+
+  ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  return quit_design( 0 );
+endfunction
+
+// Dropping the changes drops the commit with them, so there is nothing left to
+// accept, and the door of the house is a component again.
+exported function commit_dropped_by_cancel( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  var res := house.cancelediting( char, 1 );
+  if ( !res )
+    return ret_error( $"cancelediting refused: {res}" );
+  endif
+  var ev := waitForClient( 0, { EVT_HOUSE_EDIT } );
+  if ( !ev )
+    return ret_error( "the client was not taken out of design mode by a cancel" );
+  endif
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  if ( house.acceptcommit( char, 1 ) )
+    return ret_error( "a dropped commit was accepted" );
+  endif
+  res := expect_no_part( house, CH_DIRT, 0, HOUSE_STEP_Y );
+  if ( !res )
+    return res;
+  endif
+  return expect_door_component( "a dropped commit" );
+endfunction
+
+// Puts a tile on the front step and commits it, with the commit script leaving
+// the answer to the case.
+function start_held_commit( resmgn )
+  var res := house_start( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  house_add( 0, CH_DIRT, 0, HOUSE_STEP_Y );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  return hold_commit();
+endfunction
+
+// Commits the open design, with the commit script leaving the answer to the case.
+function hold_commit()
+  var res := arm_commit_hold();
+  if ( !res )
+    return res;
+  endif
+  res := wait_for_commit_call();
+  // the script has read the property by the time it reports the call
+  Sleepms( 50 );
+  return release_hold( res );
+endfunction
+
+// Asserts that the house has its door exactly once as an item.
+function expect_one_door( what )
+  var count := 0;
+  foreach comp in ( house.components )
+    if ( comp.graphic == CH_DOOR )
+      count += 1;
+    endif
+  endforeach
+  if ( count != 1 )
+    return ret_error( $"the house has {count} doors after {what}" );
+  endif
+  return 1;
+endfunction
+
+// The same, and that the design does not hold the door as a tile as well.
+function expect_door_component( what )
+  var res := expect_one_door( what );
+  if ( !res )
+    return res;
+  endif
+  return expect_no_part( house, CH_DOOR, CH_DOOR_X, CH_DOOR_Y );
+endfunction
+
 // Arms the commit script to hold, and proves it is armed before anything relies
 // on it. The property is read by a shard-wide script, so a case that leaves it
 // set would stop every later commit in the run - cleanup.src erases it too.

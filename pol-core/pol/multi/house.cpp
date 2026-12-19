@@ -412,6 +412,8 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
       return new BError( "House is not custom" );
     if ( IsEditing() )
       return new BError( "House is currently been edited" );
+    if ( IsWaitingForAccept() )
+      return new BError( "House is currently waiting for a commit" );
     if ( ex.hasParams( 4 ) )
     {
       u16 item_graphic;
@@ -475,6 +477,8 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
       return new BError( "House is not custom" );
     if ( IsEditing() )
       return new BError( "House is currently been edited" );
+    if ( IsWaitingForAccept() )
+      return new BError( "House is currently waiting for a commit" );
     bool success{ false };
     if ( ex.hasParams( 4 ) )
     {
@@ -573,6 +577,8 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
   {
     if ( IsEditing() )
       return new BError( "House is currently been edited" );
+    if ( IsWaitingForAccept() )
+      return new BError( "House is currently waiting for a commit" );
     if ( !ex.hasParams( 2 ) )
       return new BError( "Not enough parameters" );
 
@@ -1198,7 +1204,9 @@ void UHouse::AcceptHouseCommit( Mobile::Character* chr, bool accept )
     std::vector<u8> newvec;
     CurrentCompressed.swap( newvec );
 
-    CustomHouseStopEditing( chr, this, itemlist );
+    // the editor can have been closed before the answer came
+    if ( editing )
+      CustomHouseStopEditing( chr, this, itemlist );
 
     // send full house
     CustomHousesSendFullToInRange( this, HOUSE_DESIGN_CURRENT );
@@ -1207,8 +1215,23 @@ void UHouse::AcceptHouseCommit( Mobile::Character* chr, bool accept )
   {
     WorkingDesign.AddComponents( this );
     WorkingDesign.ClearComponents( this );
-    if ( chr && chr->client )
-      CustomHousesSendFull( this, chr->client, HOUSE_DESIGN_WORKING );
+    std::vector<u8> newvec;
+    WorkingCompressed.swap( newvec );
+    if ( editing )
+    {
+      if ( chr && chr->client )
+        CustomHousesSendFull( this, chr->client, HOUSE_DESIGN_WORKING );
+    }
+    else
+    {
+      // the editor was closed before the answer came, so the old components come back
+      CurrentDesign.FillComponents( this );
+      WorkingDesign.FillComponents( this, false );
+      revision++;
+      std::vector<u8> newvec2;
+      CurrentCompressed.swap( newvec2 );
+      CustomHousesSendFullToInRange( this, HOUSE_DESIGN_CURRENT );
+    }
   }
 }
 

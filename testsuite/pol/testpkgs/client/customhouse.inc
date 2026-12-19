@@ -89,6 +89,12 @@ const CH_FOUNDATION_Y := 0;
 // another wall, to replace the one above with
 const CH_WALL := 0x63;
 
+// the door of the house multi, which is a component rather than a design tile
+// unless the house is being edited
+const CH_DOOR := 0x6A5;
+const CH_DOOR_X := 0;
+const CH_DOOR_Y := 3;
+
 // a floor board of the house multi, in the middle of the room and alone on its
 // plane there
 const CH_BOARD := 0x4AC;
