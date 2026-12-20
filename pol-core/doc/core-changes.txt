@@ -21,6 +21,8 @@
            closes as if the player had closed it, and the CloseCustomHouse syshook is called.
   Changed: house.addhousepart(), house.erasehousepart() and house.set_multiid() return an error
            while a commit waits for house.acceptcommit().
+  Changed: house.cancelediting() with drop_changes also drops a commit that waits for
+           house.acceptcommit(), which then returns an error.
 12-18-2026 Turley:
     Fixed: server crash after a player with an open script gump logged in again while the old
            connection was still attached, as during the logout delay. The gump now closes on that

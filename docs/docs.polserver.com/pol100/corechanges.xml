@@ -2,7 +2,7 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-19-2026</datemodified>
+		<datemodified>12-20-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
 		<entry>
@@ -29,6 +29,8 @@ walk, or turned the doors and teleporters of the house into plain tiles. The edi
 closes as if the player had closed it, and the CloseCustomHouse syshook is called.</change>
 			<change type="Changed">house.addhousepart(), house.erasehousepart() and house.set_multiid() return an error<br/>
 while a commit waits for house.acceptcommit().</change>
+			<change type="Changed">house.cancelediting() with drop_changes also drops a commit that waits for<br/>
+house.acceptcommit(), which then returns an error.</change>
 		</entry>
 		<entry>
 			<date>12-18-2026</date>
