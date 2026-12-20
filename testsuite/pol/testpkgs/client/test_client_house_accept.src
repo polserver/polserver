@@ -484,6 +484,26 @@ exported function commit_refuse_restores_door( resmgn )
   return expect_door_component( "a refused commit without the door" );
 endfunction
 
+// The doors are components while a commit waits, and a backup made in that time
+// has to hold them all the same.
+exported function commit_wait_backup_keeps_door( resmgn )
+  var res := start_held_commit( resmgn );
+  if ( !res )
+    return res;
+  endif
+  house_cmd( 0, CH_BACKUP );
+  house_cmd( 0, CH_RESTORE );
+  var ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := accept_open_commit();
+  if ( !res )
+    return res;
+  endif
+  return expect_door_component( "a backup and restore during a commit" );
+endfunction
+
 // Dropping the changes drops the commit with them, so there is nothing left to
 // accept, and the door of the house is a component again.
 exported function commit_dropped_by_cancel( resmgn )

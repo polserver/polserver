@@ -1011,6 +1011,9 @@ void CustomHousesBackup( Core::PKTBI_D7* msg )
     return;
 
   house->BackupDesign = house->WorkingDesign;
+  // the commit has turned the doors and teleporters into items
+  if ( house->IsWaitingForAccept() )
+    house->BackupDesign.AddComponents( house );
 }
 
 void CustomHousesRestore( Core::PKTBI_D7* msg )
