@@ -158,6 +158,8 @@ public:
   void AddComponents( UHouse* house );
   void FillComponents( UHouse* house, bool add_as_component = true );
   void ClearComponents( UHouse* house );
+  // Removes the door and teleporter tiles from the design and returns them.
+  std::vector<CUSTOM_HOUSE_ELEMENT> take_component_tiles();
   Bscript::ObjArray* list_parts() const;
 
 private:

@@ -377,7 +377,7 @@ exported function commit_accept_after_quit( resmgn )
   if ( !res )
     return res;
   endif
-  res := expect_one_door( "a quit during a commit" );
+  res := expect_door_component( "a quit during a commit" );
   if ( !res )
     return res;
   endif
@@ -435,6 +435,53 @@ exported function commit_refuse_after_quit( resmgn )
     return ev;
   endif
   return quit_design( 0 );
+endfunction
+
+// A commit without the door takes it away while it waits, and not even a tile is
+// left to block the doorway. Refusing it brings the door back.
+exported function commit_refuse_restores_door( resmgn )
+  var res := house_start( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  house_erase( 0, CH_DOOR, CH_DOOR_X, CH_DOOR_Y, CH_PLANE_Z1 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_no_part( house, CH_DOOR, CH_DOOR_X, CH_DOOR_Y );
+  if ( !res )
+    return res;
+  endif
+  res := hold_commit();
+  if ( !res )
+    return res;
+  endif
+  res := quit_design( 0 );
+  if ( !res )
+    return res;
+  endif
+  if ( components_at( CH_DOOR, CH_DOOR_X, CH_DOOR_Y ) )
+    return ret_error( "the erased door is a component while the commit waits" );
+  endif
+  res := expect_no_part( house, CH_DOOR, CH_DOOR_X, CH_DOOR_Y );
+  if ( !res )
+    return res;
+  endif
+
+  res := house.acceptcommit( char, 0 );
+  if ( !res )
+    return ret_error( $"acceptcommit( 0 ) refused: {res}" );
+  endif
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  return expect_door_component( "a refused commit without the door" );
 endfunction
 
 // Dropping the changes drops the commit with them, so there is nothing left to

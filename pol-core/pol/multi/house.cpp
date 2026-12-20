@@ -133,7 +133,8 @@ size_t UHouse::estimatedSize() const
                 + sizeof( u32 )  /*revision*/
                 + sizeof( bool ) /*custom*/
                 // no estimateSize here element is in objhash
-                + Clib::memsize( squatters_ ) + Clib::memsize( components_ );
+                + Clib::memsize( squatters_ ) + Clib::memsize( components_ ) +
+                Clib::memsize( replaced_component_tiles );
   return size;
 }
 
@@ -1204,6 +1205,7 @@ void UHouse::AcceptHouseCommit( Mobile::Character* chr, bool accept )
 
     // commit working design to current design
     CurrentDesign = WorkingDesign;
+    replaced_component_tiles.clear();
 
     // invalidate old packet
     std::vector<u8> newvec;
@@ -1230,6 +1232,9 @@ void UHouse::AcceptHouseCommit( Mobile::Character* chr, bool accept )
     else
     {
       // the editor was closed before the answer came, so the old components come back
+      for ( const auto& elem : replaced_component_tiles )
+        CurrentDesign.Add( elem );
+      replaced_component_tiles.clear();
       CurrentDesign.FillComponents( this );
       WorkingDesign.FillComponents( this, false );
       revision++;

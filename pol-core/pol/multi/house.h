@@ -84,6 +84,8 @@ public:
   CustomHouseDesign CurrentDesign;
   CustomHouseDesign WorkingDesign;
   CustomHouseDesign BackupDesign;
+  // Doors and teleporters of CurrentDesign, while a commit waits with the editor closed
+  std::vector<CUSTOM_HOUSE_ELEMENT> replaced_component_tiles;
   std::vector<u8> CurrentCompressed;
   std::vector<u8> WorkingCompressed;
 

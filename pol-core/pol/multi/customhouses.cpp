@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <ranges>
 #include <stdlib.h>
 #include <string.h>
@@ -593,6 +594,29 @@ void CustomHouseDesign::AddComponents( UHouse* house )
     }
   }
 }
+
+std::vector<CUSTOM_HOUSE_ELEMENT> CustomHouseDesign::take_component_tiles()
+{
+  auto is_component = []( const CUSTOM_HOUSE_ELEMENT& e )
+  {
+    return ( e.graphic >= TELEPORTER_START && e.graphic <= TELEPORTER_END ) ||
+           Items::find_itemdesc( e.graphic ).type == Items::ItemDesc::DOORDESC;
+  };
+  std::vector<CUSTOM_HOUSE_ELEMENT> taken;
+  for ( int i = 0; i < CUSTOM_HOUSE_NUM_PLANES; i++ )
+  {
+    for ( auto& row : Elements[i].data )
+    {
+      for ( auto& column : row )
+      {
+        std::ranges::copy_if( column, std::back_inserter( taken ), is_component );
+        floor_sizes[i] -= static_cast<int>( std::erase_if( column, is_component ) );
+      }
+    }
+  }
+  return taken;
+}
+
 void CustomHouseDesign::FillComponents( UHouse* house, bool add_as_component )
 {
   UHouse::Components* comp = house->get_components();
@@ -1270,9 +1294,11 @@ void UHouse::CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool s
 
   ItemList itemlist = get_working_design_items( this );
 
-  // While a commit waits, its components stay and the designs are left alone: the script may have
-  // set them up already, and AcceptHouseCommit settles both designs.
-  if ( !waiting_for_accept )
+  // While a commit waits, its components stay, because the script may have set them up already. The
+  // tiles of the old ones are kept aside until AcceptHouseCommit settles both designs.
+  if ( waiting_for_accept )
+    replaced_component_tiles = CurrentDesign.take_component_tiles();
+  else
   {
     CurrentDesign.FillComponents( this );
     if ( drop_changes )
