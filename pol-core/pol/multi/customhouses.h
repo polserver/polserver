@@ -124,7 +124,8 @@ public:
   void AddMultiAtOffset( u16 multiid, s8 x, s8 y, s8 z );
 
   bool Erase( u32 xoffset, u32 yoffset, u8 z, int minheight = 0 );
-  bool EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u8 z );
+  // Prefers the element at exactly that z. Without one, any_z_on_plane takes another on its plane.
+  bool EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u8 z, bool any_z_on_plane = true );
 
   void ReplaceDirtFloor( s32 xoffset, s32 yoffset );
   void Clear();

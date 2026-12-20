@@ -234,7 +234,8 @@ bool CustomHouseDesign::Erase( u32 xoffset, u32 yoffset, u8 z, int minheight )
 }
 
 
-bool CustomHouseDesign::EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u8 z )
+bool CustomHouseDesign::EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u8 z,
+                                        bool any_z_on_plane )
 {
   int floor_num = z_to_custom_house_table( z );
   if ( floor_num == -1 )
@@ -249,7 +250,7 @@ bool CustomHouseDesign::EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u
   // will do, because a client can send the z of the floor instead of the z of the tile.
   auto itr = std::ranges::find_if(
       column, [&]( const CUSTOM_HOUSE_ELEMENT& e ) { return e.graphic == graphic && e.z == z; } );
-  if ( itr == column.end() )
+  if ( itr == column.end() && any_z_on_plane )
     itr = std::ranges::find( column, graphic, &CUSTOM_HOUSE_ELEMENT::graphic );
   if ( itr == column.end() )
     return false;
@@ -870,8 +871,9 @@ void CustomHousesErase( Core::PKTBI_D7* msg )
 
   // CustomHousesAdd stores tiles on the front step row at z 0, but the client can send the z of the
   // current floor. Stair multis and roofs keep their own z there, so a miss falls through.
-  const bool erased_front_step = realy == house->WorkingDesign.height - 1 &&
-                                 house->WorkingDesign.EraseGraphicAt( graphic, x, y, 0 );
+  const bool erased_front_step =
+      realy == house->WorkingDesign.height - 1 &&
+      house->WorkingDesign.EraseGraphicAt( graphic, x, y, 0, /*any_z_on_plane*/ false );
 
   // check if not deleting a stairs piece (if we are, DeleteStairs will do it)
   // check z == 0 to make sure all exterior stairs are deleted with EraseGraphicAt
