@@ -78,7 +78,8 @@ struct PolConfig
   std::string debug_password;
   bool debug_local_only;
 
-  bool log_traces_when_stuck;
+  // read by the ThreadStatus thread without the world lock
+  std::atomic<bool> log_traces_when_stuck;
 
   unsigned short debug_level;
   bool report_rtc_scripts;
