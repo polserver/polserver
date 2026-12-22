@@ -284,6 +284,37 @@ int ExportScript::call_long( unsigned PC, BObjectImp* p0 )
   }
 }
 
+int ExportScript::call_long( unsigned PC, BObjectImp* p0, BObjectImp* p1, BObjectImp* p2,
+                             BObjectImp* p3 )
+{
+  try
+  {
+    // build backup if function is called inside the same script
+    BackupStruct backup;
+    SaveStack( backup );
+
+    uoexec.initForFnCall( PC );
+
+    uoexec.pushArg( p0 );
+    uoexec.pushArg( p1 );
+    uoexec.pushArg( p2 );
+    uoexec.pushArg( p3 );
+
+    uoexec.exec();
+
+    int ret = expect_int();
+
+    // delete current state and reenable backup
+    LoadStack( backup );
+
+    return ret;
+  }
+  catch ( std::exception& )  //...
+  {
+    return 0;
+  }
+}
+
 int ExportScript::call_long( unsigned PC, BObjectImp* p0, BObjectImp* p1 )
 {
   try
@@ -358,6 +389,33 @@ BObject ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImpRefVec& pmore
       uoexec.pushArg( ref.get() );
 
     uoexec.exec();
+    BObjectImp* ret = expect_imp();
+
+    // delete current state and reenable backup
+    LoadStack( backup );
+
+    return BObject( ret );
+  }
+  catch ( std::exception& )  //...
+  {
+    return BObject( new BError( "Exception during execution" ) );
+  }
+}
+
+BObject ExportScript::call_object( unsigned PC, BObjectImp* p0 )
+{
+  try
+  {
+    // build backup if function is called inside the same script
+    BackupStruct backup;
+    SaveStack( backup );
+
+    uoexec.initForFnCall( PC );
+
+    uoexec.pushArg( p0 );
+
+    uoexec.exec();
+
     BObjectImp* ret = expect_imp();
 
     // delete current state and reenable backup

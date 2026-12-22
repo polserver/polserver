@@ -97,6 +97,7 @@ void ServSpecOpt::read_servspecopt()
   settingsManager.ssopt.force_new_objcache_packets =
       elem.remove_bool( "ForceNewObjCachePackets", false );
   settingsManager.ssopt.allow_moving_trade = elem.remove_bool( "AllowMovingTrade", false );
+  settingsManager.ssopt.enable_trade_currency = elem.remove_bool( "EnableTradeCurrency", false );
   settingsManager.ssopt.core_handled_locks = elem.remove_bool( "CoreHandledLocks", false );
   settingsManager.ssopt.default_attribute_cap =
       elem.remove_ushort( "DefaultAttributeCap", 1000 );  // 100.0

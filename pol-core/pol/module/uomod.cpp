@@ -173,6 +173,8 @@ namespace Core
 {
 void cancel_trade( Mobile::Character* chr1 );
 void cancel_all_trades();
+void set_trade_currency( Mobile::Character* chr, u32 gold, u32 platinum );
+Bscript::BObjectImp* get_trade_currency( Mobile::Character* chr );
 Bscript::BObjectImp* place_item_in_secure_trade_container( Network::Client* client,
                                                            Items::Item* item );
 Bscript::BObjectImp* open_trade_window( Network::Client* client, Mobile::Character* dropon );
@@ -650,6 +652,35 @@ BObjectImp* UOExecutorModule::mf_CloseTradeWindow()
     return new BError( "Mobile is not currently trading with anyone." );
 
   Core::cancel_trade( chr );
+  return new BLong( 1 );
+}
+
+BObjectImp* UOExecutorModule::mf_GetTradeCurrencyOffer()
+{
+  Character* chr;
+  if ( !getCharacterParam( 0, chr ) )
+  {
+    return new BError( "Invalid parameter type." );
+  }
+
+  return Core::get_trade_currency( chr );
+}
+
+BObjectImp* UOExecutorModule::mf_SetTradeCurrencyOffer()
+{
+  Character* chr;
+  unsigned int gold;
+  unsigned int platinum;
+  if ( !getCharacterParam( 0, chr ) || !getParam( 1, gold ) || !getParam( 2, platinum ) )
+  {
+    return new BError( "Invalid parameter type." );
+  }
+  if ( !settingsManager.ssopt.enable_trade_currency )
+    return new BError( "Trade currency is not enabled." );
+  if ( !chr->is_trading() )
+    return new BError( "Mobile is not currently trading with anyone." );
+
+  Core::set_trade_currency( chr, gold, platinum );
   return new BLong( 1 );
 }
 

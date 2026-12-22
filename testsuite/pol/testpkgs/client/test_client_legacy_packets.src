@@ -155,6 +155,24 @@ function statbar_form_case( form )
   endwhile
 endfunction
 
+// The one newer form here: from 7.0.33.1 on, the 0x78 carries a colour for every worn item, also
+// for one without any. The core sends it on its own at any time, so a client that claims such a
+// version has to be able to read it.
+exported function own_create_new_form()
+  return as_version( "7.0.33.1", @own_create_new_form_case );
+endfunction
+
+function own_create_new_form_case( unused arg )
+  if ( !char.backpack or char.backpack.color )
+    return ret_error( "the case needs a worn item without a colour" );
+  endif
+  var res := UpdateMobile( char, UPDATEMOBILE_RECREATE );
+  if ( !res )
+    return ret_error( $"UpdateMobile() failed: {res}" );
+  endif
+  return client_sync( clientcon, 0 );
+endfunction
+
 // Below 7.0.0.0 a boat is sent as a 0x1A carrying the multi id with 0x4000 set. Changing the
 // boat's colour sends it again to everyone in range.
 exported function boat_old_form( resmgr )

@@ -230,7 +230,9 @@ void handle_client_version( Client* client, PKTBI_BD* msg )
     client->itemizeclientversion( ver2, vers_det );
     client->setversiondetail( vers_det );
 
-    if ( client->compareVersion( CLIENT_VER_70331 ) )
+    if ( client->compareVersion( CLIENT_VER_704565 ) )
+      client->setClientType( CLIENTTYPE_704565 );
+    else if ( client->compareVersion( CLIENT_VER_70331 ) )
       client->setClientType( CLIENTTYPE_70331 );
     else if ( client->compareVersion( CLIENT_VER_70300 ) )
       client->setClientType( CLIENTTYPE_70300 );
@@ -621,7 +623,9 @@ void handle_ef_seed( Client* client, PKTIN_EF* msg )
   detail.rev = cfBEu32( msg->ver_Revision );
   detail.patch = cfBEu32( msg->ver_Patch );
   client->setversiondetail( detail );
-  if ( client->compareVersion( CLIENT_VER_70331 ) )
+  if ( client->compareVersion( CLIENT_VER_704565 ) )
+    client->setClientType( CLIENTTYPE_704565 );
+  else if ( client->compareVersion( CLIENT_VER_70331 ) )
     client->setClientType( CLIENTTYPE_70331 );
   else if ( client->compareVersion( CLIENT_VER_70300 ) )
     client->setClientType( CLIENTTYPE_70300 );

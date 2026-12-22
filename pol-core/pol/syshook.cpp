@@ -88,6 +88,16 @@ int ExportedFunction::call_long( BObjectImp* p0, BObjectImp* p1 )
   return export_script->call_long( PC, p0, p1 );
 }
 
+int ExportedFunction::call_long( BObjectImp* p0, BObjectImp* p1, BObjectImp* p2, BObjectImp* p3 )
+{
+  return export_script->call_long( PC, p0, p1, p2, p3 );
+}
+
+BObject ExportedFunction::call_object( BObjectImp* p0 )
+{
+  return export_script->call_object( PC, p0 );
+}
+
 BObject ExportedFunction::call_object( BObjectImp* p0, BObjectImp* p1 )
 {
   return export_script->call_object( PC, p0, p1 );
@@ -116,6 +126,8 @@ SystemHooks::SystemHooks()
       close_customhouse_hook( nullptr ),
       warmode_change( nullptr ),
       can_trade( nullptr ),
+      trade_currency_balance( nullptr ),
+      on_trade_complete( nullptr ),
       consume_ammunition_hook( nullptr ),
       uobject_method_script( nullptr ),
       item_method_script( nullptr ),
@@ -228,6 +240,16 @@ void hook( ExportScript* shs, const std::string& hookname, const std::string& ex
   {
     nargs = 3;
     pphook = &gamestate.system_hooks.can_trade;
+  }
+  else if ( hookname == "TradeCurrencyBalance" )
+  {
+    nargs = 1;
+    pphook = &gamestate.system_hooks.trade_currency_balance;
+  }
+  else if ( hookname == "OnTradeComplete" )
+  {
+    nargs = 4;
+    pphook = &gamestate.system_hooks.on_trade_complete;
   }
   else if ( hookname == "ConsumeAmmunition" )
   {
@@ -419,6 +441,8 @@ void SystemHooks::unload_system_hooks()
   close_customhouse_hook.reset( nullptr );
   warmode_change.reset( nullptr );
   can_trade.reset( nullptr );
+  trade_currency_balance.reset( nullptr );
+  on_trade_complete.reset( nullptr );
   consume_ammunition_hook.reset( nullptr );
 
   uobject_method_script.reset( nullptr );
