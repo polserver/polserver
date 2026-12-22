@@ -195,9 +195,118 @@ exported function walking_away_cancels( resmgn )
   return items_are_back( item, item2 );
 endfunction
 
+// Both clients are shown both sides of the window. The containers keep their serials for the next
+// trade, so an item a client is not told to remove would show up there again.
+exported function cancel_clears_partner_view( resmgn )
+  var res := offer_seen_by_both( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var [ item, item2 ] := res;
+
+  close_trades();
+  res := only_owner_knows( item, 0, char );
+  if ( res )
+    res := only_owner_knows( item2, 1, char2 );
+  endif
+  if ( !res )
+    return res;
+  endif
+
+  res := open_trade();
+  if ( res )
+    res := client_lost_obj( clientcon, 1, item.serial, char.tradewindow.serial );
+  endif
+  if ( res )
+    res := client_lost_obj( clientcon, 0, item2.serial, char2.tradewindow.serial );
+  endif
+  close_trades();
+  return res;
+endfunction
+
+// The same for a completed trade, where the giver is the one left with a stale item.
+exported function accept_clears_giver_view( resmgn )
+  var res := offer_seen_by_both( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var [ item, item2 ] := res;
+
+  Clear_Event_Queue();
+  send_accept( 0, 1 );
+  send_accept( 1, 1 );
+  res := wait_for_trades( TRADE_ACTION_CANCEL );
+  if ( !res )
+    close_trades();
+    return res;
+  endif
+
+  res := only_owner_knows( item, 1, char2 );
+  if ( res )
+    res := only_owner_knows( item2, 0, char );
+  endif
+  return res;
+endfunction
+
+// An item the backpack refuses lands at the feet, where the partner has to see it.
+exported function refused_item_stays_visible( resmgn )
+  var res := offer_seen_by_both( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var item := res[1];
+
+  var bag := char.backpack;
+  // The limit is lowered to this one item below.
+  var filler := resmgn.CreateItemInContainer( bag, 0x0F3F );
+  if ( !filler )
+    close_trades();
+    return ret_error( $"could not fill the pack: {filler}" );
+  endif
+  var modifier := bag.max_items_mod;
+  bag.max_items_mod := 1 - GetItemDescriptor( bag.objtype ).MaxItems;
+  close_trades();
+  bag.max_items_mod := modifier;
+
+  if ( item.container )
+    return ret_error( $"the item is in 0x{item.container.serial:x}, expected it on the ground" );
+  endif
+  res := client_finds_obj( clientcon, 1, item.serial );
+  return res ? 1 : res;
+endfunction
+
 /**
  * Helper functions
  */
+
+// Offers one item of each side and makes sure each client knows the item of the other one.
+function offer_seen_by_both( resmgn )
+  var items := offer_from_both_sides( resmgn );
+  if ( !items )
+    return items;
+  endif
+  var res := client_finds_obj( clientcon, 1, items[1].serial, char.tradewindow.serial );
+  if ( res )
+    res := client_finds_obj( clientcon, 0, items[2].serial, char2.tradewindow.serial );
+  endif
+  if ( !res )
+    close_trades();
+    return res;
+  endif
+  return items;
+endfunction
+
+// Asserts the item is in the backpack of client id, and the other client has dropped it.
+function only_owner_knows( item, id, owner )
+  if ( item.container.serial != owner.backpack.serial )
+    return ret_error( $"0x{item.serial:x} is not in the backpack of client {id}" );
+  endif
+  var res := client_finds_obj( clientcon, id, item.serial, owner.backpack.serial );
+  if ( !res )
+    return res;
+  endif
+  return client_lost_obj( clientcon, 1 - id, item.serial );
+endfunction
 
 // Opens a window and puts one item of each side into it.
 function offer_from_both_sides( resmgn )

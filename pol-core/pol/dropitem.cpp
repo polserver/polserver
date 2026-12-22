@@ -892,6 +892,8 @@ void return_traded_items( Mobile::Character* chr )
       send_item_moved( item, item->pos() );
   };
 
+  Mobile::Character* partner = chr->trading_with();
+
   UContainer::Contents tmp;
   cont->extract( tmp );
   while ( !tmp.empty() )
@@ -900,6 +902,10 @@ void return_traded_items( Mobile::Character* chr )
     tmp.pop_back();
 
     ItemRef itemref( item );
+    // The next trade uses the same container serials, so an item the partner's client keeps would
+    // show up there again. Sent first: at the feet, the partner has to see the item.
+    if ( partner != nullptr )
+      send_remove_object( partner->client, item );
     if ( bp->can_add( *item ) && bp->can_insert_add_item( chr, UContainer::MT_CORE_MOVED, item ) )
     {
       if ( item->orphan() )

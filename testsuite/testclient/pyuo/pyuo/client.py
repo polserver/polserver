@@ -1016,6 +1016,8 @@ class Client:
           parent = obj.parent
           if parent.equip is not None:
             parent.equip = {key:val for key, val in parent.equip.items() if val != obj}
+        elif isinstance(obj, Item) and isinstance(obj.parent, Container) and obj.parent.content:
+          obj.parent.content = [i for i in obj.parent.content if i is not obj]
 
         if not self.disable_item_logging:
           obj=self.objects[pkt.serial]
