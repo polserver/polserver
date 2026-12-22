@@ -626,12 +626,15 @@ class PolServer:
         kwargs={}
         if res.get("clientinfo"):
           kwargs["clientinfo"] = res["clientinfo"]
+        if res.get("expect_disconnect"):
+          # For a drop during the login itself, too early for the todo of that name to arrive.
+          kwargs["expect_disconnect"] = True
         if todo=="createchar":
           # everything past the account is handed to the create packet, so a test can pin any
           # of the values the server validates without another todo per field
           kwargs["create"] = {k:v for k,v in res.items()
                               if k not in ("todo","account","psw","name","chrindex","id",
-                                           "clientinfo")}
+                                           "clientinfo","expect_disconnect")}
         t = asyncio.create_task(
               self.startclient(res["account"],res["psw"],res["name"],res["chrindex"],
                                res["id"], **kwargs),
@@ -702,8 +705,10 @@ class PolServer:
         self.log.error("LIFECYCLE control connection stopped draining: %s", ex)
         return True
 
-  async def startclient(self,user,psw,charname,charidx,id,create=None,clientinfo=None):
+  async def startclient(self,user,psw,charname,charidx,id,create=None,clientinfo=None,
+                        expect_disconnect=False):
     c = client.Client(id)
+    c.disconnect_expected = expect_disconnect
     self.clients.append(c)
     try:
       await c.connect(self.lconf.get('ip'), self.lconf.getint('port'), user, psw,

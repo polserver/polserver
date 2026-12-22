@@ -235,8 +235,6 @@ void report_io_exception( Network::Client* client, const std::string& what )
                   what, client->session()->checkpoint );
 }
 
-// Logs the client off and hands it over to be deleted. Always returns false,
-// so callers can say `return client_io_done( client );`.
 bool client_io_done( Network::Client* client )
 {
   std::string account = "unknown";
@@ -293,7 +291,7 @@ bool client_io_thread( Network::Client* client )
   return client_io_done( client );
 }
 
-bool client_io_login_step( Network::Client* client, SocketReadiness ready )
+void client_io_login_step( Network::Client* client, SocketReadiness ready )
 {
   auto* session = client->session();
 
@@ -323,11 +321,6 @@ bool client_io_login_step( Network::Client* client, SocketReadiness ready )
     report_io_exception( client, ex.what() );
   }
   CLIENT_CHECKPOINT( 20 );
-
-  if ( client->isConnected() )
-    return true;
-
-  return client_io_done( client );
 }
 
 bool valid_message_length( Network::ThreadedClient* session, unsigned int length )

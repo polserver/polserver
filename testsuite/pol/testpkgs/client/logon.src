@@ -1,0 +1,9 @@
+use uo;
+
+// Runs for every character that logs in on the shard. Only one that a test has armed is refused.
+program logon( who )
+  if ( GetObjProperty( who, "#RefuseLogon" ) )
+    SetObjProperty( who, "#LogonRefused", 1 );
+    DisconnectClient( who );
+  endif
+endprogram
