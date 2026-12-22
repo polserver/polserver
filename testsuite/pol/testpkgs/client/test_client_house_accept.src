@@ -227,6 +227,367 @@ exported function close_hook_on_cancel( resmgn )
   return 1;
 endfunction
 
+// The editor stays usable while the commit script runs, so a tile placed in that
+// time is part of what gets accepted. A script that asks for confirmation has to
+// work out the price again afterwards.
+exported function commit_wait_takes_edits( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  house_add( 0, CH_FOUNDATION, 0, 0 );
+  var ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  var res := house.acceptcommit( char, 1 );
+  if ( !res )
+    return ret_error( $"acceptcommit refused: {res}" );
+  endif
+  ev := waitForClient( 0, { EVT_HOUSE_EDIT } );
+  if ( !ev )
+    return ret_error( "accepting the commit did not close the session" );
+  endif
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  return expect_part( house, CH_FOUNDATION, 0, 0, CH_PLANE_Z1 );
+endfunction
+
+// A door and a teleporter placed while the commit waits become components with the
+// accept, like the ones that were there when it was made.
+exported function commit_wait_adds_components( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  house_add( 0, CH_DOOR, 0, 0 );
+  house_add( 0, CH_TELEPORTER, -1, 0 );
+  var ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  var res := accept_open_commit();
+  if ( !res )
+    return res;
+  endif
+  foreach graphic in ( array{ CH_DOOR, CH_TELEPORTER } )
+    var xoffset := 0;
+    if ( graphic == CH_TELEPORTER )
+      xoffset := -1;
+    endif
+    var count := components_at( graphic, xoffset, 0 );
+    if ( count != 1 )
+      return ret_error( $"0x{graphic:x} is a component {count} times after the accept" );
+    endif
+    res := expect_no_part( house, graphic, xoffset, 0 );
+    if ( !res )
+      return res;
+    endif
+  endforeach
+  // the door the commit itself made is not made again
+  var count := components_at( CH_DOOR, CH_DOOR_X, CH_DOOR_Y );
+  if ( count != 1 )
+    return ret_error( $"the house door is there {count} times after the accept" );
+  endif
+  return 1;
+endfunction
+
+// A revert during the wait brings the door tile of the old design back, and
+// takes the new door of the commit away again.
+exported function commit_wait_revert_doors( resmgn )
+  var res := house_start( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  house_add( 0, CH_DOOR, 0, 0 );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := hold_commit();
+  if ( !res )
+    return res;
+  endif
+  var count := components_at( CH_DOOR, 0, 0 );
+  if ( count != 1 )
+    return ret_error( $"the commit made the new door {count} times" );
+  endif
+
+  house_cmd( 0, CH_REVERT );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := accept_open_commit();
+  if ( !res )
+    return res;
+  endif
+  count := components_at( CH_DOOR, 0, 0 );
+  if ( count )
+    return ret_error( "the reverted door is still a component" );
+  endif
+  return expect_door_component( "a revert during a commit" );
+endfunction
+
+// Accepts a commit whose editor is still open, and takes the end packet and the
+// design it answers with off the queue.
+function accept_open_commit()
+  var res := house.acceptcommit( char, 1 );
+  if ( !res )
+    return ret_error( $"acceptcommit refused: {res}" );
+  endif
+  var ev := waitForClient( 0, { EVT_HOUSE_EDIT } );
+  if ( !ev )
+    return ret_error( "accepting the commit did not close the session" );
+  endif
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  return 1;
+endfunction
+
+// How many components of that graphic the house has at that offset.
+function components_at( graphic, xoffset, yoffset )
+  var count := 0;
+  foreach comp in ( house.components )
+    if ( comp.graphic == graphic && comp.x == house.x + xoffset && comp.y == house.y + yoffset )
+      count += 1;
+    endif
+  endforeach
+  return count;
+endfunction
+
+// Closing the editor leaves the commit to be answered. Accepting it applies the
+// design, with the one door the commit made.
+exported function commit_accept_after_quit( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  var res := quit_design( 0 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_door_component( "a quit during a commit" );
+  if ( !res )
+    return res;
+  endif
+  res := house.erasehousepart( CH_BOARD, 0, 0, CH_PLANE_Z1 );
+  if ( res )
+    return ret_error( "erasehousepart changed a house waiting for a commit" );
+  endif
+
+  res := house.acceptcommit( char, 1 );
+  if ( !res )
+    return ret_error( $"acceptcommit refused: {res}" );
+  endif
+  var ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_part( house, CH_DIRT, 0, HOUSE_STEP_Y, CH_PLANE_Z );
+  if ( !res )
+    return res;
+  endif
+  return expect_door_component( "an accept after a quit" );
+endfunction
+
+// Refusing it keeps the house as it was before, door included, and the house can
+// be edited again.
+exported function commit_refuse_after_quit( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  var res := quit_design( 0 );
+  if ( !res )
+    return res;
+  endif
+
+  res := house.acceptcommit( char, 0 );
+  if ( !res )
+    return ret_error( $"acceptcommit( 0 ) refused: {res}" );
+  endif
+  var ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_no_part( house, CH_DIRT, 0, HOUSE_STEP_Y );
+  if ( !res )
+    return res;
+  endif
+  res := expect_door_component( "a refusal after a quit" );
+  if ( !res )
+    return res;
+  endif
+
+  ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  return quit_design( 0 );
+endfunction
+
+// A commit without the door takes it away while it waits, and not even a tile is
+// left to block the doorway. Refusing it brings the door back.
+exported function commit_refuse_restores_door( resmgn )
+  var res := house_start( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  house_erase( 0, CH_DOOR, CH_DOOR_X, CH_DOOR_Y, CH_PLANE_Z1 );
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := expect_no_part( house, CH_DOOR, CH_DOOR_X, CH_DOOR_Y );
+  if ( !res )
+    return res;
+  endif
+  res := hold_commit();
+  if ( !res )
+    return res;
+  endif
+  res := quit_design( 0 );
+  if ( !res )
+    return res;
+  endif
+  if ( components_at( CH_DOOR, CH_DOOR_X, CH_DOOR_Y ) )
+    return ret_error( "the erased door is a component while the commit waits" );
+  endif
+  res := expect_no_part( house, CH_DOOR, CH_DOOR_X, CH_DOOR_Y );
+  if ( !res )
+    return res;
+  endif
+
+  res := house.acceptcommit( char, 0 );
+  if ( !res )
+    return ret_error( $"acceptcommit( 0 ) refused: {res}" );
+  endif
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  return expect_door_component( "a refused commit without the door" );
+endfunction
+
+// The doors are components while a commit waits, and a backup made in that time
+// has to hold them all the same.
+exported function commit_wait_backup_keeps_door( resmgn )
+  var res := start_held_commit( resmgn );
+  if ( !res )
+    return res;
+  endif
+  house_cmd( 0, CH_BACKUP );
+  house_cmd( 0, CH_RESTORE );
+  var ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  res := accept_open_commit();
+  if ( !res )
+    return res;
+  endif
+  return expect_door_component( "a backup and restore during a commit" );
+endfunction
+
+// Dropping the changes drops the commit with them, so there is nothing left to
+// accept, and the door of the house is a component again.
+exported function commit_dropped_by_cancel( resmgn )
+  var held := start_held_commit( resmgn );
+  if ( !held )
+    return held;
+  endif
+  var res := house.cancelediting( char, 1 );
+  if ( !res )
+    return ret_error( $"cancelediting refused: {res}" );
+  endif
+  var ev := waitForClient( 0, { EVT_HOUSE_EDIT } );
+  if ( !ev )
+    return ret_error( "the client was not taken out of design mode by a cancel" );
+  endif
+  ev := wait_for_design( 0 );
+  if ( !ev )
+    return ev;
+  endif
+
+  if ( house.acceptcommit( char, 1 ) )
+    return ret_error( "a dropped commit was accepted" );
+  endif
+  res := expect_no_part( house, CH_DIRT, 0, HOUSE_STEP_Y );
+  if ( !res )
+    return res;
+  endif
+  return expect_door_component( "a dropped commit" );
+endfunction
+
+// Puts a tile on the front step and commits it, with the commit script leaving
+// the answer to the case.
+function start_held_commit( resmgn )
+  var res := house_start( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+  house_add( 0, CH_DIRT, 0, HOUSE_STEP_Y );
+  ev := house_settle( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  return hold_commit();
+endfunction
+
+// Commits the open design, with the commit script leaving the answer to the case.
+function hold_commit()
+  var res := arm_commit_hold();
+  if ( !res )
+    return res;
+  endif
+  res := wait_for_commit_call();
+  // the script has read the property by the time it reports the call
+  Sleepms( 50 );
+  return release_hold( res );
+endfunction
+
+// Asserts that the house has its door exactly once as an item.
+function expect_one_door( what )
+  var count := 0;
+  foreach comp in ( house.components )
+    if ( comp.graphic == CH_DOOR )
+      count += 1;
+    endif
+  endforeach
+  if ( count != 1 )
+    return ret_error( $"the house has {count} doors after {what}" );
+  endif
+  return 1;
+endfunction
+
+// The same, and that the design does not hold the door as a tile as well.
+function expect_door_component( what )
+  var res := expect_one_door( what );
+  if ( !res )
+    return res;
+  endif
+  return expect_no_part( house, CH_DOOR, CH_DOOR_X, CH_DOOR_Y );
+endfunction
+
 // Arms the commit script to hold, and proves it is armed before anything relies
 // on it. The property is read by a shard-wide script, so a case that leaves it
 // set would stop every later commit in the run - cleanup.src erases it too.
@@ -353,4 +714,152 @@ exported function cancel_by_a_mobile_no_client( resmgn )
     return ret_error( "a mobile with no client cancelled the session" );
   endif
   return quit_design( 0 );
+endfunction
+
+// A script can move the editing character out of the house. That closes the
+// session the way a quit does, and the character stays where it was moved to.
+exported function leave_to_open_ground( resmgn )
+  return leave_by_move( resmgn, HOUSE_X + 10, HOUSE_Y - 5, 0, _DEFAULT_REALM, 0 );
+endfunction
+
+// A forced move does not look at what is at the destination, and the house is
+// too far away there for the client to be sent its design.
+exported function leave_by_forced_move( resmgn )
+  return leave_by_move( resmgn, 60, 60, 0, _DEFAULT_REALM, MOVEOBJECT_FORCELOCATION );
+endfunction
+
+exported function leave_to_other_realm( resmgn )
+  return leave_by_move( resmgn, HOUSE_X, HOUSE_Y, 0, "britannia2", MOVEOBJECT_FORCELOCATION );
+endfunction
+
+// The character is held up by a multi again, only not by the one it was editing.
+exported function leave_to_other_house( resmgn )
+  var other := resmgn.CreateMultiAtLocation( 130, 140, 0, HOUSE_OBJTYPE, CRMULTI_IGNORE_ALL );
+  if ( !other )
+    return ret_error( $"could not place the other house: {other}" );
+  endif
+  return leave_by_move( resmgn, 130, 140, CH_PLANE_Z1, _DEFAULT_REALM, 0 );
+endfunction
+
+// A move that stays on the plot leaves the session open.
+exported function move_inside_keeps_session( resmgn )
+  var res := house_start( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+
+  EraseGlobalProperty( "#CloseHouseCall" );
+  res := MoveObjectToLocation( char, house_x + 1, house_y + 1, CH_PLANE_Z1,
+                               flags := MOVEOBJECT_FORCELOCATION );
+  if ( !res )
+    return ret_error( $"the move was refused: {res}" );
+  endif
+  if ( !house.house_editing || !char.house_editing )
+    return ret_error( "a move inside the house closed the session" );
+  endif
+  if ( GetGlobalProperty( "#CloseHouseCall" ) )
+    return ret_error( "the CloseCustomHouse hook was called on a move inside the house" );
+  endif
+  return quit_design( 0 );
+endfunction
+
+// The commit outlives the session, and accepting it does not fetch the character
+// back to the house.
+exported function leave_while_commit_waits( resmgn )
+  var res := start_held_commit( resmgn );
+  if ( !res )
+    return res;
+  endif
+  res := MoveObjectToLocation( char, 60, 60, 0, flags := MOVEOBJECT_FORCELOCATION );
+  if ( !res )
+    return ret_error( $"the move was refused: {res}" );
+  endif
+  if ( house.house_editing )
+    return ret_error( "the session is still open after the move" );
+  endif
+
+  res := house.acceptcommit( char, 1 );
+  if ( !res )
+    return ret_error( $"acceptcommit refused: {res}" );
+  endif
+  drain_events();
+  if ( char.x != 60 || char.y != 60 )
+    return ret_error( $"the accept moved the character to {char.x},{char.y}" );
+  endif
+  res := expect_part( house, CH_DIRT, 0, HOUSE_STEP_Y, CH_PLANE_Z );
+  if ( !res )
+    return res;
+  endif
+  return expect_door_component( "an accept after leaving" );
+endfunction
+
+// Moves the editing character off the plot and checks that nothing of the
+// session is left: not at the client, the house, the hook or the character.
+function leave_by_move( resmgn, x, y, z, realm, flags )
+  var res := house_start( resmgn );
+  if ( !res )
+    return res;
+  endif
+  var ev := enter_design( 0, char, house );
+  if ( !ev )
+    return ev;
+  endif
+
+  EraseGlobalProperty( "#CloseHouseCall" );
+  res := MoveObjectToLocation( char, x, y, z, realm, flags );
+  if ( !res )
+    return ret_error( $"the move was refused: {res}" );
+  endif
+  res := expect_left( x, y, realm );
+  // the cases after this one start in the house's realm
+  if ( char.realm != _DEFAULT_REALM )
+    MoveObjectToLocation( char, house_x, house_y, 0, flags := MOVEOBJECT_FORCELOCATION );
+  endif
+  drain_events();
+  return res;
+endfunction
+
+function expect_left( x, y, realm )
+  if ( house.house_editing || char.house_editing )
+    return ret_error( "the session is still open after the move" );
+  endif
+  if ( char.x != x || char.y != y || char.realm != realm )
+    return ret_error( $"the character is at {char.x},{char.y} in {char.realm}" );
+  endif
+  var ev := waitForClient( 0, { EVT_HOUSE_EDIT } );
+  if ( !ev )
+    return ret_error( "the client was not taken out of design mode" );
+  endif
+  if ( CInt( ev.action ) != CH_EDIT_END )
+    return ret_error( $"the client got design action {ev.action}, wanted an end" );
+  endif
+
+  var call := GetGlobalProperty( "#CloseHouseCall" );
+  if ( !call )
+    return ret_error( "the CloseCustomHouse hook was not called" );
+  endif
+  if ( call.character != char.serial || call.house != house.serial || call.editing )
+    return ret_error( $"the hook was called with {call}" );
+  endif
+  var res := expect_door_component( "leaving the house" );
+  if ( !res )
+    return res;
+  endif
+
+  // in design mode every step off the plot is refused
+  char.facing := 2;
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "move", arg := 2, id := 0 } );
+  ev := waitForClient( 0, { EVT_MOVED } );
+  if ( !ev )
+    return ret_error( "client 0 was not answered for its move" );
+  endif
+  if ( !ev.ack || char.x != x + 1 )
+    return ret_error( $"the step answered {ev.ack} and left the character at {char.x},{char.y}" );
+  endif
+  return 1;
 endfunction

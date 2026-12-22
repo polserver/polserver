@@ -84,6 +84,8 @@ public:
   CustomHouseDesign CurrentDesign;
   CustomHouseDesign WorkingDesign;
   CustomHouseDesign BackupDesign;
+  // Doors and teleporters of CurrentDesign, while a commit waits with the editor closed
+  std::vector<CUSTOM_HOUSE_ELEMENT> replaced_component_tiles;
   std::vector<u8> CurrentCompressed;
   std::vector<u8> WorkingCompressed;
 
@@ -110,7 +112,9 @@ public:
   static void list_contents( const UHouse* house, ItemList& items_in, MobileList& chrs_in );
   static ItemList get_working_design_items( UHouse* house );
   void AcceptHouseCommit( Mobile::Character* chr, bool accept );
-  void CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool send_pkts = true );
+  // Puts the character on the front step, unless stay_in_place is set.
+  void CustomHousesQuit( Mobile::Character* chr, bool drop_changes, bool send_pkts = true,
+                         bool stay_in_place = false );
 
   ~UHouse() override = default;
   size_t estimatedSize() const override;

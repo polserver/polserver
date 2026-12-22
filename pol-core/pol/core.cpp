@@ -28,6 +28,7 @@
 #include "pol/mobile/charactr.h"
 #include "pol/multi/house.h"
 #include "pol/multi/multi.h"
+#include "pol/multi/multidef.h"
 #include "pol/network/cgdata.h"
 #include "pol/network/client.h"
 #include "pol/proplist.h"
@@ -123,6 +124,25 @@ void CoreSetSysTrayToolTip( const std::string& text, Priority priority )
   (void)priority;
 #endif
 }
+
+namespace
+{
+// Ends the house design session of a character that is no longer on the plot of that house.
+void quit_house_editing_outside( Mobile::Character* chr )
+{
+  if ( !chr->is_house_editing() )
+    return;
+  Multi::UMulti* multi = system_find_multi( chr->client->gd->custom_house_serial );
+  Multi::UHouse* house = multi != nullptr ? multi->as_house() : nullptr;
+  if ( house == nullptr )
+    return;
+  if ( chr->stored_realm() == house->stored_realm() &&
+       house->multidef().within_multi( chr->pos2d() - house->pos2d() ) )
+    return;
+  house->CustomHousesQuit( chr, /*drop_changes*/ false, /*send_pkts*/ true,
+                           /*stay_in_place*/ true );
+}
+}  // namespace
 
 bool move_character_to( Mobile::Character* chr, Pos4d newpos, int flags )
 {
@@ -225,6 +245,8 @@ bool move_character_to( Mobile::Character* chr, Pos4d newpos, int flags )
     chr->lasty = chr->y();
     chr->lastz = chr->z();
   */
+  // last, because this runs the CloseCustomHouse hook, which can move the character again
+  quit_house_editing_outside( chr );
   return true;
 }
 

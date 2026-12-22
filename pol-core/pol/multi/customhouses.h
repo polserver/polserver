@@ -12,6 +12,7 @@
 #include <iosfwd>   // for testprint()
 #include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -51,13 +52,12 @@ struct PKTBI_D7;
 namespace Multi
 {
 #define CUSTOM_HOUSE_NUM_PLANES 6
-#define STAIR_MULTIID_MIN 0x1DB0
-#define STAIR_MULTIID_MAX 0x1DF3
 #define DIRTY_TILE 0x31F4
 #define TELEPORTER_START 0x181D
 #define TELEPORTER_END 0x1828
 
 class UHouse;
+enum class StairDir;
 
 enum
 {
@@ -124,7 +124,8 @@ public:
   void AddMultiAtOffset( u16 multiid, s8 x, s8 y, s8 z );
 
   bool Erase( u32 xoffset, u32 yoffset, u8 z, int minheight = 0 );
-  bool EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u8 z );
+  // Prefers the element at exactly that z. Without one, any_z_on_plane takes another on its plane.
+  bool EraseGraphicAt( u16 graphic, s32 xoffset, s32 yoffset, u8 z, bool any_z_on_plane = true );
 
   void ReplaceDirtFloor( s32 xoffset, s32 yoffset );
   void Clear();
@@ -144,8 +145,8 @@ public:
 
   // assumes x,y already added with xoff and yoff
   inline bool ValidLocation( u32 xidx, u32 yidx ) { return !( xidx >= width || yidx >= height ); }
-  static bool IsStair( u16 id, int& dir );
-  static bool IsStairBlock( u16 id );
+  static std::optional<StairDir> stair_direction( u16 id );
+  static bool is_stair_block( u16 id );
 
   u32 height, width;  // total sizes including front steps
   s32 xoff, yoff;     // offsets from center west-most and north-most indicies are 0
@@ -158,6 +159,8 @@ public:
   void AddComponents( UHouse* house );
   void FillComponents( UHouse* house, bool add_as_component = true );
   void ClearComponents( UHouse* house );
+  // Removes the door and teleporter tiles from the design and returns them.
+  std::vector<CUSTOM_HOUSE_ELEMENT> take_component_tiles();
   Bscript::ObjArray* list_parts() const;
 
 private:
@@ -184,7 +187,7 @@ void CustomHousesSendFull( UHouse* house, Network::Client* client,
 void CustomHousesSendFullToInRange( UHouse* house, int design );
 void CustomHousesSendShort( UHouse* house, Network::Client* client );
 void CustomHouseStopEditing( Mobile::Character* chr, UHouse* house, ItemList& itemlist,
-                             bool send_pkts = true );
+                             bool send_pkts = true, bool stay_in_place = false );
 }  // namespace Multi
 }  // namespace Pol
 #endif

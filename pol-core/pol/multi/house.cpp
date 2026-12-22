@@ -133,7 +133,8 @@ size_t UHouse::estimatedSize() const
                 + sizeof( u32 )  /*revision*/
                 + sizeof( bool ) /*custom*/
                 // no estimateSize here element is in objhash
-                + Clib::memsize( squatters_ ) + Clib::memsize( components_ );
+                + Clib::memsize( squatters_ ) + Clib::memsize( components_ ) +
+                Clib::memsize( replaced_component_tiles );
   return size;
 }
 
@@ -412,6 +413,8 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
       return new BError( "House is not custom" );
     if ( IsEditing() )
       return new BError( "House is currently been edited" );
+    if ( IsWaitingForAccept() )
+      return new BError( "House is currently waiting for a commit" );
     if ( ex.hasParams( 4 ) )
     {
       u16 item_graphic;
@@ -475,6 +478,8 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
       return new BError( "House is not custom" );
     if ( IsEditing() )
       return new BError( "House is currently been edited" );
+    if ( IsWaitingForAccept() )
+      return new BError( "House is currently waiting for a commit" );
     bool success{ false };
     if ( ex.hasParams( 4 ) )
     {
@@ -525,6 +530,7 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
       WorkingCompressed.swap( newvec );
       std::vector<u8> newvec2;
       CurrentCompressed.swap( newvec2 );
+      revision++;
       CustomHousesSendFullToInRange( this, HOUSE_DESIGN_CURRENT );
     }
     return new BLong( success ? 1 : 0 );
@@ -572,6 +578,8 @@ Bscript::BObjectImp* UHouse::script_method_id( const int id, Core::UOExecutor& e
   {
     if ( IsEditing() )
       return new BError( "House is currently been edited" );
+    if ( IsWaitingForAccept() )
+      return new BError( "House is currently waiting for a commit" );
     if ( !ex.hasParams( 2 ) )
       return new BError( "Not enough parameters" );
 
@@ -1186,18 +1194,26 @@ void UHouse::AcceptHouseCommit( Mobile::Character* chr, bool accept )
   waiting_for_accept = false;
   if ( accept )
   {
+    // Doors and teleporters placed after the commit are still tiles. The first call drops the ones
+    // that exist as a component already, the second creates the others.
+    WorkingDesign.FillComponents( this, false );
+    WorkingDesign.FillComponents( this );
+
     auto itemlist = get_working_design_items( this );
 
     revision++;
 
     // commit working design to current design
     CurrentDesign = WorkingDesign;
+    replaced_component_tiles.clear();
 
     // invalidate old packet
     std::vector<u8> newvec;
     CurrentCompressed.swap( newvec );
 
-    CustomHouseStopEditing( chr, this, itemlist );
+    // the editor can have been closed before the answer came
+    if ( editing )
+      CustomHouseStopEditing( chr, this, itemlist );
 
     // send full house
     CustomHousesSendFullToInRange( this, HOUSE_DESIGN_CURRENT );
@@ -1206,8 +1222,26 @@ void UHouse::AcceptHouseCommit( Mobile::Character* chr, bool accept )
   {
     WorkingDesign.AddComponents( this );
     WorkingDesign.ClearComponents( this );
-    if ( chr && chr->client )
-      CustomHousesSendFull( this, chr->client, HOUSE_DESIGN_WORKING );
+    std::vector<u8> newvec;
+    WorkingCompressed.swap( newvec );
+    if ( editing )
+    {
+      if ( chr && chr->client )
+        CustomHousesSendFull( this, chr->client, HOUSE_DESIGN_WORKING );
+    }
+    else
+    {
+      // the editor was closed before the answer came, so the old components come back
+      for ( const auto& elem : replaced_component_tiles )
+        CurrentDesign.Add( elem );
+      replaced_component_tiles.clear();
+      CurrentDesign.FillComponents( this );
+      WorkingDesign.FillComponents( this, false );
+      revision++;
+      std::vector<u8> newvec2;
+      CurrentCompressed.swap( newvec2 );
+      CustomHousesSendFullToInRange( this, HOUSE_DESIGN_CURRENT );
+    }
   }
 }
 

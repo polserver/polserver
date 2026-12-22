@@ -129,6 +129,9 @@ void FileGenerator::modifyTiledata( std::vector<T>& land, std::vector<U>& item )
   additem( &item[0x5c4], 0x14002000, 255, 0, 3, "wooden shingles" );
   additem( &item[0x6a5], 0x20002050, 255, 0, 20, "wooden door" );
   additem( &item[0x751], 0x00002600, 255, 0, 5, "stone stairs" );
+  additem( &item[0x752], 0x00002600, 255, 0, 5, "stone stairs" );
+  additem( &item[0x753], 0x00002600, 255, 0, 5, "stone stairs" );
+  additem( &item[0x754], 0x00002600, 255, 0, 5, "stone stairs" );
   additem( &item[0x756], 0x00002600, 255, 0, 5, "stone stairs" );
   additem( &item[0x758], 0x00002600, 255, 0, 5, "stone stairs" );
   additem( &item[0xb98], 0x00000004, 255, 0, 0, "wooden signpost" );
@@ -209,6 +212,8 @@ void FileGenerator::modifyTiledata( std::vector<T>& land, std::vector<U>& item )
   additem( &item[0x3ee6], 0x00000040, 255, 5, 3, "ship" );
   // end first boat
   additem( &item[0x31f4], 0x00000201, 255, 0, 0, "dirt" );
+  additem( &item[0x35d3], 0x00002600, 255, 0, 5, "crystal stairs" );
+  additem( &item[0x35d4], 0x00002600, 255, 0, 5, "crystal stairs" );
 
   additem( &item.back(), 1, 2, 3, 4, "test" );
 }
@@ -747,7 +752,7 @@ void FileGenerator::modifyMultis( std::vector<std::vector<T>>& multis )
       elem( 0x31F4, 3, 2, 0, 1 ),   elem( 0x31F4, 3, 3, 0, 1 ) };
 
   // A north facing staircase, the lowest of the multiids the custom house design
-  // editor accepts (STAIR_MULTIID_MIN). Four steps climbing north, each one a
+  // editor accepts (is_stair_multi). Four steps climbing north, each one a
   // stack of blocks 5 z apart, which is the shape CustomHouseDesign::DeleteStairs
   // walks back down when one of these is erased.
   multis[0x1db0] = std::vector<T>{ elem( 0x0751, 0, 0, 0, 1 ),   elem( 0x0751, 0, -1, 0, 1 ),

@@ -111,6 +111,7 @@ void cprop_dict_key_test();
 void clientversion_test();
 void weapondesc_test();
 void combat_test();
+void customhouse_stair_test();
 void proplist_test();
 void deferred_insertion_test();
 void crypt_test();

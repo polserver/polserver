@@ -30,19 +30,18 @@
 #include "plib/uconst.h"
 #include "plib/udatfile.h"
 
+#include "plib/objtype.h"
 #include "pol/core.h"
 #include "pol/fnsearch.h"
 #include "pol/globals/uvars.h"
 #include "pol/item/itemdesc.h"
 #include "pol/landtile.h"
 #include "pol/mobile/charactr.h"
-#include "pol/multi/customhouses.h"
 #include "pol/multi/house.h"
 #include "pol/multi/multi.h"
 #include "pol/multi/multidef.h"
 #include "pol/network/cgdata.h"
 #include "pol/network/client.h"
-#include "plib/objtype.h"
 #include "pol/realms/realm.h"
 #include "pol/uworld.h"
 
@@ -488,20 +487,6 @@ bool Realm::walkheight( const Mobile::Character* chr, const Core::Pos2d& pos, sh
     else
     {
       *pmulti = nullptr;
-      if ( chr->is_house_editing() )
-      {
-        Multi::UMulti* multi = Core::system_find_multi( chr->client->gd->custom_house_serial );
-        if ( multi != nullptr )
-        {
-          Multi::UHouse* house = multi->as_house();
-          if ( house != nullptr )
-          {
-            Multi::ItemList itemlist = Multi::UHouse::get_working_design_items( house );
-            Multi::CustomHouseStopEditing( const_cast<Mobile::Character*>( chr ), house, itemlist );
-            Multi::CustomHousesSendFull( house, chr->client, Multi::HOUSE_DESIGN_CURRENT );
-          }
-        }
-      }
     }
 
     if ( !walkon_items.empty() )

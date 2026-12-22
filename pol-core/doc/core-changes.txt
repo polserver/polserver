@@ -1,4 +1,28 @@
 -- POL100.3.0 --
+12-19-2026 Turley:
+    Fixed: custom house tiles on the front step row could not be deleted with ClassicUO or TazUO.
+           They came back after a sync or commit.
+    Fixed: placing a custom house roof tile over a wall removed the wall, and placing a wall under
+           a roof removed the roof.
+    Fixed: placing the lowest custom house roof of one floor removed the roof of the floor below.
+    Fixed: deleting a crystal, shadow or gargish staircase in a custom house could remove walls next
+           to it, or only a single step. Gothic and board and batten ones lost only a single step.
+    Fixed: closing the house editor between the commit and house.acceptcommit() duplicated the doors
+           and teleporters, or removed them if the commit was refused.
+    Fixed: a door or teleporter placed in a custom house between the commit and
+           house.acceptcommit() stayed a plain tile.
+    Fixed: house.cancelediting() with drop_changes turned the doors and teleporters of the house
+           into plain tiles.
+    Fixed: house.erasehousepart() did not raise the revision of the house, so a client could keep
+           showing the erased part.
+    Fixed: jungle and shadowguard staircases could not be placed in a custom house.
+    Fixed: a script moving a player out of the custom house it was editing left the player unable to
+           walk, or turned the doors and teleporters of the house into plain tiles. The editor now
+           closes as if the player had closed it, and the CloseCustomHouse syshook is called.
+  Changed: house.addhousepart(), house.erasehousepart() and house.set_multiid() return an error
+           while a commit waits for house.acceptcommit().
+  Changed: house.cancelediting() with drop_changes also drops a commit that waits for
+           house.acceptcommit(), which then returns an error.
 12-18-2026 Turley:
     Fixed: server crash after a player with an open script gump logged in again while the old
            connection was still attached, as during the logout delay. The gump now closes on that
