@@ -1,33 +1,19 @@
 // The TradeCurrencyBalance and OnTradeComplete system hooks, installed by syshook.cfg.
 //
-// Both are pass-throughs until a test parks something for them, so the cases that
-// watch what the core does on its own still see it: a TradeCurrencyBalance that
-// answers with anything but a struct falls back to the coins in the backpack, and
-// an OnTradeComplete returning 1 lets the core settle the currency itself.
-//
-// The parked values are global properties rather than return values because an
-// unset property cannot be told from a hook deliberately answering 0.
+// Both leave everything to the core until a test sets one of the global properties below.
 use uo;
 use os;
 
-// A temporary property, the way the rest of this package keeps its state. A real
-// shard would use a saved one, or the account.
 const PLATINUM_PROP := "#platinum";
 
 program Install()
   return 1;
 endprogram
 
-// Answers what a character may put into the trade window. #TradeBalance, when set,
-// is a struct{ gold, platinum } handed back for every character.
-//
-// #TradePlatinumProp switches on the pattern a real shard has to use for platinum:
-// there is no platinum item, so the amount lives in a property only these hooks
-// know about. Naming nothing but platinum in the struct leaves the gold ceiling to
-// the core.
+// #TradeBalance is returned as it is. With #TradePlatinumProp set, the platinum comes from a
+// character property and the gold is left to the core.
 exported function TradeCurrencyBalanceHook( character )
   SetGlobalProperty( "#TradeBalanceCall", character.serial );
-  // A shard script may end the trade from here.
   if ( GetGlobalProperty( "#TradeBalanceCloses" ) )
     EraseGlobalProperty( "#TradeBalanceCloses" );
     CloseTradeWindow( character );
@@ -40,18 +26,11 @@ exported function TradeCurrencyBalanceHook( character )
   if ( GetGlobalProperty( "#TradePlatinumProp" ) )
     return struct{ platinum := platinum_of( character ) };
   endif
-  // not our business - the core answers this one out of the backpack
   return 0;
 endfunction
 
-// Called with both characters and what each of them offered, right before the two
-// windows are swapped. #TradeCompleteResult picks the answer, as a struct{ value }
-// so that a parked 0 - calling the trade off - can be told from nothing parked at
-// all: 0 refuses, 2 claims the currency was settled here, anything else lets the
-// core move the coins.
-//
-// In #TradePlatinumProp mode the platinum changes hands here, which is the only
-// place it can: the core has none to move. The gold is left to the core.
+// #TradeCompleteResult is a struct{ value }, so that a 0 can be told from an unset property. With
+// #TradePlatinumProp set, the platinum changes hands here.
 exported function OnTradeCompleteHook( character1, character2, offer1, offer2 )
   SetGlobalProperty( "#TradeCompleteCall", struct{ character1 := character1.serial,
                                                    character2 := character2.serial,
@@ -73,7 +52,6 @@ exported function OnTradeCompleteHook( character1, character2, offer1, offer2 )
     return result.value;
   endif
 
-  // A shard may close the window here instead of answering 0.
   if ( GetGlobalProperty( "#TradeCompleteCloses" ) )
     CloseTradeWindow( character1 );
     return 1;
@@ -87,8 +65,6 @@ exported function OnTradeCompleteHook( character1, character2, offer1, offer2 )
   return 1;
 endfunction
 
-// A character that never had any platinum has no property at all, which
-// GetObjProperty answers with an error.
 function platinum_of( character )
   var amount := GetObjProperty( character, PLATINUM_PROP );
   if ( !amount )

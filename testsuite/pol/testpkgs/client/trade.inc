@@ -145,9 +145,7 @@ function send_trade_cancel( id )
                                                 action := TRADE_ACTION_CANCEL }, id := id } );
 endfunction
 
-// Offers gold and platinum in the running trade, what the currency boxes of the
-// trade window do. Only a client can do this; SetTradeCurrencyOffer is the module
-// function that does the same thing from the other side.
+// What the currency boxes of the trade window send.
 function send_trade_currency( id, gold, platinum := 0 )
   clientcon.sendevent( struct{ todo := "trade",
                                arg := struct{ action := TRADE_ACTION_UPDATE_GOLD,
@@ -155,11 +153,8 @@ function send_trade_currency( id, gold, platinum := 0 )
                                id := id } );
 endfunction
 
-// Makes the core read the client as another version. The barrier is answered behind the version
-// packet, so the core has read it by then.
-//
-// A caller has to put the old version back: it decides the shape of many packets, for every case
-// that runs afterwards.
+// Makes the core read the client as another version. The caller has to put the old one back: it
+// decides the shape of many packets.
 function set_client_version( id, chr, version )
   var res := send_client_packet( clientcon, id, struct{ packet := "version", text := version } );
   if ( !res )
@@ -183,13 +178,12 @@ function currency_of( ev )
   if ( ev.action != TRADE_ACTION_UPDATE_GOLD and ev.action != TRADE_ACTION_UPDATE_LEDGER )
     return 0;
   endif
-  // Numbers in client events are Doubles. cont1/cont2 are the two amounts for these actions.
+  // Numbers in client events are Doubles.
   return struct{ id := CInt( ev.id ), action := CInt( ev.action ),
                  gold := CInt( ev.cont1 ), platinum := CInt( ev.cont2 ) };
 endfunction
 
-// Collects the currency events of both clients until as many as wanted have come in. One change
-// to the window can send several, and waiting for them one by one would drop the others.
+// Collects the currency events of both clients until as many as wanted have come in.
 function collect_currency( wanted, timeout := 5 )
   var found := array{};
   var deadline := ReadMillisecondClock() + timeout * 1000;
@@ -206,8 +200,8 @@ function collect_currency( wanted, timeout := 5 )
   return found;
 endfunction
 
-// Everything about currency the two clients are sent for what either has done so far. A packet one
-// client sent can produce one for the other, so client 0 is synchronised again after client 1.
+// The currency events of both clients for what either has done so far. A packet of one client can
+// cause one for the other, so client 0 is synchronised again after client 1.
 function currency_before_sync( timeout := 5 )
   var found := array{};
   foreach id in ( { 0, 1, 0 } )
@@ -234,7 +228,6 @@ function currency_before_sync( timeout := 5 )
   return found;
 endfunction
 
-// Looks for one currency event in what collect_currency() gathered.
 function has_currency( events, id, action, gold, platinum := 0 )
   foreach ev in ( events )
     if ( ev.id == id and ev.action == action and ev.gold == gold and ev.platinum == platinum )
@@ -244,8 +237,6 @@ function has_currency( events, id, action, gold, platinum := 0 )
   return 0;
 endfunction
 
-// Names what collect_currency() gathered, for the message of a case that did not
-// find what it was looking for.
 function currency_events_str( events )
   var parts := array{};
   foreach ev in ( events )
@@ -257,15 +248,13 @@ function currency_events_str( events )
   return parts;
 endfunction
 
-// Drops everything the clients were already sent. Opening a window sends four currency packets of
-// its own, some with the very amounts a case asserts.
+// Drops everything the clients were already sent, such as the currency packets of a new window.
 function settle_trade_events()
   var events := currency_before_sync();
   Clear_Event_Queue();
   return events == error ? events : 1;
 endfunction
 
-// Asserts neither client was told a currency amount.
 function wait_for_no_currency()
   var events := currency_before_sync();
   if ( events == error )

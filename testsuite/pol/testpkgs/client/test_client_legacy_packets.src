@@ -155,9 +155,8 @@ function statbar_form_case( form )
   endwhile
 endfunction
 
-// The one newer form here: from 7.0.33.1 on, the 0x78 carries a colour for every worn item, also
-// for one without any. The core sends it on its own at any time, so a client that claims such a
-// version has to be able to read it.
+// The one newer form here: from 7.0.33.1 on, the 0x78 has a colour for every worn item. The core
+// can send it at any time, so a client claiming such a version has to read it.
 exported function own_create_new_form()
   return as_version( "7.0.33.1", @own_create_new_form_case );
 endfunction
