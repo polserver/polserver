@@ -1442,7 +1442,6 @@ class Client:
       self.log.info("Trade balance, container 0x%X: %d gold, %d platinum",
           pkt.serial, pkt.cont1, pkt.cont2)
 
-    # cont1/cont2 are the two amounts for the currency actions, see SecureTradingPacket
     self.brain.event(brain.Event(brain.Event.EVT_TRADE, action=pkt.action,
         serial=pkt.serial, cont1=pkt.cont1, cont2=pkt.cont2, name=pkt.name))
 

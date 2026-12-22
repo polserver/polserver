@@ -1,21 +1,15 @@
 // The gold and platinum boxes of the trade window, actions 3 and 4 of packet 0x6F.
 //
-// The core only uses them with EnableTradeCurrency on and a client 7.0.45.65 or newer. Most cases
-// turn the option on and raise both client versions. currency_done() puts the versions back, since
-// they decide the shape of many packets for every later test.
-//
-// Gold is the coins in the backpack. Platinum is not an item: here it is a property on the character
-// that only the hooks in tradecurrencyhook.src know.
+// Platinum is not an item. Here it is a character property that only the hooks in
+// tradecurrencyhook.src know.
 
 include "trade";
 
-// graphic 0xEED, the shard's gold
 const GOLD := 0x0EED;
 const PLATINUM_PROP := "#platinum";
-// longer than the second the core ignores an accept for after the other side lowered its offer
+// longer than the core ignores an accept after the other side lowered its offer
 const ACCEPT_DELAY_MS := 1200;
 
-// The versions the clients logged in with, put back after every case.
 var original_version;
 var original_version2;
 
@@ -38,8 +32,7 @@ program test_trade_currency()
   return res;
 endprogram
 
-// Empties both backpacks of coins. The coins that changed hands in an earlier case
-// are new items the resource manager never made, so they outlive its cleanup.
+// Coins that changed hands are new items the resource manager does not clean up.
 function clear_coins()
   foreach chr in ( { char, char2 } )
     foreach item in ( EnumerateItemsInContainer( chr.backpack ) )
@@ -69,10 +62,7 @@ function coins_in_backpack( chr, objtype )
   return total;
 endfunction
 
-// Gives a character platinum, which is a number and not an item: the hooks read it
-// out of this property and settle it there, the only way platinum can work. Turns
-// the hooks' platinum mode on for the rest of the case; currency_done() puts it
-// back.
+// Also turns the platinum mode of the hooks on, until currency_done().
 function give_platinum( chr, amount )
   SetGlobalProperty( "#TradePlatinumProp", 1 );
   SetObjProperty( chr, PLATINUM_PROP, amount );
@@ -87,9 +77,7 @@ function platinum_of( chr )
   return CInt( amount );
 endfunction
 
-// Turns the feature on for this case and raises both clients to a version that
-// draws the currency boxes. Every caller has to call restore_versions() before it
-// returns, whether it passed or not.
+// Turns the option on and raises both client versions. Every case has to end in currency_done().
 function currency_setup( resmgn )
   close_trades();
 
@@ -114,7 +102,7 @@ function restore_versions()
   return res ? res2 : res;
 endfunction
 
-// Ends a case: puts the window, the versions and the parked hook answers back.
+// Puts the window, the versions and the hook properties back.
 function currency_done( res )
   EraseGlobalProperty( "#TradeBalance" );
   EraseGlobalProperty( "#TradeCompleteResult" );
@@ -134,9 +122,7 @@ function currency_done( res )
   return res;
 endfunction
 
-// Opening the window tells each side what it may spend and that neither has
-// offered anything yet. Waited for without open_trade(): the init events and these
-// four are on their way at the same time, and wait_for_trades() would drop them.
+// Not open_trade(): it would drop the currency events that arrive with the init events.
 exported function ledger_on_open( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -168,8 +154,6 @@ exported function ledger_on_open( resmgn )
   return currency_done( res );
 endfunction
 
-// What a client types into its boxes reaches the other side, and the core keeps it
-// where a script can read it - without anything leaving the backpack.
 exported function offer_reaches_the_partner( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -208,9 +192,7 @@ exported function offer_reaches_the_partner( resmgn )
   return currency_done( res );
 endfunction
 
-// More than the character can spend is cut down to what it has, and the balance is
-// sent again so the client at least shows the right ceiling. The client owns its
-// own boxes and there is no packet to write them, so that is all the core can do.
+// The client can only be told its balance, no packet writes its entry boxes.
 exported function offer_is_clamped( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -242,8 +224,6 @@ exported function offer_is_clamped( resmgn )
   return currency_done( res );
 endfunction
 
-// Changing the offer takes back whatever was accepted before, the same way putting
-// another item into the window does.
 exported function offer_resets_accept( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -269,8 +249,6 @@ exported function offer_resets_accept( resmgn )
   return currency_done( res );
 endfunction
 
-// Cancelling forgets both offers, so a fresh window does not start out owing
-// anything.
 exported function cancel_clears_the_offer( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -304,8 +282,7 @@ exported function cancel_clears_the_offer( resmgn )
   return currency_done( res );
 endfunction
 
-// Both sides accept and what was offered changes hands - the gold by the core, the platinum by the hook, which is the only thing
-// that can move a number the core knows nothing about.
+// The core moves the gold, the hook the platinum.
 exported function coins_change_hands( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -341,15 +318,12 @@ exported function coins_change_hands( resmgn )
 
   send_accept( 0, 1 );
   send_accept( 1, 1 );
-  // a completed trade closes the window on both sides
   res := wait_for_trades( TRADE_ACTION_CANCEL );
   if ( !res )
     return currency_done( res );
   endif
 
-  // The hook is called with whoever's accept completed the trade first, and which of the two
-  // that is comes down to which packet the core read first, so the offers are told apart by
-  // the serials the hook was given rather than by their place in the call.
+  // character1 is whoever accepted last, and the order of the two packets is not fixed.
   var call := GetGlobalProperty( "#TradeCompleteCall" );
   if ( !call )
     res := ret_error( "the OnTradeComplete hook was not called" );
@@ -380,9 +354,6 @@ exported function coins_change_hands( resmgn )
   return currency_done( res );
 endfunction
 
-// Coins put into the window as items have left the backpack, so the balance the currency
-// boxes draw on is that much lower - and the client has to be told, or the ceiling it
-// works out for its own boxes stays wrong.
 exported function items_lower_the_ledger( resmgn )
   var res := currency_setup( resmgn );
   if ( !res )
@@ -416,9 +387,7 @@ exported function items_lower_the_ledger( resmgn )
   return currency_done( res );
 endfunction
 
-// Anything that takes coins out of the backpack while the window is open lowers what the
-// currency boxes may draw on - not only putting them into the window. A lift is enough: the
-// coins are on the cursor and no longer in the pack.
+// Coins on the cursor are not in the backpack either.
 exported function lift_lowers_the_ledger( resmgn )
   var res := currency_setup( resmgn );
   if ( !res )
@@ -437,11 +406,11 @@ exported function lift_lowers_the_ledger( resmgn )
   endif
   settle_trade_events();
 
-  // not lift_item(): it waits out a rejection window and would throw the ledger away
+  // not lift_item(): it would drop the ledger event
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := "lift_item", arg := coins.serial, id := 0 } );
 
-  // one coin onto the cursor leaves 499 in the pack
+  // one coin is on the cursor
   var events := collect_currency( 1 );
   if ( !has_currency( events, 0, TRADE_ACTION_UPDATE_LEDGER, 499, 0 ) )
     res := ret_error( $"client 0 was not told its balance dropped: {currency_events_str( events )}" );
@@ -452,8 +421,6 @@ exported function lift_lowers_the_ledger( resmgn )
   return currency_done( res );
 endfunction
 
-// An offer the character does not cover when both accept takes both accepts back. The window
-// stays open, so the amount can be corrected.
 exported function stale_offer_keeps_the_window( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -479,8 +446,6 @@ exported function stale_offer_keeps_the_window( resmgn )
     return currency_done( res );
   endif
 
-  // both are spent elsewhere before the two get round to accepting - the platinum
-  // the same way it was given, since only the hook knows what it is
   clear_coins();
   give_platinum( char, 2 );
   res := give_coins( resmgn, char, GOLD, 100 );
@@ -509,8 +474,6 @@ exported function stale_offer_keeps_the_window( resmgn )
   return currency_done( res );
 endfunction
 
-// A hook that says no calls the trade off: nothing is swapped and no coin moves,
-// so both sides get everything back.
 exported function hook_can_refuse( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -543,8 +506,6 @@ exported function hook_can_refuse( resmgn )
   return currency_done( res );
 endfunction
 
-// A hook that says it settled the currency itself keeps the core out of the
-// backpacks.
 exported function hook_can_settle_itself( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -585,8 +546,7 @@ exported function hook_can_settle_itself( resmgn )
   return currency_done( res );
 endfunction
 
-// The balance the hook hands back is what the window may offer, whatever the
-// character actually carries. Both backpacks are empty here.
+// Both backpacks are empty here.
 exported function hook_decides_the_balance( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -608,8 +568,6 @@ exported function hook_decides_the_balance( resmgn )
   return currency_done( res );
 endfunction
 
-// SetTradeCurrencyOffer does from a script what the client's boxes do, ceiling
-// included.
 exported function module_function_sets_the_offer( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -636,8 +594,6 @@ exported function module_function_sets_the_offer( resmgn )
   return currency_done( res );
 endfunction
 
-// A client that does not draw the boxes is never told about them, and what such a
-// client sends is dropped - which is the whole reason for the version gate.
 exported function old_client_hears_nothing( resmgn )
   close_trades();
   var res := resmgn.UpdateConfiguration( struct{ EnableTradeCurrency := 1 } );
@@ -655,7 +611,7 @@ exported function old_client_hears_nothing( resmgn )
     return res;
   endif
 
-  // the clients are still on the version they log in with
+  // the clients still have the version they log in with
   res := wait_for_no_currency();
   if ( res )
     send_trade_currency( 0, 100 );
@@ -672,8 +628,6 @@ exported function old_client_hears_nothing( resmgn )
   return res;
 endfunction
 
-// With the option off the window has no currency at all, whatever the client
-// speaks - an upgrade changes nothing for a shard that did not ask for it.
 exported function option_off_says_nothing( resmgn )
   close_trades();
   var res := clear_coins();
@@ -708,8 +662,6 @@ exported function option_off_says_nothing( resmgn )
   return currency_done( res );
 endfunction
 
-// Lifts one of 500 coins with the window open and expects the TradeCurrencyBalance hook to have
-// been left alone the whole time.
 function balance_hook_stays_silent( resmgn )
   var coins := resmgn.CreateItemInContainer( char.backpack, GOLD, 500 );
   if ( !coins )
@@ -731,7 +683,6 @@ function balance_hook_stays_silent( resmgn )
   return 1;
 endfunction
 
-// The hook can be costly, so a shard that did not turn the feature on is not asked.
 exported function option_off_skips_balance_hook( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -743,7 +694,6 @@ exported function option_off_skips_balance_hook( resmgn )
   return currency_done( res );
 endfunction
 
-// Neither is it asked for a client that has no currency boxes.
 exported function old_client_skips_balance_hook( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -755,7 +705,6 @@ exported function old_client_skips_balance_hook( resmgn )
   return currency_done( res );
 endfunction
 
-// With the option off a script can not offer currency either, so no gold moves.
 exported function option_off_refuses_script_offer( resmgn )
   close_trades();
   var res := clear_coins();
@@ -779,8 +728,7 @@ exported function option_off_refuses_script_offer( resmgn )
   return currency_done( res );
 endfunction
 
-// An offer cut short carries no amounts. The core reads into a buffer it does not clear, so it
-// must not take the bytes of an earlier packet for them.
+// The core must not read the amounts from the bytes of an earlier packet.
 exported function short_offer_is_ignored( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -800,7 +748,7 @@ exported function short_offer_is_ignored( resmgn )
     return currency_done( ret_error( $"the offer did not reach client 1: {currency_events_str( events )}" ) );
   endif
 
-  // up to and including the gold, which would raise the offer to 300
+  // ends after the gold, which would raise the offer to 300
   var pkt := CreatePacket( 0x6F, 12 );
   pkt.SetInt16( 1, 12 );
   pkt.SetInt8( 3, TRADE_ACTION_UPDATE_GOLD );
@@ -818,7 +766,6 @@ exported function short_offer_is_ignored( resmgn )
   return currency_done( res );
 endfunction
 
-// Offers gold for a client and waits until the core has it.
 function offer_gold( id, chr, amount )
   send_trade_currency( id, amount );
   var res := client_sync( clientcon, id );
@@ -834,7 +781,6 @@ function offer_gold( id, chr, amount )
   return 1;
 endfunction
 
-// Both sides accept, and the window closes on both.
 function accept_and_close()
   Clear_Event_Queue();
   send_accept( 0, 1 );
@@ -851,7 +797,6 @@ function expect_gold( expected, expected2 )
   return 1;
 endfunction
 
-// Puts a new item of client 1's character into the window.
 function offer_item_of_char2( resmgn )
   var item := resmgn.CreateItemInContainer( char2.backpack, 0x0F3F, 1 );
   if ( !item )
@@ -891,7 +836,7 @@ exported function gold_moves_both_ways( resmgn )
   return currency_done( res );
 endfunction
 
-// The gold is taken pile by pile, so the last one is split.
+// The gold is taken pile by pile, and the last pile is split.
 exported function offer_spans_several_piles( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -931,7 +876,6 @@ function restore_max_items( saved )
   return 1;
 endfunction
 
-// Gold the receiver has no room for lies at their feet, as a traded item would.
 exported function full_pack_drops_gold_at_feet( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -942,7 +886,7 @@ exported function full_pack_drops_gold_at_feet( resmgn )
   endif
 
   var bag := char2.backpack;
-  // The limit is lowered to one item below, and this is that one.
+  // The limit is lowered to this one item below.
   var filler := resmgn.CreateItemInContainer( bag, 0x0F3F, 1 );
   if ( !filler )
     return currency_done( ret_error( $"could not fill the pack: {filler}" ) );
@@ -981,7 +925,6 @@ function restore_backpack( saved )
   return 1;
 endfunction
 
-// Client 1's character wears the pack with the CanInsert script until the case is cleaned up.
 function wear_scripted_pack( resmgn )
   var own := char2.backpack;
   var worn := CreateItemAtLocation( char2.x, char2.y, char2.z, 0x200E77, 1, char2.realm );
@@ -997,8 +940,7 @@ function wear_scripted_pack( resmgn )
   return EquipItem( char2, worn );
 endfunction
 
-// A pack's CanInsert script runs as the gold arrives and can close the window. Gold and items
-// still both change hands: one side must not pay and get nothing.
+// The CanInsert script closes the window as the gold arrives. The items still have to change hands.
 exported function closing_pack_keeps_deal_whole( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1036,7 +978,6 @@ exported function closing_pack_keeps_deal_whole( resmgn )
   return currency_done( res );
 endfunction
 
-// The OnTradeComplete hook may close the window itself: everybody keeps what is theirs.
 exported function hook_may_close_the_window( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1066,8 +1007,7 @@ exported function hook_may_close_the_window( resmgn )
   return currency_done( res );
 endfunction
 
-// The client works out the limit of its boxes from the balance it was last sent, so a refused
-// accept has to come with the current one.
+// The client limits its boxes by the balance it was last sent.
 exported function stale_offer_resends_balance( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1097,8 +1037,7 @@ exported function stale_offer_resends_balance( resmgn )
   return currency_done( res );
 endfunction
 
-// A balance hook can report gold that is not in the backpack. The core only moves coins, so unless
-// OnTradeComplete says it moved the gold, the trade is cancelled and nobody is paid short.
+// The balance hook reports gold the backpack does not hold. OnTradeComplete leaves it to the core.
 exported function gold_not_carried_cancels( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1125,7 +1064,6 @@ exported function gold_not_carried_cancels( resmgn )
   return currency_done( res );
 endfunction
 
-// The balance hook may end the trade while an offer is checked against it.
 exported function balance_hook_closes_on_offer( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1145,7 +1083,6 @@ exported function balance_hook_closes_on_offer( resmgn )
   return currency_done( res );
 endfunction
 
-// The same while the accepted trade is checked: no gold moves in a closed trade.
 exported function balance_hook_closes_on_accept( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1171,8 +1108,6 @@ exported function balance_hook_closes_on_accept( resmgn )
   return currency_done( res );
 endfunction
 
-// The pile the gold would join can be destroyed by the pack's CanInsert script. The gold then
-// becomes a pile of its own.
 exported function gold_survives_a_destroyed_pile( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1203,7 +1138,7 @@ exported function gold_survives_a_destroyed_pile( resmgn )
   return currency_done( res );
 endfunction
 
-// Both have accepted 300, so an amount the OnTradeComplete hook sets has to be accepted again.
+// Both accepted 300, so the amount the hook sets has to be accepted again.
 exported function hook_changes_the_offer( resmgn )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1228,7 +1163,7 @@ exported function hook_changes_the_offer( resmgn )
     res := expect_gold( 500, 0 );
   endif
   if ( res )
-    // the hook lowered the offer, which holds back an accept
+    // the hook lowered the offer
     Sleepms( ACCEPT_DELAY_MS );
     res := accept_and_close();
   endif
@@ -1238,8 +1173,7 @@ exported function hook_changes_the_offer( resmgn )
   return currency_done( res );
 endfunction
 
-// The other side may click accept while its screen still shows the higher amount. That accept must
-// not count, one made after the delay does.
+// The accept may have been clicked while the screen still showed the higher amount.
 function lowered_offer_case( resmgn, gold, platinum )
   var res := currency_setup( resmgn );
   if ( res )
@@ -1289,7 +1223,6 @@ exported function lowered_platinum_delays_accept( resmgn )
   return lowered_offer_case( resmgn, 300, 1 );
 endfunction
 
-// Raising an offer is no trap, so it holds nobody up.
 exported function raised_offer_has_no_delay( resmgn )
   var res := currency_setup( resmgn );
   if ( res )

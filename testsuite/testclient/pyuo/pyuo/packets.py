@@ -635,9 +635,7 @@ class StatusBarInfoPacket(Packet):
       self.mindmg = self.dushort()
       self.maxdmg = self.dushort()
       self.tithing = self.duint()
-    # The entries client 7.0.30.0 added, in the order the core writes them - see
-    # send_full_statmsg() in statmsg.cpp. Other servers are documented sending a
-    # longer block here; what this client has to read is what POL sends.
+    # Added by client 7.0.30.0, see send_full_statmsg() in statmsg.cpp. Other servers send more.
     if flag >= 6:
       self.rcapphysical = self.dushort()
       self.rcapfire = self.dushort()
@@ -1298,8 +1296,8 @@ class SecureTradingPacket(Packet):
   ''' Secure trading window, both directions
 
   The core sends the 47 bytes long form (with a name) for ACTION_INIT and the
-  17 bytes long one for every other action, see dropitem.cpp. What the client
-  sends back is one byte shorter: it stops after cont2, without the havename.
+  17 bytes long one for every other action, see dropitem.cpp. The client's own
+  ACTION_UPDATE_GOLD is one byte shorter, without the havename.
 
   The meaning of the three serial fields depends on the action:
   - ACTION_INIT:   serial is the other character, cont1/cont2 are the two trade
@@ -1308,10 +1306,9 @@ class SecureTradingPacket(Packet):
   - ACTION_STATUS: serial is the receiving client's own trade container,
                    cont1/cont2 are the accept flags, cont1 being its own one
   - ACTION_UPDATE_GOLD/ACTION_UPDATE_LEDGER: serial is the receiving client's
-                   own trade container, cont1/cont2 are the gold and the
-                   platinum amount. Outgoing, UPDATE_GOLD is what the other
-                   side offers and UPDATE_LEDGER what this client may spend;
-                   incoming, UPDATE_GOLD is what this client wants to offer
+                   own trade container, cont1/cont2 are gold and platinum.
+                   From the core, UPDATE_GOLD is what the other side offers
+                   and UPDATE_LEDGER what this client may offer
   '''
 
   cmd = 0x6f
@@ -1519,8 +1516,7 @@ class DrawObjectPacket(Packet):
     self.color = self.dushort()
     self.flag = self.duchar()
     self.notoriety = self.duchar()
-    # From client 7.0.33.1 on every worn item carries a colour. Nothing in the packet says which
-    # form it is, but only the right one ends at its length.
+    # From client 7.0.33.1 on every worn item has a colour. Only the right form ends at the length.
     start = self.readCount
     try:
       self.equip = self.decodeEquip(False)
@@ -1546,7 +1542,6 @@ class DrawObjectPacket(Packet):
       if alwaysColor:
         color = self.dushort()
       elif graphic & 0x8000:
-        # The top bit is not part of the graphic.
         graphic &= 0x7fff
         color = self.dushort()
       equip.append({

@@ -257,7 +257,6 @@ void GottenItem::handle( Network::Client* client, PKTIN_07* msg )
   {
     send_full_statmsg( client, client->chr );
   }
-  // Coins on the cursor are not in the backpack, so they can not be offered.
   send_trade_ledger( client->chr );
 }
 

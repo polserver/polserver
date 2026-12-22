@@ -1,8 +1,7 @@
 use uo;
 
-// Approves every insert, and does to a trade what a shard's own pack script could. While
-// #PackClosesTrade names a character, the first insert closes that character's trade window. While
-// #PackEatsPile is set, the pile the gold is about to join is destroyed.
+// Approves every insert. The first one closes the trade window of the character in
+// #PackClosesTrade. With #PackEatsPile set, the pile the gold is about to join is destroyed.
 program pack_closes_trade( unused character, unused container, unused movetype, unused inserttype,
                            unused adding_item, existing_stack, unused amount_to_add )
   var serial := GetGlobalProperty( "#PackClosesTrade" );
