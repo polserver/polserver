@@ -13,7 +13,7 @@
       <list>elipsis ... : repeat entries are allowed.</list>
       <bottom>This means the punctuation in these cases should NOT be in the actual config files used by POL, they only appear here for information purposes. Exception: curly braces { } are used to define an element in a config file. These must be present in the actual file. Numbers: write them in decimal, or in hex with a leading 0x. Do not pad a number with leading zeros: many settings read a leading 0 as octal, so 010 is 8, while others read it as decimal 10.</bottom>
     </desc>
-    <datemodified>12/12/2026</datemodified>
+    <datemodified>12/23/2026</datemodified>
 </fileheader>
 
 
@@ -261,7 +261,9 @@ SystemMethod
     <explain>Defines the script file and function to call for the core to call. The script should be in the same package as the syshook.cfg.</explain>
     <explain>The script_name_with_ecl should define a 'program' which will be run on server start.</explain>
     <explain>The exported_func_name should be defined with the 'exported' keyword.</explain>
-    <explain>The list of SyshookNames: CheckSkill, OpenSpellbook, GetBookPage, CombatAdvancement, ParryAdvancement, Attack, Pushthrough, SpeechMul, HitMiss, OnCast, CanDecay, Ouch, CanDie, UnHide, CloseCustomHouse, WarmodeChange, CanTrade, ConsumeAmmunition</explain>
+    <explain>The list of SyshookNames: CheckSkill, OpenSpellbook, GetBookPage, CombatAdvancement, ParryAdvancement, Attack, Pushthrough, SpeechMul, HitMiss, OnCast, CanDecay, Ouch, CanDie, UnHide, CloseCustomHouse, WarmodeChange, CanTrade, TradeCurrencyBalance, OnTradeComplete, ConsumeAmmunition</explain>
+    <explain><i>TradeCurrencyBalance( character )</i>: returns how much currency the character may offer in the secure trade window, as a <code>struct{ gold, platinum }</code>. A member that is missing is left to the core: the gold coins in the backpack, and no platinum. Any other return value leaves both to the core. If the gold is more than the coins in the backpack, <i>OnTradeComplete</i> has to move it and return 2. The hook is called whenever the balance is sent or checked, so keep it cheap. It is only called when <i>EnableTradeCurrency</i> is on.</explain>
+    <explain><i>OnTradeComplete( character1, character2, offer1, offer2 )</i>: called when both sides have accepted a secure trade, before anything changes hands. It is called for every trade, also when <i>EnableTradeCurrency</i> is off. <i>character1</i> is the one who accepted last. Each <i>offer</i> is a <code>struct{ gold, platinum }</code> with what that character offered in the currency boxes. Return 1 to let the core move the gold, 2 if the script has moved it, or 0 to cancel the trade. Any other number counts as 1. Anything that is neither a number nor a boolean, or a script error, cancels the trade. If the core is to move more gold than the backpack holds, it cancels the trade. If the hook changes an offer with uo::SetTradeCurrencyOffer(), the window stays open and both sides have to accept again. In both cases, and if the hook puts more into the windows than fits, the trade does not complete although the hook has run: do not move platinum before returning in these cases. The core never moves platinum: the hook has to do that, and no platinum can be offered unless this hook is installed.</explain>
     <explain>SystemMethod entries define method scripts for given objtypes, the itemdesc/npctemplate specific methodscripts still will be first checked. Inheritance according to the objref documentation will be respected.</explain>
     <explain>Supported class keys are:</explain>
     <explain>UObject, Item, Equipment, Lockable, Map, Multi, Armor, Weapon, Door, Container, Boat, House, Spellbook, Corpse, Npc, Character, Client, Account, Party, Guild</explain>
@@ -367,6 +369,7 @@ Spell (int spellid)
 [TitleGuildSeparator            (string {default " "})]
 [ForceNewObjCachePackets        (0/1 {default 0})]
 [AllowMovingTrade               (0/1 {default 0})]
+[EnableTradeCurrency            (0/1 {default 0})]
 [CoreHandledLocks               (0/1 {default 0})]
 [DefaultAttributeCap            (int in tenths {default 1000})]
 [CoreSendsCaps                  (0/1 {default 0})]
@@ -426,6 +429,7 @@ Spell (int spellid)
   <explain><i>TitleGuildSeparator:</i> String inserted before the "[guild]" part (default a single space), and only when a title_guild is set. Only the AOS tooltip has a guild part; the paperdoll has none, and the separate <i>[guild]</i> overhead text sent by single-click (CoreHandledTags 0x1) is unaffected.</explain>
   <explain><i>ForceNewObjCachePackets:</i> Forces to only send new ObjectCacheInfos for Tooltips (since 5.0.0)</explain>
   <explain><i>AllowMovingTrade:</i>  0 Disables moving more than 4 tiles away with an open trade window, cancels trading window.</explain>
+  <explain><i>EnableTradeCurrency:</i> Enables the gold and platinum boxes of the secure trade window for clients 7.0.45.65 and newer. The gold a character may offer is the coins in its backpack. They stay there until both sides have accepted, and are then moved by the core. Coins that do not fit into the receiving backpack are placed at the feet of the character. When a player lowers an offer, an accept by the other side does not count for one second. If the coins are gone by then, both accepts are taken back and the window stays open. Platinum is not an item. It stays at zero unless a <i>TradeCurrencyBalance</i> system hook reports a balance and an <i>OnTradeComplete</i> hook is installed to move it. The client can not be told to change its entry boxes: if the core lowers an amount, the box still shows what the player typed.</explain>
   <explain><i>CoreHandledLocks:</i> If enabled, core will handle the change of skill locks and stat locks from the client (setting the attribute locks).</explain>
   <explain><i>DefaultAttributeCap:</i> defines which value POL should use as cap for attributes.</explain>
   <explain><i>CoreSendsCaps:</i> makes POL send attribute cap information in the Send Skills (0x3A) packet.</explain>

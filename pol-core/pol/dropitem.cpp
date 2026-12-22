@@ -22,11 +22,16 @@
  */
 
 
+#include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <string>
 
+#include "bscript/bdouble.h"
 #include "bscript/berror.h"
 #include "bscript/blong.h"
+#include "bscript/bobject.h"
+#include "bscript/bstruct.h"
 #include "clib/clib_endian.h"
 #include "clib/logfacility.h"
 #include "clib/passert.h"
@@ -55,6 +60,7 @@
 #include "pol/network/pktboth.h"
 #include "pol/network/pktdef.h"
 #include "pol/network/pktin.h"
+#include "pol/polclock.h"
 #include "pol/realms/realm.h"
 #include "pol/reftypes.h"
 #include "pol/statmsg.h"
@@ -70,6 +76,8 @@
 namespace Pol::Core
 {
 void send_trade_statuses( Mobile::Character* chr );
+void send_trade_ledger( Mobile::Character* chr );
+void send_trade_offer( Mobile::Character* chr );
 
 bool place_item_in_container( Network::Client* client, Items::Item* item, UContainer* cont,
                               const Pos2d& pos, u8 slotIndex, const GottenItem& gotten )
@@ -240,6 +248,10 @@ bool do_place_item_in_secure_trade_container( Network::Client* client, Items::It
 
   send_trade_statuses( client->chr );
   send_trade_statuses( dropon->client->chr );
+
+  // Coins put into the window have left the backpack, and the client limits its currency boxes by
+  // the balance it was last sent.
+  send_trade_ledger( client->chr );
 
   client->restart();
   return true;
@@ -561,6 +573,11 @@ bool do_open_trade_window( Network::Client* client, Items::Item* item, Mobile::C
   msg->Write( Clib::strUtf8ToCp1252( client->chr->name() ).c_str(), 30, false );
   msg.Send( dropon->client );
 
+  send_trade_ledger( client->chr );
+  send_trade_ledger( dropon );
+  send_trade_offer( client->chr );
+  send_trade_offer( dropon );
+
   if ( item != nullptr )
     return place_item_in_secure_trade_container( client, item, Pos2d( 20, 20 ) );
   return true;
@@ -812,6 +829,7 @@ void drop_item( Network::Client* client, PKTIN_08_V1* msg )
   if ( !res && !item->orphan() )
     info.undo( client->chr );
   send_full_statmsg( client, client->chr );
+  send_trade_ledger( client->chr );
 }
 
 
@@ -875,6 +893,7 @@ void drop_item_v2( Network::Client* client, PKTIN_08_V2* msg )
   }
 
   send_full_statmsg( client, client->chr );
+  send_trade_ledger( client->chr );
 }
 
 void return_traded_items( Mobile::Character* chr )
@@ -935,6 +954,7 @@ void cancel_trade( Mobile::Character* chr1 )
 
   return_traded_items( chr1 );
   chr1->trading_with( nullptr );
+  chr1->clear_trade_currency();
 
   if ( chr1->client )
   {
@@ -951,6 +971,7 @@ void cancel_trade( Mobile::Character* chr1 )
   {
     return_traded_items( chr2 );
     chr2->trading_with( nullptr );
+    chr2->clear_trade_currency();
     if ( chr2->client )
     {
       Network::PktHelper::PacketOut<Network::PktOut_6F> msg;
@@ -985,26 +1006,388 @@ void send_trade_statuses( Mobile::Character* chr )
   msg.Send( chr->trading_with()->client );
 }
 
-void change_trade_status( Mobile::Character* chr, bool set )
-{
-  chr->trade_accepted( set );
-  send_trade_statuses( chr );
-  if ( chr->trade_accepted() && chr->trading_with()->trade_accepted() )
 
+namespace
+{
+struct TradeCurrency
+{
+  u32 gold = 0;
+  u32 platinum = 0;
+};
+
+// How long an accept is ignored after the other side lowered its offer. The accept packet does not
+// say what was accepted, so this covers a click made while the client still showed the old amount.
+constexpr polclock_t TRADE_ACCEPT_DELAY = POLCLOCKS_PER_SEC;
+
+// The packet carries a u32, but the amounts also pass through scripts, whose integers are signed.
+constexpr u32 MAX_TRADE_CURRENCY = static_cast<u32>( std::numeric_limits<s32>::max() );
+
+bool trade_currency_enabled( const Network::Client* client )
+{
+  return settingsManager.ssopt.enable_trade_currency && client != nullptr &&
+         ( client->ClientType & Network::CLIENTTYPE_704565 ) != 0;
+}
+
+// Reads one amount out of a hook's struct. A member the hook did not name leaves the amount alone.
+void struct_amount( Bscript::BStruct* info, const char* name, u32* amount )
+{
+  const Bscript::BObjectImp* imp = info->FindMember( name );
+  if ( imp == nullptr )
+    return;
+
+  double value;
+  if ( imp->isa( Bscript::BObjectImp::OTLong ) )
+    value = static_cast<const Bscript::BLong*>( imp )->value();
+  else if ( imp->isa( Bscript::BObjectImp::OTDouble ) )
+    value = static_cast<const Bscript::Double*>( imp )->value();
+  else
+    value = 0;
+
+  if ( !( value > 0 ) )  // also true for NaN, which no integer can hold
+    *amount = 0;
+  else
+    *amount = value >= MAX_TRADE_CURRENCY ? MAX_TRADE_CURRENCY : static_cast<u32>( value );
+}
+
+Bscript::BStruct* make_currency_struct( const TradeCurrency& amounts )
+{
+  auto* info = new Bscript::BStruct;
+  info->addMember( "gold", new Bscript::BLong( amounts.gold ) );
+  info->addMember( "platinum", new Bscript::BLong( amounts.platinum ) );
+  return info;
+}
+
+u32 gold_carried( Mobile::Character* chr )
+{
+  UContainer* bp = chr->backpack();
+  if ( bp == nullptr )
+    return 0;
+  return std::min<u32>( bp->find_sumof_objtype_noninuse( UOBJ_GOLD_COIN ), MAX_TRADE_CURRENCY );
+}
+
+// What this character may offer. There is no platinum item: only a TradeCurrencyBalance hook knows
+// of any.
+TradeCurrency trade_currency_balance( Mobile::Character* chr )
+{
+  TradeCurrency amounts{ gold_carried( chr ), 0 };
+
+  if ( gamestate.system_hooks.trade_currency_balance != nullptr )
   {
-    UContainer* cont0 = chr->trade_container();
-    UContainer* cont1 = chr->trading_with()->trade_container();
-    if ( cont0->can_swap( *cont1 ) )
+    Bscript::BObject obj = gamestate.system_hooks.trade_currency_balance->call_object(
+        new Module::ECharacterRefObjImp( chr ) );
+    if ( Bscript::BStruct* info = obj.impptr_if<Bscript::BStruct>(); info != nullptr )
     {
-      cont0->swap( *cont1 );
-      cancel_trade( chr );
+      struct_amount( info, "gold", &amounts.gold );
+      struct_amount( info, "platinum", &amounts.platinum );
+    }
+  }
+
+  // Only the OnTradeComplete hook can hand platinum over, so without one none may be offered.
+  if ( gamestate.system_hooks.on_trade_complete == nullptr )
+    amounts.platinum = 0;
+
+  return amounts;
+}
+
+TradeCurrency trade_currency_offered( Mobile::Character* chr )
+{
+  return { chr->trade_gold(), chr->trade_platinum() };
+}
+
+void send_trade_currency( Mobile::Character* to, u8 action, u32 cont_serial,
+                          const TradeCurrency& amounts )
+{
+  if ( !trade_currency_enabled( to->client ) )
+    return;
+
+  Network::PktHelper::PacketOut<Network::PktOut_6F> msg;
+  msg->WriteFlipped<u16>( 17u );  // no name
+  msg->Write<u8>( action );
+  msg->Write<u32>( cont_serial );
+  msg->WriteFlipped<u32>( amounts.gold );
+  msg->WriteFlipped<u32>( amounts.platinum );
+  msg->offset++;  // u8 havename
+  msg.Send( to->client );
+}
+
+// What the backpack refuses lands at the character's feet, as in return_traded_items().
+void give_to_backpack( Mobile::Character* chr, Items::Item* item )
+{
+  UContainer* bp = chr->backpack();
+  ItemRef itemref( item );
+
+  if ( bp != nullptr )
+  {
+    // The CanInsert script can destroy or move the pile.
+    Items::Item* stack = bp->find_addable_stack( item );
+    ItemRef stackref( stack );
+    if ( stack != nullptr &&
+         bp->can_insert_increase_stack( chr, UContainer::MT_CORE_MOVED, stack, item->getamount(),
+                                        item ) &&
+         !item->orphan() && !stack->orphan() && stack->container() == bp )
+    {
+      u16 added = item->getamount();
+      stack->add_to_self( item );  // destroys item
+      update_item_to_inrange( stack );
+      bp->on_insert_increase_stack( chr, UContainer::MT_CORE_MOVED, stack, added );
+      return;
+    }
+
+    if ( !item->orphan() && bp->can_add( *item ) &&
+         bp->can_insert_add_item( chr, UContainer::MT_CORE_MOVED, item ) && !item->orphan() &&
+         Items::move_into( *item, *bp ) )
+    {
+      if ( chr->client != nullptr )
+        send_put_in_container( chr->client, item );
+      bp->on_insert_add_item( chr, UContainer::MT_CORE_MOVED, item );
+      return;
+    }
+  }
+
+  if ( !item->orphan() && Items::place_at( *item, chr->pos() ) )
+    send_item_moved( item, item->pos() );
+}
+
+// Moves less than the amount if an insert script takes coins from the sender on the way.
+void move_trade_gold( Mobile::Character* from, Mobile::Character* to, u32 amount )
+{
+  while ( amount != 0 )
+  {
+    // Looked up every time: the insert scripts can replace the backpack.
+    UContainer* frombp = from->backpack();
+    Items::Item* stack =
+        frombp != nullptr ? frombp->find_objtype_noninuse( UOBJ_GOLD_COIN ) : nullptr;
+    if ( stack == nullptr )
+      break;
+
+    u16 take = static_cast<u16>( std::min<u32>( amount, stack->getamount() ) );
+    Items::Item* coins;
+    if ( take == stack->getamount() )
+    {
+      coins = stack->clone();
+      destroy_item( stack );
     }
     else
     {
-      POLLOG_ERRORLN( "Can't swap trade containers: ic0={},w0={}, ic1={},w1={}",
-                      cont0->item_count(), cont0->weight(), cont1->item_count(), cont1->weight() );
+      coins = stack->remove_part_of_stack( take );
+      update_item_to_inrange( stack );
     }
+    if ( coins == nullptr )
+      break;
+
+    amount -= take;
+    give_to_backpack( to, coins );
   }
+
+  if ( amount != 0 )
+    POLLOG_ERRORLN( "Trade paid short: {} gold offered by {:#x} to {:#x} was gone.", amount,
+                    from->serial, to->serial );
+}
+}  // namespace
+
+// Tells a character's own client how much it may offer.
+void send_trade_ledger( Mobile::Character* chr )
+{
+  // Checked before the balance is asked for: that runs a script.
+  if ( !chr->is_trading() || !trade_currency_enabled( chr->client ) )
+    return;
+  send_trade_currency( chr, PKTBI_6F::ACTION_UPDATE_LEDGER, chr->trade_container()->serial_ext,
+                       trade_currency_balance( chr ) );
+}
+
+// Tells the partner what this character offers. The packet names the receiving client's own trade
+// container.
+void send_trade_offer( Mobile::Character* chr )
+{
+  Mobile::Character* partner = chr->trading_with();
+  if ( partner == nullptr )
+    return;
+  send_trade_currency( partner, PKTBI_6F::ACTION_UPDATE_GOLD,
+                       partner->trade_container()->serial_ext, trade_currency_offered( chr ) );
+}
+
+// Nothing leaves the backpack here. The offer is checked again when the trade completes.
+void set_trade_currency( Mobile::Character* chr, u32 gold, u32 platinum )
+{
+  if ( !chr->is_trading() )
+    return;
+
+  TradeCurrency balance = trade_currency_balance( chr );
+  if ( !chr->is_trading() )  // the balance hook can close the window
+    return;
+  bool clamped = false;
+  if ( gold > balance.gold )
+  {
+    gold = balance.gold;
+    clamped = true;
+  }
+  if ( platinum > balance.platinum )
+  {
+    platinum = balance.platinum;
+    clamped = true;
+  }
+
+  if ( chr->trade_gold() != gold || chr->trade_platinum() != platinum )
+  {
+    if ( gold < chr->trade_gold() || platinum < chr->trade_platinum() )
+      chr->trading_with()->trade_accept_after( polclock() + TRADE_ACCEPT_DELAY );
+    chr->trade_gold( gold );
+    chr->trade_platinum( platinum );
+
+    // Changing the offer invalidates an accept of either side, the same way adding an item does.
+    chr->trade_accepted( false );
+    chr->trading_with()->trade_accepted( false );
+    send_trade_statuses( chr );
+
+    send_trade_offer( chr );
+  }
+
+  // No packet writes the client's entry boxes, so only its balance can be corrected.
+  if ( clamped )
+    send_trade_ledger( chr );
+}
+
+Bscript::BObjectImp* get_trade_currency( Mobile::Character* chr )
+{
+  if ( !chr->is_trading() )
+    return new Bscript::BError( "That has no active tradewindow" );
+  return make_currency_struct( trade_currency_offered( chr ) );
+}
+
+namespace
+{
+// What is left to do for a trade both sides have accepted.
+enum class TradeSettlement
+{
+  MoveGold,   // swap the items and move the offered gold
+  ItemsOnly,  // swap the items, the OnTradeComplete hook settled the currency
+  Retry,      // an offer is no longer covered, the window stays open
+  Changed,    // the OnTradeComplete hook changed an offer, both sides have to accept again
+  Cancel,     // the OnTradeComplete hook refused the trade
+  Closed      // a hook closed the window
+};
+
+TradeSettlement settle_trade_currency( Mobile::Character* chr1, Mobile::Character* chr2 )
+{
+  TradeCurrency offer1 = trade_currency_offered( chr1 );
+  TradeCurrency offer2 = trade_currency_offered( chr2 );
+  bool has_currency = ( offer1.gold | offer1.platinum | offer2.gold | offer2.platinum ) != 0;
+
+  // The offered coins stay in the backpack, so they can be gone by the time both accept.
+  if ( has_currency )
+  {
+    TradeCurrency bal1 = trade_currency_balance( chr1 );
+    TradeCurrency bal2 = trade_currency_balance( chr2 );
+    if ( chr1->trading_with() != chr2 )  // the balance hook can close the window
+      return TradeSettlement::Closed;
+    if ( offer1.gold > bal1.gold || offer1.platinum > bal1.platinum || offer2.gold > bal2.gold ||
+         offer2.platinum > bal2.platinum )
+      return TradeSettlement::Retry;
+  }
+
+  if ( gamestate.system_hooks.on_trade_complete == nullptr )
+    return TradeSettlement::MoveGold;
+
+  int result = gamestate.system_hooks.on_trade_complete->call_long(
+      new Module::ECharacterRefObjImp( chr1 ), new Module::ECharacterRefObjImp( chr2 ),
+      make_currency_struct( offer1 ), make_currency_struct( offer2 ) );
+
+  if ( chr1->trading_with() != chr2 )
+    return TradeSettlement::Closed;
+  if ( result == 0 )
+    return TradeSettlement::Cancel;
+  if ( chr1->trade_gold() != offer1.gold || chr1->trade_platinum() != offer1.platinum ||
+       chr2->trade_gold() != offer2.gold || chr2->trade_platinum() != offer2.platinum )
+    return TradeSettlement::Changed;
+  return result == 2 ? TradeSettlement::ItemsOnly : TradeSettlement::MoveGold;
+}
+
+// Takes both accepts back and leaves the window open, so the offer can be corrected.
+void reopen_trade( Mobile::Character* chr1, Mobile::Character* chr2 )
+{
+  chr1->trade_accepted( false );
+  chr2->trade_accepted( false );
+  send_trade_statuses( chr1 );
+
+  for ( Mobile::Character* chr : { chr1, chr2 } )
+  {
+    send_trade_ledger( chr );
+    if ( chr->client != nullptr )
+      send_sysmessage( chr->client,
+                       "The offered amount is no longer available, so the trade was not "
+                       "completed." );
+  }
+}
+
+void complete_trade( Mobile::Character* chr1, Mobile::Character* chr2 )
+{
+  UContainer* cont1 = chr1->trade_container();
+  UContainer* cont2 = chr2->trade_container();
+  if ( !cont1->can_swap( *cont2 ) )
+  {
+    POLLOG_ERRORLN( "Can't swap trade containers: ic0={},w0={}, ic1={},w1={}", cont1->item_count(),
+                    cont1->weight(), cont2->item_count(), cont2->weight() );
+    return;
+  }
+
+  TradeCurrency offer1 = trade_currency_offered( chr1 );
+  TradeCurrency offer2 = trade_currency_offered( chr2 );
+  TradeSettlement settlement = settle_trade_currency( chr1, chr2 );
+  switch ( settlement )
+  {
+  case TradeSettlement::Retry:
+    reopen_trade( chr1, chr2 );
+    return;
+  case TradeSettlement::Cancel:
+    cancel_trade( chr1 );
+    return;
+  case TradeSettlement::Changed:  // setting an offer has already taken both accepts back
+  case TradeSettlement::Closed:
+    return;
+  case TradeSettlement::MoveGold:
+  case TradeSettlement::ItemsOnly:
+    break;
+  }
+
+  // A balance hook can allow more gold than the backpack holds, and the core only moves coins.
+  if ( settlement == TradeSettlement::MoveGold &&
+       ( offer1.gold > gold_carried( chr1 ) || offer2.gold > gold_carried( chr2 ) ) )
+  {
+    POLLOG_ERRORLN(
+        "Trade cancelled: the offered gold is not in the backpack. OnTradeComplete has to move "
+        "it and return 2." );
+    cancel_trade( chr1 );
+    return;
+  }
+
+  // The hook can have put more items into the windows.
+  if ( !cont1->can_swap( *cont2 ) )
+  {
+    cancel_trade( chr1 );
+    return;
+  }
+
+  // Items first: moving the gold runs the insert scripts of the backpacks, and one of them can
+  // close the window.
+  cont1->swap( *cont2 );
+  if ( settlement == TradeSettlement::MoveGold )
+  {
+    move_trade_gold( chr1, chr2, offer1.gold );
+    move_trade_gold( chr2, chr1, offer2.gold );
+  }
+  if ( chr1->trading_with() == chr2 )
+    cancel_trade( chr1 );
+}
+}  // namespace
+
+void change_trade_status( Mobile::Character* chr, bool set )
+{
+  if ( set && !timer_expired( chr->trade_accept_after(), polclock() ) )
+    set = false;
+  chr->trade_accepted( set );
+  send_trade_statuses( chr );
+  if ( chr->trade_accepted() && chr->trading_with()->trade_accepted() )
+    complete_trade( chr, chr->trading_with() );
 }
 
 void handle_secure_trade_msg( Network::Client* client, PKTBI_6F* msg )
@@ -1030,6 +1413,20 @@ void handle_secure_trade_msg( Network::Client* client, PKTBI_6F* msg )
       INFO_PRINTLN_TRACE( 5 )( "Clear secure trade indicator" );
     }
     change_trade_status( client->chr, set );
+    break;
+
+  case PKTBI_6F::ACTION_UPDATE_GOLD:
+    if ( !trade_currency_enabled( client ) )
+      break;
+    // The receive buffer is not cleared between messages: past the end of a short packet are the
+    // bytes of an earlier one.
+    if ( cfBEu16( msg->msglen ) < PKTBI_6F::CURRENCY_MSGLEN_IN )
+    {
+      INFO_PRINTLN_TRACE( 5 )( "Short secure trade currency packet: {}", cfBEu16( msg->msglen ) );
+      break;
+    }
+    INFO_PRINTLN_TRACE( 5 )( "Update secure trade currency" );
+    set_trade_currency( client->chr, cfBEu32( msg->cont1_serial ), cfBEu32( msg->cont2_serial ) );
     break;
 
   default:

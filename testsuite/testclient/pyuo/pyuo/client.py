@@ -1435,7 +1435,14 @@ class Client:
       self.player.tradecont = None
     elif pkt.action == packets.SecureTradingPacket.ACTION_STATUS:
       self.log.info("Trade status, container 0x%X: %d %d", pkt.serial, pkt.cont1, pkt.cont2)
+    elif pkt.action == packets.SecureTradingPacket.ACTION_UPDATE_GOLD:
+      self.log.info("Trade offer of the other side, container 0x%X: %d gold, %d platinum",
+          pkt.serial, pkt.cont1, pkt.cont2)
+    elif pkt.action == packets.SecureTradingPacket.ACTION_UPDATE_LEDGER:
+      self.log.info("Trade balance, container 0x%X: %d gold, %d platinum",
+          pkt.serial, pkt.cont1, pkt.cont2)
 
+    # cont1/cont2 are the two amounts for the currency actions, see SecureTradingPacket
     self.brain.event(brain.Event(brain.Event.EVT_TRADE, action=pkt.action,
         serial=pkt.serial, cont1=pkt.cont1, cont2=pkt.cont2, name=pkt.name))
 
@@ -2265,6 +2272,19 @@ class Client:
     '''
     po = packets.SecureTradingPacket()
     po.fill(action, self.player.tradecont.serial if self.player.tradecont else 0, flag)
+    self.queue(po)
+
+  @logincomplete
+  def secureTradeCurrency(self, gold, platinum=0):
+    '''! Offers gold and platinum in the running trade, what the currency boxes of the
+    trade window do on a 7.0.45.65 or newer client
+    @param gold int: the gold to offer
+    @param platinum int: the platinum to offer
+    '''
+    po = packets.SecureTradingPacket()
+    po.fill(packets.SecureTradingPacket.ACTION_UPDATE_GOLD,
+        self.player.tradecont.serial if self.player.tradecont else 0,
+        gold=gold, platinum=platinum)
     self.queue(po)
 
   @logincomplete

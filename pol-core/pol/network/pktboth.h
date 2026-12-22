@@ -233,6 +233,15 @@ struct PKTBI_6C
 };
 static_assert( sizeof( PKTBI_6C ) == 19, "size missmatch" );
 
+// The meaning of the three serial fields depends on the action:
+// - ACTION_INIT:          chr_serial is the other character, cont1/cont2 the two trade
+//                         containers, cont1 being the receiving client's own one
+// - ACTION_CANCEL:        chr_serial is the receiving client's own trade container
+// - ACTION_STATUS:        chr_serial is the receiving client's own trade container,
+//                         cont1/cont2 are the accept flags, cont1 being its own one
+// - ACTION_UPDATE_GOLD,
+//   ACTION_UPDATE_LEDGER: chr_serial is a trade container, cont1/cont2 are the gold and
+//                         the platinum amount, see the enum below
 struct PKTBI_6F
 {
   u8 msgtype;
@@ -248,8 +257,17 @@ struct PKTBI_6F
   {
     ACTION_INIT = 0,
     ACTION_CANCEL = 1,
-    ACTION_STATUS = 2
+    ACTION_STATUS = 2,
+    // The currency of the trade window, added in client 7.0.45.65. Incoming it is what
+    // the sending client wants to offer, outgoing what the *other* side offers.
+    ACTION_UPDATE_GOLD = 3,
+    // Outgoing only: what the receiving client itself may spend.
+    ACTION_UPDATE_LEDGER = 4
   };
+
+  // The shortest an incoming ACTION_UPDATE_GOLD can be: it ends after cont2_serial. The 2D
+  // client still writes the trailing havename byte and so sends 17, ClassicUO stops at 16.
+  static constexpr u16 CURRENCY_MSGLEN_IN = 16;
 };
 static_assert( sizeof( PKTBI_6F ) == 47, "size missmatch" );
 

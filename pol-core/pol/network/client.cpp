@@ -410,6 +410,9 @@ void Client::setClientType( ClientTypeFlag type )
   // with fall through !
   switch ( type )
   {
+  case CLIENTTYPE_704565:
+    ClientType |= CLIENTTYPE_704565;
+  // fall through
   case CLIENTTYPE_70331:
     ClientType |= CLIENTTYPE_70331;
   // fall through
