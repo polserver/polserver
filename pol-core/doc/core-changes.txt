@@ -1,5 +1,8 @@
 -- POL100.3.0 --
 12-27-2026 AsYlum:
+    Fixed: possible server crash when a character was logged in again while its old connection was
+           still open.
+12-27-2026 AsYlum:
     Added: servspecopt.cfg EnableTradeCurrency (default 0). It enables the gold and platinum boxes
            of the secure trade window for clients 7.0.45.65 and newer. The gold a player may offer
            is the coins in the backpack, and the core moves it when both sides have accepted.
