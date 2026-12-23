@@ -1034,13 +1034,11 @@ void struct_amount( Bscript::BStruct* info, const char* name, u32* amount )
   if ( imp == nullptr )
     return;
 
-  double value;
-  if ( imp->isa( Bscript::BObjectImp::OTLong ) )
-    value = static_cast<const Bscript::BLong*>( imp )->value();
-  else if ( imp->isa( Bscript::BObjectImp::OTDouble ) )
-    value = static_cast<const Bscript::Double*>( imp )->value();
-  else
-    value = 0;
+  double value = 0;
+  if ( const auto* l = Bscript::impptrIf<const Bscript::BLong>( imp ) )
+    value = l->value();
+  else if ( const auto* d = Bscript::impptrIf<const Bscript::Double>( imp ) )
+    value = d->value();
 
   if ( !( value > 0 ) )  // also true for NaN, which no integer can hold
     *amount = 0;
