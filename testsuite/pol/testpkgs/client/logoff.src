@@ -1,0 +1,11 @@
+use polsys;
+use uo;
+
+// For test_client_logoff_delay.src: counts the runs for a character marked "#TrackLogins", and
+// keeps the time of the last one.
+program logoff( who )
+  if ( GetObjProperty( who, "#TrackLogins" ) )
+    SetObjProperty( who, "#LogoffRuns", CInt( GetObjProperty( who, "#LogoffRuns" ) ) + 1 );
+    SetObjProperty( who, "#LogoffAt", ReadMillisecondClock() );
+  endif
+endprogram

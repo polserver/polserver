@@ -1,0 +1,262 @@
+// A character stays in the world for the delay logofftest.ecl returns after its client drops.
+// That wait must not hold up anything else: the logon script runs on the login listener, and a
+// character it drops there used to stop every other login for the whole delay. What the delay
+// itself promises is pinned too: logoff.ecl runs once, not before the delay is over, and a login
+// during the delay takes the character over instead.
+//
+// The package's logon.src, reconnect.src and logoff.src count their runs for a character marked
+// "#TrackLogins". logon.src drops a character marked "#DisconnectOnLogon".
+
+use os;
+use uo;
+
+include "testutil";
+include "communication";
+
+const ACCOUNT := "testlogoff";
+const REFUSED_ACCOUNT := "testlogoffrefused";
+// seconds; the other login has to arrive well inside it
+const BLOCK_DELAY := 8;
+const LOGOFF_DELAY := 3;
+// seconds, long enough for a login
+const RECONNECT_DELAY := 6;
+
+var clientcon := getClientConnection();
+var chr;
+var refused;
+var next_id := 70;
+
+program test_client_logoff_delay()
+  chr := createAccountWithChar( ACCOUNT, "pass" );
+  if ( !chr )
+    return chr;
+  endif
+  refused := createAccountWithChar( REFUSED_ACCOUNT, "pass" );
+  if ( !refused )
+    return refused;
+  endif
+  return 1;
+endprogram
+
+function send_connect( account, id, expect_disconnect := 0 )
+  clientcon.sendevent( struct{ todo := "connect",
+                               account := account,
+                               psw := "pass",
+                               chrindex := 0,
+                               name := $"Logoff{id}",
+                               id := id,
+                               expect_disconnect := expect_disconnect } );
+endfunction
+
+function log_in( account := ACCOUNT )
+  var id := next_id;
+  next_id += 1;
+  send_connect( account, id );
+  var ev := waitForClient( id, { EVT_INIT, EVT_LOGIN_DENIED }, 20 );
+  if ( !ev || ev.type != EVT_INIT )
+    return ret_error( $"client {id} could not log in: {ev}" );
+  endif
+  return id;
+endfunction
+
+function wait_offline( who, timeout_ms := 10000 )
+  var deadline := ReadMillisecondClock() + timeout_ms;
+  while ( ReadMillisecondClock() < deadline )
+    if ( !who.client && !who.logged_in )
+      return 1;
+    endif
+    sleepms( 50 );
+  endwhile
+  return ret_error( $"{who.name} stayed online" );
+endfunction
+
+function log_out( id, who )
+  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
+  return wait_offline( who );
+endfunction
+
+function track( who )
+  SetObjProperty( who, "#TrackLogins", 1 );
+  reset_counts( who );
+endfunction
+
+function reset_counts( who )
+  foreach prop in { "#LogonRuns", "#ReconnectRuns", "#LogoffRuns", "#LogoffAt" }
+    EraseObjProperty( who, prop );
+  endforeach
+endfunction
+
+function untrack( who )
+  foreach prop in { "#TrackLogins", "#LogoffDelay", "#DisconnectOnLogon" }
+    EraseObjProperty( who, prop );
+  endforeach
+  reset_counts( who );
+endfunction
+
+function runs( who, script )
+  return CInt( GetObjProperty( who, $"#{script}Runs" ) );
+endfunction
+
+// The first result that failed, else the last one.
+function first_failure( results )
+  foreach res in results
+    if ( !res )
+      return res;
+    endif
+  endforeach
+  return results[results.size()];
+endfunction
+
+// The logon script drops a character that still has a logoff delay to wait out. Another account
+// has to get in during that wait.
+exported function logon_drop_keeps_logins_open( unused resmgr )
+  SetObjProperty( refused, "#DisconnectOnLogon", 1 );
+  SetObjProperty( refused, "#LogoffDelay", BLOCK_DELAY );
+  send_connect( REFUSED_ACCOUNT, next_id, 1 );
+  next_id += 1;
+
+  var res := wait_dropped( refused );
+  var dropped_at := ReadMillisecondClock();
+  var off := 1;
+  if ( res )
+    var id := log_in();
+    var took := ReadMillisecondClock() - dropped_at;
+    if ( !id )
+      res := id;
+    elseif ( took >= BLOCK_DELAY * 1000 / 2 )
+      res := ret_error( $"the other login took {took} ms, against a logoff delay of {BLOCK_DELAY} s" );
+    endif
+    if ( id )
+      off := log_out( id, chr );
+    endif
+  endif
+
+  untrack( refused );
+  var refused_off := wait_offline( refused, BLOCK_DELAY * 1000 + 5000 );
+  return first_failure( { res, off, refused_off } );
+endfunction
+
+function wait_dropped( who )
+  var deadline := ReadMillisecondClock() + 20000;
+  while ( ReadMillisecondClock() < deadline )
+    if ( who.logged_in && !who.connected )
+      return 1;
+    endif
+    sleepms( 50 );
+  endwhile
+  return ret_error( $"{who.name} was never logged in and dropped" );
+endfunction
+
+// logoff.ecl runs once the delay is over, not before, and only once.
+exported function logoff_runs_once_after_delay( unused resmgr )
+  track( chr );
+  var id := log_in();
+  if ( !id )
+    untrack( chr );
+    return id;
+  endif
+
+  // The delay counts from the client's last packet that is not a ping or other keep-alive.
+  // Speech after this clock reading puts that packet after it, and the sync waits for it.
+  var start := ReadMillisecondClock();
+  clientcon.sendevent( struct{ todo := "speech", arg := "still here", id := id } );
+  var res := client_sync( clientcon, id );
+  if ( !res )
+    untrack( chr );
+    log_out( id, chr );
+    return res;
+  endif
+  SetObjProperty( chr, "#LogoffDelay", LOGOFF_DELAY );
+  reset_counts( chr );
+  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
+
+  res := wait_offline( chr, LOGOFF_DELAY * 1000 + 10000 );
+  if ( res )
+    var at := CInt( GetObjProperty( chr, "#LogoffAt" ) );
+    var count := runs( chr, "Logoff" );
+    if ( count != 1 )
+      res := ret_error( $"logoff.ecl ran {count} times" );
+    elseif ( at < start + LOGOFF_DELAY * 1000 )
+      res := ret_error( $"logoff.ecl ran {at - start} ms after the last packet, before the delay" );
+    else
+      sleepms( 1000 );
+      count := runs( chr, "Logoff" );
+      if ( count != 1 )
+        res := ret_error( $"logoff.ecl ran again: {count} times" );
+      endif
+    endif
+  endif
+  untrack( chr );
+  return res;
+endfunction
+
+// A login during the delay takes the character over: reconnect.ecl runs, not logon.ecl. The old
+// client's logoff still comes due, and it must neither run logoff.ecl nor take the character out
+// of the world.
+exported function login_during_delay_reconnects( unused resmgr )
+  track( chr );
+  var id := log_in();
+  if ( !id )
+    untrack( chr );
+    return id;
+  endif
+  var res := client_sync( clientcon, id );
+  if ( !res )
+    untrack( chr );
+    log_out( id, chr );
+    return res;
+  endif
+  SetObjProperty( chr, "#LogoffDelay", RECONNECT_DELAY );
+  reset_counts( chr );
+  // the old client's last packet came before this, so its logoff is due by this plus the delay
+  var due := ReadMillisecondClock() + RECONNECT_DELAY * 1000;
+  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
+
+  var newid := take_over( due );
+  res := newid;
+  if ( newid )
+    res := check_takeover( due, newid );
+  endif
+
+  untrack( chr );
+  var off := 1;
+  if ( newid )
+    off := log_out( newid, chr );
+  else
+    off := wait_offline( chr, RECONNECT_DELAY * 1000 + 5000 );
+  endif
+  return first_failure( { res, off } );
+endfunction
+
+// Logs in again while the character waits out its delay. Returns the new client's id.
+function take_over( due )
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( chr.connected && ReadMillisecondClock() < deadline )
+    sleepms( 50 );
+  endwhile
+  if ( chr.connected || !chr.logged_in )
+    return ret_error( "the character is not waiting out its logoff delay" );
+  endif
+  return log_in();
+endfunction
+
+function check_takeover( due, newid )
+  if ( ReadMillisecondClock() >= due )
+    return ret_error( "the login took longer than the logoff delay, so nothing was taken over" );
+  endif
+  var reconnects := runs( chr, "Reconnect" );
+  var logons := runs( chr, "Logon" );
+  if ( reconnects != 1 || logons )
+    return ret_error( $"reconnect.ecl ran {reconnects} times, logon.ecl {logons} times" );
+  endif
+
+  // past the old client's logoff
+  sleepms( due - ReadMillisecondClock() + 2000 );
+  if ( runs( chr, "Logoff" ) )
+    return ret_error( "logoff.ecl ran for the old client" );
+  endif
+  if ( !chr.logged_in || !chr.connected )
+    return ret_error( "the old client's logoff took the character out of the world" );
+  endif
+  return client_sync( clientcon, newid );
+endfunction

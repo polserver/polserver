@@ -30,6 +30,10 @@ bool client_io_thread( Network::Client* client );
 // if it is finished with the login server.
 bool client_io_login_step( Network::Client* client, SocketReadiness ready );
 
+// Runs logoff.ecl for every character still waiting out its logoff delay. For shutdown, when
+// the scheduler has stopped and their logoff tasks will never run.
+void logoff_pending_clients();
+
 bool process_data( Network::ThreadedClient* client );
 bool check_inactivity( Network::ThreadedClient* session );
 

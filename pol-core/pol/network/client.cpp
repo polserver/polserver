@@ -52,6 +52,7 @@
 #include "pol/network/xbuffer.h"
 #include "pol/polsig.h"
 #include "pol/realms/WorldChangeReasons.h"
+#include "pol/schedule.h"
 #include "pol/ufunc.h"  // only in here temporarily, until logout-on-disconnect stuff is removed
 #include "pol/uoclient.h"
 #include "pol/uoscrobj.h"
@@ -198,6 +199,15 @@ void Client::close_gumps()
 void Client::PreDelete()
 {
   closeConnection();
+
+  // Deleted while its logoff was pending: the task must not run on a deleted client.
+  auto& pending_logoffs = Core::networkManager.pending_logoffs;
+  if ( auto itr = pending_logoffs.find( this ); itr != pending_logoffs.end() )
+  {
+    if ( itr->second )
+      itr->second->cancel();
+    pending_logoffs.erase( itr );
+  }
 
   if ( chr != nullptr && chr->client == this )
   {

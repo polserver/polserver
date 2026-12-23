@@ -5,6 +5,7 @@
 
 #include <array>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "pol/network/bannedips.h"
@@ -37,6 +38,7 @@ class DynTaskThreadPool;
 namespace Core
 {
 class MessageTypeFilter;
+class OneShotTask;
 class SQLService;
 class ServerDescription;
 
@@ -62,6 +64,9 @@ public:
 
   Clients clients;
   Servers servers;
+  // Disconnected clients whose character stays in the world until its logoff delay is over,
+  // each with the task that logs it off. The task keeps its entry's value up to date.
+  std::unordered_map<Network::Client*, OneShotTask*> pending_logoffs;
 
   PolStats polstats;
 
