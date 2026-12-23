@@ -1,4 +1,7 @@
 -- POL100.3.0 --
+12-23-2026 AsYlum:
+    Fixed: possible server crash when a character was logged in again while its old connection was
+           still open.
 12-22-2026 AsYlum:
     Fixed: items from a cancelled or completed secure trade could still be shown to the other player
            in the next trade between the two.

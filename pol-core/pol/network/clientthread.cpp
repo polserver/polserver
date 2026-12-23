@@ -63,7 +63,12 @@ bool threadedclient_io_step( Network::ThreadedClient* session, SocketReadiness r
 {
   if ( ready.timed_out )
   {
-    if ( session->myClient.should_check_idle() )
+    bool check_idle;
+    {
+      PolLock lck;
+      check_idle = session->myClient.should_check_idle();
+    }
+    if ( check_idle )
     {
       ++nidle;
       if ( nidle == 30 * Plib::systemstate.config.inactivity_warning_timeout )
@@ -303,7 +308,9 @@ bool client_io_login_step( Network::Client* client, SocketReadiness ready )
     // A login client only ever runs one pass per call, so nidle never gets
     // anywhere: the idle warn/disconnect belongs to the threaded loop, and
     // LoginServerTimeout is what bounds a client's stay on the login server.
+    // Clearing timed_out also spares the listener thread a PolLock per quiet login client.
     int nidle = 0;
+    ready.timed_out = false;
     session->last_packet_at = polclock();
     session->last_activity_at = polclock();
 
@@ -339,6 +346,7 @@ bool valid_message_length( Network::ThreadedClient* session, unsigned int length
   }
   if ( length < 3 )
   {
+    PolLock lck;
     report_weird_packet( session, "Too-short message" );
     return false;
   }
@@ -374,21 +382,31 @@ bool process_data( Network::ThreadedClient* session )
     if ( !Network::PacketRegistry::is_defined( msgtype ) )
     {
       handle_undefined_packet( session );
-      if ( !session->myClient.chr && Plib::systemstate.config.loginserver_disconnect_unknown_pkts )
-        session->forceDisconnect();
+      if ( Plib::systemstate.config.loginserver_disconnect_unknown_pkts )
+      {
+        PolLock lck;
+        if ( !session->myClient.chr )
+          session->forceDisconnect();
+      }
       return false;  // remain in RECV_STATE_MSGTYPE_WAIT
     }
     // during login if it should disconnect no need to receive the data before killing the
     // connection
-    if ( !session->myClient.chr && Plib::systemstate.config.loginserver_disconnect_unknown_pkts &&
-         !session->msgtype_filter->msgtype_allowed[msgtype] )
+    if ( Plib::systemstate.config.loginserver_disconnect_unknown_pkts )
     {
-      POLLOG_ERRORLN( "Client#{} ({}, Acct {}) sent non-allowed message type {:#x}.",
-                      session->myClient.instance_, session->ipaddrAsString(),
-                      ( session->myClient.acct ? session->myClient.acct->name() : "unknown" ),
-                      (int)msgtype );
-      session->forceDisconnect();
-      return false;
+      PolLock lck;
+      // a takeover while waiting for the lock also clears chr
+      if ( !session->isReallyConnected() )
+        return false;
+      if ( !session->myClient.chr && !session->msgtype_filter->msgtype_allowed[msgtype] )
+      {
+        POLLOG_ERRORLN( "Client#{} ({}, Acct {}) sent non-allowed message type {:#x}.",
+                        session->myClient.instance_, session->ipaddrAsString(),
+                        ( session->myClient.acct ? session->myClient.acct->name() : "unknown" ),
+                        (int)msgtype );
+        session->forceDisconnect();
+        return false;
+      }
     }
 
     Network::MSG_HANDLER packetHandler =
@@ -456,13 +474,15 @@ bool process_data( Network::ThreadedClient* session )
         INFO_PRINTLN( "Message Received: Type {:#x}, Length {} bytes", (int)msgtype,
                       session->message_length );
 
+      // char_select changes msgtype_filter, acct and chr under the lock when another client takes
+      // the character over.
+      PolLock lck;
+      // it can happen that a client gets disconnected while waiting for the lock.
+      if ( !session->isConnected() )
+        return false;
+
       if ( session->msgtype_filter->msgtype_allowed[msgtype] )
       {
-        PolLock lck;  // multithread
-        // it can happen that a client gets disconnected while waiting for the lock.
-        if ( !session->isConnected() )
-          return false;
-
         // region Speedhack
         if ( ( settingsManager.ssopt.speedhack_prevention ) && ( msgtype == PKTIN_02_ID ) )
         {
@@ -740,6 +760,7 @@ void handle_undefined_packet( Network::ThreadedClient* session )
   // Tries to read as much of it out as possible
   session->recv_remaining( sizeof session->buffer / 2 );
 
+  PolLock lck;
   report_weird_packet( session, "Unexpected message" );
 }
 
@@ -754,6 +775,7 @@ void handle_humongous_packet( Network::ThreadedClient* session, unsigned int rep
   // be useful for debugging)
   session->recv_remaining( sizeof session->buffer / 2 );
 
+  PolLock lck;
   report_weird_packet( session, fmt::format( "Humongous packet (length {})", reported_size ) );
 }
 }  // namespace Pol::Core
