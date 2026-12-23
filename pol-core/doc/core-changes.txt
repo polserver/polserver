@@ -1,4 +1,7 @@
 -- POL100.3.0 --
+12-22-2026 AsYlum:
+    Fixed: items from a cancelled or completed secure trade could still be shown to the other player
+           in the next trade between the two.
 12-19-2026 Turley:
     Fixed: custom house tiles on the front step row could not be deleted with ClassicUO or TazUO.
            They came back after a sync or commit.
