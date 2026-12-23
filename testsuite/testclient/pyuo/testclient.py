@@ -263,6 +263,8 @@ class TestBrain(brain.Brain):
       elif todo=="trade":
         if isinstance(arg, int):
           self.client.secureTrade(arg)
+        elif arg['action'] == packets.SecureTradingPacket.ACTION_UPDATE_GOLD:
+          self.client.secureTradeCurrency(int(arg.get('gold', 0)), int(arg.get('platinum', 0)))
         else:
           self.client.secureTrade(arg['action'], arg.get('flag', 0))
       elif todo=="gump_reply":

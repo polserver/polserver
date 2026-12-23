@@ -233,6 +233,11 @@ struct PKTBI_6C
 };
 static_assert( sizeof( PKTBI_6C ) == 19, "size missmatch" );
 
+// chr_serial and cont1/cont2 depend on the action:
+// - ACTION_INIT:   the other character, both trade containers (the receiver's own first)
+// - ACTION_CANCEL: the receiver's own trade container, unused
+// - ACTION_STATUS: the receiver's own trade container, both accept flags (its own first)
+// - ACTION_UPDATE_GOLD, ACTION_UPDATE_LEDGER: a trade container, gold and platinum
 struct PKTBI_6F
 {
   u8 msgtype;
@@ -248,8 +253,15 @@ struct PKTBI_6F
   {
     ACTION_INIT = 0,
     ACTION_CANCEL = 1,
-    ACTION_STATUS = 2
+    ACTION_STATUS = 2,
+    // Since 7.0.45.65. Incoming: what the client offers. Outgoing: what the other side offers.
+    ACTION_UPDATE_GOLD = 3,
+    // Outgoing only: what the receiving client may offer.
+    ACTION_UPDATE_LEDGER = 4
   };
+
+  // ClassicUO ends an ACTION_UPDATE_GOLD after cont2_serial, the 2D client sends havename too.
+  static constexpr u16 CURRENCY_MSGLEN_IN = 16;
 };
 static_assert( sizeof( PKTBI_6F ) == 47, "size missmatch" );
 

@@ -171,6 +171,8 @@ public:
   [[nodiscard]] Bscript::BObjectImp* mf_SendOpenSpecialContainer();
   [[nodiscard]] Bscript::BObjectImp* mf_SecureTradeWin( /* who, who2 */ );
   [[nodiscard]] Bscript::BObjectImp* mf_CloseTradeWindow();
+  [[nodiscard]] Bscript::BObjectImp* mf_GetTradeCurrencyOffer( /* character */ );
+  [[nodiscard]] Bscript::BObjectImp* mf_SetTradeCurrencyOffer( /* character, gold, platinum */ );
 
 
   [[nodiscard]] Bscript::BObjectImp* mf_SendBuyWindow(

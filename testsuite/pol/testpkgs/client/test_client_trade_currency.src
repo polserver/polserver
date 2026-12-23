@@ -1,0 +1,1253 @@
+// The gold and platinum boxes of the trade window, actions 3 and 4 of packet 0x6F.
+//
+// Platinum is not an item. Here it is a character property that only the hooks in
+// tradecurrencyhook.src know.
+
+include "trade";
+
+const GOLD := 0x0EED;
+const PLATINUM_PROP := "#platinum";
+// longer than the core ignores an accept after the other side lowered its offer
+const ACCEPT_DELAY_MS := 1200;
+
+var original_version;
+var original_version2;
+
+program test_trade_currency()
+  EraseGlobalProperty( "#TradeBalance" );
+  EraseGlobalProperty( "#TradeBalanceCall" );
+  EraseGlobalProperty( "#TradeCompleteCall" );
+  EraseGlobalProperty( "#TradeCompleteResult" );
+  EraseGlobalProperty( "#TradePlatinumProp" );
+  EraseGlobalProperty( "#TradeCompleteCloses" );
+  EraseGlobalProperty( "#TradeBalanceCloses" );
+  EraseGlobalProperty( "#PackEatsPile" );
+  EraseGlobalProperty( "#TradeCompleteOffers" );
+  EraseGlobalProperty( "#PackClosesTrade" );
+  var res := trade_setup();
+  if ( res )
+    original_version := char.clientversion;
+    original_version2 := char2.clientversion;
+  endif
+  return res;
+endprogram
+
+// Coins that changed hands are new items the resource manager does not clean up.
+function clear_coins()
+  foreach chr in ( { char, char2 } )
+    foreach item in ( EnumerateItemsInContainer( chr.backpack ) )
+      if ( item.objtype == GOLD )
+        DestroyItem( item );
+      endif
+    endforeach
+  endforeach
+  return 1;
+endfunction
+
+function give_coins( resmgn, chr, objtype, amount )
+  var coins := resmgn.CreateItemInContainer( chr.backpack, objtype, amount );
+  if ( !coins )
+    return ret_error( $"could not give {amount} of 0x{objtype:x}: {coins}" );
+  endif
+  return 1;
+endfunction
+
+function coins_in_backpack( chr, objtype )
+  var total := 0;
+  foreach item in ( EnumerateItemsInContainer( chr.backpack ) )
+    if ( item.objtype == objtype )
+      total := total + item.amount;
+    endif
+  endforeach
+  return total;
+endfunction
+
+// Also turns the platinum mode of the hooks on, until currency_done().
+function give_platinum( chr, amount )
+  SetGlobalProperty( "#TradePlatinumProp", 1 );
+  SetObjProperty( chr, PLATINUM_PROP, amount );
+  return 1;
+endfunction
+
+function platinum_of( chr )
+  var amount := GetObjProperty( chr, PLATINUM_PROP );
+  if ( !amount )
+    return 0;
+  endif
+  return CInt( amount );
+endfunction
+
+// Turns the option on and raises both client versions. Every case has to end in currency_done().
+function currency_setup( resmgn )
+  close_trades();
+
+  var res := resmgn.UpdateConfiguration( struct{ EnableTradeCurrency := 1 } );
+  if ( !res )
+    return res;
+  endif
+  res := clear_coins();
+  if ( !res )
+    return res;
+  endif
+  res := set_client_version( 0, char, CLIENT_VERSION_CURRENCY );
+  if ( !res )
+    return res;
+  endif
+  return set_client_version( 1, char2, CLIENT_VERSION_CURRENCY );
+endfunction
+
+function restore_versions()
+  var res := set_client_version( 0, char, original_version );
+  var res2 := set_client_version( 1, char2, original_version2 );
+  return res ? res2 : res;
+endfunction
+
+// Puts the window, the versions and the hook properties back.
+function currency_done( res )
+  EraseGlobalProperty( "#TradeBalance" );
+  EraseGlobalProperty( "#TradeCompleteResult" );
+  EraseGlobalProperty( "#TradePlatinumProp" );
+  EraseGlobalProperty( "#TradeCompleteCloses" );
+  EraseGlobalProperty( "#TradeBalanceCloses" );
+  EraseGlobalProperty( "#PackEatsPile" );
+  EraseGlobalProperty( "#TradeCompleteOffers" );
+  EraseGlobalProperty( "#PackClosesTrade" );
+  EraseObjProperty( char, PLATINUM_PROP );
+  EraseObjProperty( char2, PLATINUM_PROP );
+  close_trades();
+  var restored := restore_versions();
+  if ( res )
+    return restored;
+  endif
+  return res;
+endfunction
+
+// Not open_trade(): it would drop the currency events that arrive with the init events.
+exported function ledger_on_open( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := give_platinum( char2, 7 );
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  Clear_Event_Queue();
+  res := SecureTradeWin( char, char2 );
+  if ( !res )
+    return currency_done( ret_error( $"could not open the trade window: {res}" ) );
+  endif
+
+  var events := collect_currency( 4 );
+  if ( !has_currency( events, 0, TRADE_ACTION_UPDATE_LEDGER, 500, 0 ) )
+    res := ret_error( $"client 0 was not told its 500 gold: {currency_events_str( events )}" );
+  elseif ( !has_currency( events, 1, TRADE_ACTION_UPDATE_LEDGER, 0, 7 ) )
+    res := ret_error( $"client 1 was not told its 7 platinum: {currency_events_str( events )}" );
+  elseif ( !has_currency( events, 0, TRADE_ACTION_UPDATE_GOLD, 0, 0 ) or
+           !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 0, 0 ) )
+    res := ret_error( $"the offered amounts were not cleared: {currency_events_str( events )}" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function offer_reaches_the_partner( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := give_platinum( char, 4 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  send_trade_currency( 0, 120, 3 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 120, 3 ) )
+    res := ret_error( $"the offer did not reach client 1: {currency_events_str( events )}" );
+  endif
+
+  if ( res )
+    var offer := GetTradeCurrencyOffer( char );
+    if ( !offer )
+      res := ret_error( $"GetTradeCurrencyOffer failed: {offer}" );
+    elseif ( offer.gold != 120 or offer.platinum != 3 )
+      res := ret_error( $"the core kept {offer.gold} gold and {offer.platinum} platinum, expected 120 and 3" );
+    endif
+  endif
+
+  if ( res and coins_in_backpack( char, GOLD ) != 500 )
+    res := ret_error( $"the offer already took gold out of the backpack: {coins_in_backpack( char, GOLD )} left of 500" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+// The client can only be told its balance, no packet writes its entry boxes.
+exported function offer_is_clamped( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 50 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  send_trade_currency( 0, 5000, 9 );
+  var events := collect_currency( 2 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 50, 0 ) )
+    res := ret_error( $"client 1 was not told the cut down offer: {currency_events_str( events )}" );
+  elseif ( !has_currency( events, 0, TRADE_ACTION_UPDATE_LEDGER, 50, 0 ) )
+    res := ret_error( $"client 0 was not told its ceiling again: {currency_events_str( events )}" );
+  endif
+
+  if ( res )
+    var offer := GetTradeCurrencyOffer( char );
+    if ( offer.gold != 50 or offer.platinum != 0 )
+      res := ret_error( $"the core kept {offer.gold} gold and {offer.platinum} platinum, expected 50 and 0" );
+    endif
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function offer_resets_accept( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  send_accept( 1, 1 );
+  res := wait_for_trades( TRADE_ACTION_STATUS, struct{ cont1 := 0, cont2 := 1 },
+                                               struct{ cont1 := 1, cont2 := 0 } );
+  if ( res )
+    send_trade_currency( 0, 10 );
+    res := wait_for_trades( TRADE_ACTION_STATUS, struct{ cont1 := 0, cont2 := 0 },
+                                                 struct{ cont1 := 0, cont2 := 0 } );
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function cancel_clears_the_offer( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  send_trade_currency( 0, 42 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 42, 0 ) )
+    res := ret_error( $"the offer did not reach client 1: {currency_events_str( events )}" );
+  endif
+
+  if ( res )
+    close_trades();
+    res := open_trade();
+  endif
+  if ( res )
+    var offer := GetTradeCurrencyOffer( char );
+    if ( offer.gold != 0 or offer.platinum != 0 )
+      res := ret_error( $"the new window still owed {offer.gold} gold and {offer.platinum} platinum" );
+    endif
+  endif
+
+  return currency_done( res );
+endfunction
+
+// The core moves the gold, the hook the platinum.
+exported function coins_change_hands( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := give_platinum( char2, 6 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+  EraseGlobalProperty( "#TradeCompleteCall" );
+
+  send_trade_currency( 0, 300 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 300, 0 ) )
+    res := ret_error( $"client 1 was not told the gold offer: {currency_events_str( events )}" );
+  endif
+  if ( res )
+    send_trade_currency( 1, 0, 2 );
+    events := collect_currency( 1 );
+    if ( !has_currency( events, 0, TRADE_ACTION_UPDATE_GOLD, 0, 2 ) )
+      res := ret_error( $"client 0 was not told the platinum offer: {currency_events_str( events )}" );
+    endif
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  send_accept( 0, 1 );
+  send_accept( 1, 1 );
+  res := wait_for_trades( TRADE_ACTION_CANCEL );
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  // character1 is whoever accepted last, and the order of the two packets is not fixed.
+  var call := GetGlobalProperty( "#TradeCompleteCall" );
+  if ( !call )
+    res := ret_error( "the OnTradeComplete hook was not called" );
+  else
+    var offered_gold := call.gold2;
+    var offered_platinum := call.platinum1;
+    if ( call.character1 == char.serial )
+      offered_gold := call.gold1;
+      offered_platinum := call.platinum2;
+    endif
+    if ( offered_gold != 300 or offered_platinum != 2 )
+      res := ret_error( $"the hook saw {offered_gold} gold and {offered_platinum} platinum, expected 300 and 2" );
+    endif
+  endif
+
+  if ( res )
+    var gold_left := coins_in_backpack( char, GOLD );
+    var gold_got := coins_in_backpack( char2, GOLD );
+    var plat_left := platinum_of( char2 );
+    var plat_got := platinum_of( char );
+    if ( gold_left != 200 or gold_got != 300 )
+      res := ret_error( $"gold ended up {gold_left}/{gold_got}, expected 200/300" );
+    elseif ( plat_left != 4 or plat_got != 2 )
+      res := ret_error( $"platinum ended up {plat_left}/{plat_got}, expected 4/2" );
+    endif
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function items_lower_the_ledger( resmgn )
+  var res := currency_setup( resmgn );
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  var coins := resmgn.CreateItemInContainer( char.backpack, GOLD, 500 );
+  if ( !coins )
+    return currency_done( ret_error( $"could not give the gold: {coins}" ) );
+  endif
+  coins.movable := 1;
+
+  res := open_trade();
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  var moved := MoveItemToSecureTradeWin( coins, char );
+  if ( !moved )
+    return currency_done( ret_error( $"could not offer the gold: {moved}" ) );
+  endif
+
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 0, TRADE_ACTION_UPDATE_LEDGER, 0, 0 ) )
+    res := ret_error( $"client 0 was not told its balance dropped: {currency_events_str( events )}" );
+  elseif ( coins_in_backpack( char, GOLD ) != 0 )
+    res := ret_error( $"the gold is still in the backpack: {coins_in_backpack( char, GOLD )}" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+// Coins on the cursor are not in the backpack either.
+exported function lift_lowers_the_ledger( resmgn )
+  var res := currency_setup( resmgn );
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  var coins := resmgn.CreateItemInContainer( char.backpack, GOLD, 500 );
+  if ( !coins )
+    return currency_done( ret_error( $"could not give the gold: {coins}" ) );
+  endif
+  coins.movable := 1;
+
+  res := open_trade();
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  // not lift_item(): it would drop the ledger event
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "lift_item", arg := coins.serial, id := 0 } );
+
+  // one coin is on the cursor
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 0, TRADE_ACTION_UPDATE_LEDGER, 499, 0 ) )
+    res := ret_error( $"client 0 was not told its balance dropped: {currency_events_str( events )}" );
+  elseif ( coins_in_backpack( char, GOLD ) != 499 )
+    res := ret_error( $"the backpack holds {coins_in_backpack( char, GOLD )} gold, expected 499" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function stale_offer_keeps_the_window( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := give_platinum( char, 5 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  send_trade_currency( 0, 300, 4 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 300, 4 ) )
+    res := ret_error( $"client 1 was not told the offer: {currency_events_str( events )}" );
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  clear_coins();
+  give_platinum( char, 2 );
+  res := give_coins( resmgn, char, GOLD, 100 );
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  send_accept( 0, 1 );
+  send_accept( 1, 1 );
+  res := wait_for_trades( TRADE_ACTION_STATUS, struct{ cont1 := 0, cont2 := 0 },
+                                               struct{ cont1 := 0, cont2 := 0 } );
+  if ( res and !char.tradewindow )
+    res := ret_error( "the window was closed instead of left open" );
+  endif
+  if ( res and coins_in_backpack( char, GOLD ) != 100 )
+    res := ret_error( $"gold left the backpack anyway: {coins_in_backpack( char, GOLD )} of 100" );
+  endif
+  if ( res and coins_in_backpack( char2, GOLD ) != 0 )
+    res := ret_error( $"the other side was given {coins_in_backpack( char2, GOLD )} gold anyway" );
+  endif
+  if ( res and ( platinum_of( char ) != 2 or platinum_of( char2 ) != 0 ) )
+    res := ret_error( $"platinum changed hands anyway: {platinum_of( char )}/{platinum_of( char2 )}, expected 2/0" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function hook_can_refuse( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  SetGlobalProperty( "#TradeCompleteResult", struct{ value := 0 } );
+
+  send_trade_currency( 0, 300 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 300, 0 ) )
+    res := ret_error( $"client 1 was not told the offer: {currency_events_str( events )}" );
+  endif
+  if ( res )
+    send_accept( 0, 1 );
+    send_accept( 1, 1 );
+    res := wait_for_trades( TRADE_ACTION_CANCEL );
+  endif
+  if ( res and coins_in_backpack( char, GOLD ) != 500 )
+    res := ret_error( $"the refused trade still moved gold: {coins_in_backpack( char, GOLD )} left of 500" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function hook_can_settle_itself( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  var item := offer_item_of_char2( resmgn );
+  if ( !item )
+    return currency_done( item );
+  endif
+  settle_trade_events();
+
+  SetGlobalProperty( "#TradeCompleteResult", struct{ value := 2 } );
+
+  send_trade_currency( 0, 300 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 300, 0 ) )
+    res := ret_error( $"client 1 was not told the offer: {currency_events_str( events )}" );
+  endif
+  if ( res )
+    send_accept( 0, 1 );
+    send_accept( 1, 1 );
+    res := wait_for_trades( TRADE_ACTION_CANCEL );
+  endif
+  if ( res and coins_in_backpack( char, GOLD ) != 500 )
+    res := ret_error( $"the core moved gold the hook claimed: {coins_in_backpack( char, GOLD )} left of 500" );
+  endif
+
+  if ( res and item.container != char.backpack )
+    res := ret_error( "the items were not swapped" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+// Both backpacks are empty here.
+exported function hook_decides_the_balance( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  SetGlobalProperty( "#TradeBalance", struct{ gold := 1000, platinum := 5 } );
+
+  send_trade_currency( 0, 900, 5 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 900, 5 ) )
+    res := ret_error( $"the balance the hook gave was not honoured: {currency_events_str( events )}" );
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function module_function_sets_the_offer( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char2, GOLD, 80 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  var set := SetTradeCurrencyOffer( char2, 1000, 0 );
+  if ( !set )
+    res := ret_error( $"SetTradeCurrencyOffer failed: {set}" );
+  else
+    var events := collect_currency( 2 );
+    if ( !has_currency( events, 0, TRADE_ACTION_UPDATE_GOLD, 80, 0 ) )
+      res := ret_error( $"client 0 was not told the offer: {currency_events_str( events )}" );
+    endif
+  endif
+
+  return currency_done( res );
+endfunction
+
+exported function old_client_hears_nothing( resmgn )
+  close_trades();
+  var res := resmgn.UpdateConfiguration( struct{ EnableTradeCurrency := 1 } );
+  if ( res )
+    res := clear_coins();
+  endif
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    close_trades();
+    return res;
+  endif
+
+  // the clients still have the version they log in with
+  res := wait_for_no_currency();
+  if ( res )
+    send_trade_currency( 0, 100 );
+    res := wait_for_no_currency();
+  endif
+  if ( res )
+    var offer := GetTradeCurrencyOffer( char );
+    if ( offer.gold != 0 )
+      res := ret_error( $"an old client still managed to offer {offer.gold} gold" );
+    endif
+  endif
+
+  close_trades();
+  return res;
+endfunction
+
+exported function option_off_says_nothing( resmgn )
+  close_trades();
+  var res := clear_coins();
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := set_client_version( 0, char, CLIENT_VERSION_CURRENCY );
+  endif
+  if ( res )
+    res := set_client_version( 1, char2, CLIENT_VERSION_CURRENCY );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  res := wait_for_no_currency();
+  if ( res )
+    send_trade_currency( 0, 100 );
+    res := wait_for_no_currency();
+  endif
+  if ( res )
+    var offer := GetTradeCurrencyOffer( char );
+    if ( offer.gold != 0 )
+      res := ret_error( $"the option is off, but {offer.gold} gold was offered anyway" );
+    endif
+  endif
+
+  return currency_done( res );
+endfunction
+
+function balance_hook_stays_silent( resmgn )
+  var coins := resmgn.CreateItemInContainer( char.backpack, GOLD, 500 );
+  if ( !coins )
+    return ret_error( $"could not give the gold: {coins}" );
+  endif
+  coins.movable := 1;
+  EraseGlobalProperty( "#TradeBalanceCall" );
+
+  var res := open_trade();
+  if ( res )
+    res := lift_item( coins.serial );
+  endif
+  if ( !res )
+    return res;
+  endif
+  if ( GetGlobalProperty( "#TradeBalanceCall" ) )
+    return ret_error( "the TradeCurrencyBalance hook was asked although no client can be told" );
+  endif
+  return 1;
+endfunction
+
+exported function option_off_skips_balance_hook( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := resmgn.UpdateConfiguration( struct{ EnableTradeCurrency := 0 } );
+  endif
+  if ( res )
+    res := balance_hook_stays_silent( resmgn );
+  endif
+  return currency_done( res );
+endfunction
+
+exported function old_client_skips_balance_hook( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := restore_versions();
+  endif
+  if ( res )
+    res := balance_hook_stays_silent( resmgn );
+  endif
+  return currency_done( res );
+endfunction
+
+exported function option_off_refuses_script_offer( resmgn )
+  close_trades();
+  var res := clear_coins();
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  var set := SetTradeCurrencyOffer( char, 100, 0 );
+  var offer := GetTradeCurrencyOffer( char );
+  if ( set or set.errortext != "Trade currency is not enabled." )
+    res := ret_error( $"the offer was not refused: {set}" );
+  elseif ( offer.gold != 0 )
+    res := ret_error( $"{offer.gold} gold was offered with the option off" );
+  endif
+  return currency_done( res );
+endfunction
+
+// The core must not read the amounts from the bytes of an earlier packet.
+exported function short_offer_is_ignored( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+  settle_trade_events();
+
+  send_trade_currency( 0, 120 );
+  var events := collect_currency( 1 );
+  if ( !has_currency( events, 1, TRADE_ACTION_UPDATE_GOLD, 120, 0 ) )
+    return currency_done( ret_error( $"the offer did not reach client 1: {currency_events_str( events )}" ) );
+  endif
+
+  // ends after the gold, which would raise the offer to 300
+  var pkt := CreatePacket( 0x6F, 12 );
+  pkt.SetInt16( 1, 12 );
+  pkt.SetInt8( 3, TRADE_ACTION_UPDATE_GOLD );
+  pkt.SetInt32( 8, 300 );
+  res := send_packet( clientcon, 0, pkt );
+  if ( res )
+    res := wait_for_no_currency();
+  endif
+  if ( res )
+    var offer := GetTradeCurrencyOffer( char );
+    if ( offer.gold != 120 )
+      res := ret_error( $"a short packet changed the offer to {offer.gold} gold" );
+    endif
+  endif
+  return currency_done( res );
+endfunction
+
+function offer_gold( id, chr, amount )
+  send_trade_currency( id, amount );
+  var res := client_sync( clientcon, id );
+  if ( !res )
+    return res;
+  endif
+  var offer := GetTradeCurrencyOffer( chr );
+  if ( !offer )
+    return ret_error( $"client {id} has no offer: {offer}" );
+  elseif ( offer.gold != amount )
+    return ret_error( $"client {id} offers {offer.gold} gold, expected {amount}" );
+  endif
+  return 1;
+endfunction
+
+function accept_and_close()
+  Clear_Event_Queue();
+  send_accept( 0, 1 );
+  send_accept( 1, 1 );
+  return wait_for_trades( TRADE_ACTION_CANCEL );
+endfunction
+
+function expect_gold( expected, expected2 )
+  var got := coins_in_backpack( char, GOLD );
+  var got2 := coins_in_backpack( char2, GOLD );
+  if ( got != expected or got2 != expected2 )
+    return ret_error( $"the gold ended up {got}/{got2}, expected {expected}/{expected2}" );
+  endif
+  return 1;
+endfunction
+
+function offer_item_of_char2( resmgn )
+  var item := resmgn.CreateItemInContainer( char2.backpack, 0x0F3F, 1 );
+  if ( !item )
+    return ret_error( $"could not create the item to trade: {item}" );
+  endif
+  item.movable := 1;
+  var res := MoveItemToSecureTradeWin( item, char2 );
+  if ( !res )
+    return ret_error( $"could not offer the item: {res}" );
+  endif
+  return item;
+endfunction
+
+exported function gold_moves_both_ways( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := give_coins( resmgn, char2, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    res := offer_gold( 1, char2, 120 );
+  endif
+  if ( res )
+    res := accept_and_close();
+  endif
+  if ( res )
+    res := expect_gold( 320, 680 );
+  endif
+  return currency_done( res );
+endfunction
+
+// The gold is taken pile by pile, and the last pile is split.
+exported function offer_spans_several_piles( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 300 );
+  endif
+  if ( res )
+    // in a bag, or it would be added to the first pile
+    var bag := resmgn.CreateItemInContainer( char.backpack, 0xE75 );
+    res := bag ? resmgn.CreateItemInContainer( bag, GOLD, 200 ) : bag;
+  endif
+  var piles := 0;
+  foreach item in ( EnumerateItemsInContainer( char.backpack ) )
+    if ( item.objtype == GOLD )
+      piles := piles + 1;
+    endif
+  endforeach
+  if ( res and piles != 2 )
+    res := ret_error( $"the gold is in {piles} piles, not two" );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 450 );
+  endif
+  if ( res )
+    res := accept_and_close();
+  endif
+  if ( res )
+    res := expect_gold( 50, 450 );
+  endif
+  return currency_done( res );
+endfunction
+
+function restore_max_items( saved )
+  saved.bag.max_items_mod := saved.modifier;
+  return 1;
+endfunction
+
+exported function full_pack_drops_gold_at_feet( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  var bag := char2.backpack;
+  // The limit is lowered to this one item below.
+  var filler := resmgn.CreateItemInContainer( bag, 0x0F3F, 1 );
+  if ( !filler )
+    return currency_done( ret_error( $"could not fill the pack: {filler}" ) );
+  endif
+  resmgn.AddCleanup( struct{ bag := bag, modifier := bag.max_items_mod }, @restore_max_items );
+  bag.max_items_mod := 1 - GetItemDescriptor( bag.objtype ).MaxItems;
+
+  res := open_trade();
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    res := accept_and_close();
+  endif
+  if ( res )
+    res := expect_gold( 200, 0 );
+  endif
+  var at_feet := 0;
+  foreach pile in ( ListItemsNearLocationOfType( char2.x, char2.y, char2.z, 0, GOLD, char2.realm ) )
+    at_feet := at_feet + pile.amount;
+    DestroyItem( pile );
+  endforeach
+  if ( res and at_feet != 300 )
+    res := ret_error( $"{at_feet} gold lay at the receiver's feet, expected 300" );
+  endif
+  return currency_done( res );
+endfunction
+
+function restore_backpack( saved )
+  if ( saved.worn and !saved.worn.orphan() )
+    DestroyItem( saved.worn );
+  endif
+  if ( saved.own and !saved.own.orphan() )
+    return EquipItem( char2, saved.own );
+  endif
+  return 1;
+endfunction
+
+function wear_scripted_pack( resmgn )
+  var own := char2.backpack;
+  var worn := CreateItemAtLocation( char2.x, char2.y, char2.z, 0x200E77, 1, char2.realm );
+  if ( !worn )
+    return ret_error( $"could not create the pack: {worn}" );
+  endif
+  resmgn.AddCleanup( struct{ own := own, worn := worn }, @restore_backpack );
+  var res := MoveObjectToLocation( own, char2.x, char2.y, char2.z, char2.realm,
+                                   MOVEOBJECT_FORCELOCATION + MOVEITEM_IGNOREMOVABLE );
+  if ( !res )
+    return res;
+  endif
+  return EquipItem( char2, worn );
+endfunction
+
+// The CanInsert script closes the window as the gold arrives. The items still have to change hands.
+exported function closing_pack_keeps_deal_whole( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  res := wear_scripted_pack( resmgn );
+  if ( res )
+    res := open_trade();
+  endif
+  var item := 0;
+  if ( res )
+    item := offer_item_of_char2( resmgn );
+    res := item ? 1 : item;
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    SetGlobalProperty( "#PackClosesTrade", char2.serial );
+    res := accept_and_close();
+  endif
+  if ( res and GetGlobalProperty( "#PackClosesTrade" ) )
+    res := ret_error( "the pack script never ran" );
+  endif
+  if ( res )
+    res := expect_gold( 200, 300 );
+  endif
+  if ( res and item.container != char.backpack )
+    res := ret_error( "the gold was paid, but the item did not change hands" );
+  endif
+  return currency_done( res );
+endfunction
+
+exported function hook_may_close_the_window( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  var item := 0;
+  if ( res )
+    item := offer_item_of_char2( resmgn );
+    res := item ? 1 : item;
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    SetGlobalProperty( "#TradeCompleteCloses", 1 );
+    res := accept_and_close();
+  endif
+  if ( res )
+    res := expect_gold( 500, 0 );
+  endif
+  if ( res and item.container != char2.backpack )
+    res := ret_error( "the item changed hands in a closed trade" );
+  endif
+  return currency_done( res );
+endfunction
+
+// The client limits its boxes by the balance it was last sent.
+exported function stale_offer_resends_balance( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    clear_coins();
+    res := give_coins( resmgn, char, GOLD, 100 );
+  endif
+  if ( res )
+    res := settle_trade_events();
+  endif
+  if ( res )
+    send_accept( 0, 1 );
+    send_accept( 1, 1 );
+    var events := currency_before_sync();
+    if ( !has_currency( events, 0, TRADE_ACTION_UPDATE_LEDGER, 100, 0 ) )
+      res := ret_error( $"client 0 was not sent its balance: {currency_events_str( events )}" );
+    endif
+  endif
+  return currency_done( res );
+endfunction
+
+// The balance hook reports gold the backpack does not hold. OnTradeComplete leaves it to the core.
+exported function gold_not_carried_cancels( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := open_trade();
+  endif
+  var item := 0;
+  if ( res )
+    item := offer_item_of_char2( resmgn );
+    res := item ? 1 : item;
+  endif
+  if ( res )
+    SetGlobalProperty( "#TradeBalance", struct{ gold := 1000, platinum := 0 } );
+    res := offer_gold( 0, char, 1000 );
+  endif
+  if ( res )
+    res := accept_and_close();
+  endif
+  if ( res )
+    res := expect_gold( 0, 0 );
+  endif
+  if ( res and item.container != char2.backpack )
+    res := ret_error( "the item changed hands without the gold" );
+  endif
+  return currency_done( res );
+endfunction
+
+exported function balance_hook_closes_on_offer( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    SetGlobalProperty( "#TradeBalanceCloses", 1 );
+    send_trade_currency( 0, 300 );
+    res := wait_for_trades( TRADE_ACTION_CANCEL );
+  endif
+  if ( res )
+    res := expect_gold( 500, 0 );
+  endif
+  return currency_done( res );
+endfunction
+
+exported function balance_hook_closes_on_accept( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    EraseGlobalProperty( "#TradeCompleteCall" );
+    SetGlobalProperty( "#TradeBalanceCloses", 1 );
+    res := accept_and_close();
+  endif
+  if ( res )
+    res := expect_gold( 500, 0 );
+  endif
+  if ( res and GetGlobalProperty( "#TradeCompleteCall" ) )
+    res := ret_error( "OnTradeComplete was called for a closed trade" );
+  endif
+  return currency_done( res );
+endfunction
+
+exported function gold_survives_a_destroyed_pile( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := wear_scripted_pack( resmgn );
+  endif
+  if ( res )
+    res := give_coins( resmgn, char2, GOLD, 10 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    SetGlobalProperty( "#PackEatsPile", 1 );
+    res := accept_and_close();
+  endif
+  if ( res and GetGlobalProperty( "#PackEatsPile" ) )
+    res := ret_error( "the pack script was not given the pile" );
+  endif
+  if ( res )
+    res := expect_gold( 200, 300 );
+  endif
+  return currency_done( res );
+endfunction
+
+// Both accepted 300, so the amount the hook sets has to be accepted again.
+exported function hook_changes_the_offer( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    SetGlobalProperty( "#TradeCompleteOffers", 200 );
+    send_accept( 0, 1 );
+    send_accept( 1, 1 );
+    res := settle_trade_events();
+  endif
+  if ( res and !char.tradewindow )
+    res := ret_error( "the trade completed although the hook changed the offer" );
+  endif
+  if ( res )
+    res := expect_gold( 500, 0 );
+  endif
+  if ( res )
+    // the hook lowered the offer
+    Sleepms( ACCEPT_DELAY_MS );
+    res := accept_and_close();
+  endif
+  if ( res )
+    res := expect_gold( 300, 200 );
+  endif
+  return currency_done( res );
+endfunction
+
+// The accept may have been clicked while the screen still showed the higher amount.
+function lowered_offer_case( resmgn, gold, platinum )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := give_platinum( char, 5 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( !res )
+    return currency_done( res );
+  endif
+
+  send_trade_currency( 0, 300, 5 );
+  send_trade_currency( 0, gold, platinum );
+  res := client_sync( clientcon, 0 );
+  if ( res )
+    send_accept( 0, 1 );
+    send_accept( 1, 1 );
+    res := settle_trade_events();
+  endif
+  if ( res and !char.tradewindow )
+    res := ret_error( "an accept right after the offer was lowered completed the trade" );
+  endif
+  if ( res )
+    Sleepms( ACCEPT_DELAY_MS );
+    Clear_Event_Queue();
+    send_accept( 1, 1 );
+    res := wait_for_trades( TRADE_ACTION_CANCEL );
+  endif
+  if ( res )
+    res := expect_gold( 500 - gold, gold );
+  endif
+  if ( res and platinum_of( char2 ) != platinum )
+    res := ret_error( $"{platinum_of( char2 )} platinum changed hands, expected {platinum}" );
+  endif
+  return currency_done( res );
+endfunction
+
+exported function lowered_gold_delays_accept( resmgn )
+  return lowered_offer_case( resmgn, 100, 5 );
+endfunction
+
+exported function lowered_platinum_delays_accept( resmgn )
+  return lowered_offer_case( resmgn, 300, 1 );
+endfunction
+
+exported function raised_offer_has_no_delay( resmgn )
+  var res := currency_setup( resmgn );
+  if ( res )
+    res := give_coins( resmgn, char, GOLD, 500 );
+  endif
+  if ( res )
+    res := open_trade();
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 100 );
+  endif
+  if ( res )
+    res := offer_gold( 0, char, 300 );
+  endif
+  if ( res )
+    Clear_Event_Queue();
+    send_accept( 0, 1 );
+    send_accept( 1, 1 );
+    res := settle_trade_events();
+  endif
+  if ( res and char.tradewindow )
+    res := ret_error( "the accept did not count after the offer was raised" );
+  endif
+  if ( res )
+    res := expect_gold( 200, 300 );
+  endif
+  return currency_done( res );
+endfunction

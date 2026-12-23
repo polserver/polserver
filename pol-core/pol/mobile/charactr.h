@@ -630,6 +630,12 @@ public:
   void trading_with( Character* other );
   bool trade_accepted() const;
   void trade_accepted( bool newvalue );
+  // The offered currency. The coins stay in the backpack until the trade completes.
+  DYN_PROPERTY( trade_gold, u32, Core::PROP_TRADE_GOLD, 0 );
+  DYN_PROPERTY( trade_platinum, u32, Core::PROP_TRADE_PLATINUM, 0 );
+  // Accepts before this time are ignored, the partner has just lowered its offer.
+  DYN_PROPERTY( trade_accept_after, Core::polclock_t, Core::PROP_TRADE_ACCEPT_AFTER, 0 );
+  void clear_trade_currency();
 
   // SCRIPT
 public:

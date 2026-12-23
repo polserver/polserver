@@ -2,9 +2,27 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-22-2026</datemodified>
+		<datemodified>12-23-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-23-2026</date>
+			<author>AsYlum:</author>
+			<change type="Added">servspecopt.cfg EnableTradeCurrency (default 0). It enables the gold and platinum boxes<br/>
+of the secure trade window for clients 7.0.45.65 and newer. The gold a player may offer<br/>
+is the coins in the backpack, and the core moves it when both sides have accepted.<br/>
+After an offer is lowered, the other side can not accept for one second.<br/>
+Platinum stays at zero unless both system hooks below are installed.</change>
+			<change type="Added">TradeCurrencyBalance( character ) system hook. It returns a struct{ gold, platinum } with<br/>
+what the character may offer. The core decides the gold if the struct has no gold member.</change>
+			<change type="Added">OnTradeComplete( character1, character2, offer1, offer2 ) system hook, called when both<br/>
+sides have accepted any secure trade. Each offer is a struct{ gold, platinum }. Return 1<br/>
+to let the core move the gold, 2 if the script moved it, or 0 to cancel the trade. The<br/>
+platinum always has to be moved by the hook.</change>
+			<change type="Added">uo::GetTradeCurrencyOffer( character ) and<br/>
+uo::SetTradeCurrencyOffer( character, gold, platinum ) read and set what a character<br/>
+offers in the open trade window.</change>
+		</entry>
 		<entry>
 			<date>12-22-2026</date>
 			<author>AsYlum:</author>

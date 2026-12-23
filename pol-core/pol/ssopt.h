@@ -79,6 +79,7 @@ struct ServSpecOpt
   std::string title_guild_separator;
   bool force_new_objcache_packets;
   bool allow_moving_trade;
+  bool enable_trade_currency;
   bool core_handled_locks;
   bool use_slot_index;
   double carrying_capacity_mod;
