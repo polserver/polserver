@@ -118,11 +118,14 @@ void UoClientListener::accept_connection( Clib::Socket&& newsck )
     {
       // Nothing has been waited on yet - a connection this new cannot have
       // sent anything, and the next pass polls it along with the others.
-      if ( client_io_login_step( thread->client, SocketReadiness{ .timed_out = true } ) )
+      client_io_login_step( thread->client, SocketReadiness{ .timed_out = true } );
+      if ( thread->client->isConnected() )
       {
         login_clients.push_back( std::move( thread ) );
         ++login_clients_size;
       }
+      else
+        client_io_done( thread->client );
     }
   }
   else
@@ -160,7 +163,7 @@ void UoClientListener::run()
     for ( const auto& login_client : login_clients )
     {
       auto* client = login_client->client;
-      if ( client == nullptr || !client->isReallyConnected() )
+      if ( !client->isReallyConnected() )
       {
         // no socket to wait on; the walk below drops it
         client_slots.push_back( no_slot );
@@ -210,47 +213,42 @@ void UoClientListener::run()
       const auto result =
           slot < client_slots.size() ? poller.result( client_slots[slot] ) : Clib::PollResult{};
       ++slot;
-      if ( client != nullptr && client->isReallyConnected() )
+      if ( client->isReallyConnected() )
       {
         // Every login client gets a pass, whether or not its socket had
         // anything, so the bookkeeping below keeps running at the rate the
         // wait's timeout sets.
         SocketReadiness ready{ result.incoming, result.writable, result.error,
                                !result.incoming && !result.writable && !result.error };
-        if ( !client_io_login_step( client, ready ) )
-        {
-          itr = login_clients.erase( itr );
-          --login_clients_size;
-          continue;
-        }
+        client_io_login_step( client, ready );
+      }
 
-        if ( client->isConnected() && client->chr )
-        {
-          Clib::SocketClientThread::start_thread( itr->release() );
-          itr = login_clients.erase( itr );
-          --login_clients_size;
-        }
-        else if ( ( ( *itr )->login_time +
-                    Plib::systemstate.config.loginserver_timeout_mins * 60 ) < poltime() )
-        {
-          POLLOGLN( "Client#{} LoginServer timeout disconnect", client->instance_ );
-          PolLock lck;
-          client->forceDisconnect();
-          client->unregister();
-          networkManager.clientTransmit->QueueDelete( client );
-          itr = login_clients.erase( itr );
-          --login_clients_size;
-        }
-        else
-        {
-          ++itr;
-        }
+      if ( client->chr )
+      {
+        // Even when already disconnected, as by a logon script: the logoff delay has to be
+        // waited out on the client's own thread, not on this one.
+        Clib::SocketClientThread::start_thread( itr->release() );
+      }
+      else if ( !client->isConnected() )
+      {
+        client_io_done( client );
+      }
+      else if ( ( ( *itr )->login_time + Plib::systemstate.config.loginserver_timeout_mins * 60 ) <
+                poltime() )
+      {
+        POLLOGLN( "Client#{} LoginServer timeout disconnect", client->instance_ );
+        PolLock lck;
+        client->forceDisconnect();
+        client->unregister();
+        networkManager.clientTransmit->QueueDelete( client );
       }
       else
       {
-        itr = login_clients.erase( itr );
-        --login_clients_size;
+        ++itr;
+        continue;
       }
+      itr = login_clients.erase( itr );
+      --login_clients_size;
     }
   }
 }

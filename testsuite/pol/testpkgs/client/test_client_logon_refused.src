@@ -1,0 +1,98 @@
+// A character that its logon script disconnects stays in the world for the logoff delay. That wait
+// must not run on the listener thread, where it would keep everybody else from logging in.
+
+use os;
+use uo;
+
+include "testutil";
+include "communication";
+
+const REFUSED_ACCOUNT := "testclientrefused";
+const OTHER_ACCOUNT := "testclientother";
+const REFUSED_ID := 70;
+const OTHER_ID := 71;
+// seconds, long enough for the other client to log in
+const LOGOFF_DELAY := 6;
+
+var clientcon := getClientConnection();
+var refused;
+var other;
+
+program test_client_logon_refused()
+  refused := createAccountWithChar( REFUSED_ACCOUNT, "pass" );
+  if ( !refused )
+    return refused;
+  endif
+  other := createAccountWithChar( OTHER_ACCOUNT, "pass" );
+  if ( !other )
+    return other;
+  endif
+  return 1;
+endprogram
+
+exported function refused_logon_blocks_nobody( unused resmgr )
+  SetObjProperty( refused, "#RefuseLogon", 1 );
+  SetObjProperty( refused, "#LogoffDelay", LOGOFF_DELAY );
+  EraseObjProperty( refused, "#LogonRefused" );
+
+  var res := log_in_while_refused_waits();
+
+  clientcon.sendevent( struct{ todo := "disconnect", id := OTHER_ID } );
+  var other_left := wait_offline( other );
+  var refused_left := wait_offline( refused );
+  EraseObjProperty( refused, "#RefuseLogon" );
+  EraseObjProperty( refused, "#LogoffDelay" );
+  EraseObjProperty( refused, "#LogonRefused" );
+
+  if ( !res )
+    return res;
+  endif
+  if ( !other_left )
+    return other_left;
+  endif
+  return refused_left;
+endfunction
+
+function log_in_while_refused_waits()
+  // the server drops this client, and that may be before or after its login completes
+  send_connect( REFUSED_ACCOUNT, REFUSED_ID, 1 );
+  var deadline := ReadMillisecondClock() + 20000;
+  while ( !GetObjProperty( refused, "#LogonRefused" ) )
+    if ( ReadMillisecondClock() > deadline )
+      return ret_error( "the logon script never ran" );
+    endif
+    sleepms( 20 );
+  endwhile
+
+  send_connect( OTHER_ACCOUNT, OTHER_ID, 0 );
+  var ev := waitForClient( OTHER_ID, { EVT_INIT, EVT_LOGIN_DENIED }, 20 );
+  if ( !ev || ev.type != EVT_INIT )
+    return ret_error( $"client {OTHER_ID} could not log in: {ev}" );
+  endif
+  if ( !refused.logged_in )
+    return ret_error( "the other client only got in after the refused character had logged off" );
+  endif
+  return 1;
+endfunction
+
+function send_connect( account, id, expect_disconnect )
+  clientcon.sendevent( struct{ todo := "connect",
+                               account := account,
+                               psw := "pass",
+                               chrindex := 0,
+                               name := $"Logon{id}",
+                               expect_disconnect := expect_disconnect,
+                               id := id } );
+endfunction
+
+// A later package asserts nobody is online.
+function wait_offline( chr )
+  var deadline := ReadMillisecondClock() + ( LOGOFF_DELAY + 10 ) * 1000;
+  while ( ReadMillisecondClock() < deadline )
+    if ( !chr.client && !chr.logged_in )
+      return 1;
+    endif
+    sleepms( 50 );
+  endwhile
+  return ret_error( $"{chr.name} stayed online" );
+endfunction
