@@ -225,7 +225,9 @@ void UoClientListener::run()
           continue;
         }
 
-        if ( client->isConnected() && client->chr )
+        // The filter tells that a character was selected without reading chr, which a takeover
+        // clears under the PolLock.
+        if ( client->isConnected() && client->msgtype_filter != networkManager.login_filter.get() )
         {
           Clib::SocketClientThread::start_thread( itr->release() );
           itr = login_clients.erase( itr );
