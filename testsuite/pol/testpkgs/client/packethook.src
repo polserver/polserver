@@ -18,6 +18,7 @@ const PKTHOOK_0x1C := "#PktHook0x1C";
 const PKTHOOK_0x1C_LOG := "#PktHook0x1CLog";
 const PKTHOOK_0x34 := "#PktHook0x34";
 const PKTHOOK_0x34_LOG := "#PktHook0x34Log";
+const PKTHOOK_0x5D := "#PktHook0x5D";
 const PKTHOOK_0x5D_LOG := "#PktHook0x5DLog";
 const PKTHOOK_0x9E := "#PktHook0x9E";
 
@@ -198,8 +199,9 @@ endfunction
 // character to speak of, so the core hands the hook a ClientRef rather than a
 // Character - the one case where the first parameter is not a mobile.
 //
-// It cannot be armed: it fires while the suite's own clients are logging in, long
-// before any test runs, so it always records and always passes the packet on.
+// It also fires while the suite's own clients are logging in, before any test runs, so it
+// always records. It passes the packet on for every account but the armed one.
+// That one stays on the character list until drop_client disconnects it.
 exported function CharSelect_0x5D( character, byref packet )
   var entry := struct{};
   entry.+type := TypeOf( character );
@@ -209,6 +211,10 @@ exported function CharSelect_0x5D( character, byref packet )
   entry.+acctname := character.acctname;
   record( PKTHOOK_0x5D_LOG, entry );
 
+  if ( GetGlobalProperty( PKTHOOK_0x5D ) == character.acctname )
+    start_script( ":testclient:drop_client", character );
+    return 1;
+  endif
   return 0;
 endfunction
 

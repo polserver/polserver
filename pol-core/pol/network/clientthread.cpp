@@ -261,9 +261,11 @@ void report_io_exception( Network::Client* client, const std::string& what )
                   what, client->session()->checkpoint );
 }
 
-// Logs the client off and hands it over to be deleted. Always returns false,
-// so callers can say `return client_io_done( client );`.
-bool client_io_done( Network::Client* client )
+// Cleans up a disconnected client: takes it off the client list, logs its character off, at once
+// or after the logoff delay, and queues it for deletion. Do not use the client afterwards, another
+// thread may already have deleted it. Always returns false, so callers can say
+// `return client_io_done( client );`.
+static bool client_io_done( Network::Client* client )
 {
   std::string account = "unknown";
   {

@@ -17,6 +17,8 @@ const PKTHOOK_0x1C := "#PktHook0x1C";
 const PKTHOOK_0x1C_LOG := "#PktHook0x1CLog";
 const PKTHOOK_0x34 := "#PktHook0x34";
 const PKTHOOK_0x34_LOG := "#PktHook0x34Log";
+// the account whose character selection is swallowed and its client dropped
+const PKTHOOK_0x5D := "#PktHook0x5D";
 const PKTHOOK_0x5D_LOG := "#PktHook0x5DLog";
 
 // the 0x1C header is 44 bytes, everything after it is the text and its terminator

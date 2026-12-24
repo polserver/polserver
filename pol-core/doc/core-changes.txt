@@ -1,4 +1,7 @@
 -- POL100.3.0 --
+12-28-2026 AsYlum:
+    Fixed: a client the server disconnected on the server or character list could stay counted as
+           connected until a restart: account.connected stayed 1 and account.delete() was refused.
 12-27-2026 AsYlum:
     Fixed: possible server crash when a character was logged in again while its old connection was
            still open.
