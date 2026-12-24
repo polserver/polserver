@@ -17,7 +17,9 @@ struct SocketReadiness
   bool incoming = false;
   bool writable = false;
   bool error = false;
-  // polled, but the socket had nothing to say
+  // Polled, but the socket had nothing to say. Runs the idle check, which takes
+  // the PolLock. The listener leaves it unset: the idle count does not survive
+  // between its passes, so the check could never warn or disconnect.
   bool timed_out = false;
 };
 

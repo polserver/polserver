@@ -198,7 +198,9 @@ public:
 
   unsigned char last_msgtype;
 
-  const Core::MessageTypeFilter* msgtype_filter;
+  // Changed under the PolLock, by another client's thread on a takeover. Atomic so the client's own
+  // thread can test it without the lock; the filters themselves never change after startup.
+  std::atomic<const Core::MessageTypeFilter*> msgtype_filter;
 
   // CNXBUG -- progress marker for the stuck-thread watchdog, which reads it from another
   // thread; advisory, so the SESSION/CLIENT_CHECKPOINT macros store relaxed.
