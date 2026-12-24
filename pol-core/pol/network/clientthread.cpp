@@ -308,9 +308,7 @@ bool client_io_login_step( Network::Client* client, SocketReadiness ready )
     // A login client only ever runs one pass per call, so nidle never gets
     // anywhere: the idle warn/disconnect belongs to the threaded loop, and
     // LoginServerTimeout is what bounds a client's stay on the login server.
-    // Clearing timed_out also spares the listener thread a PolLock per quiet login client.
     int nidle = 0;
-    ready.timed_out = false;
     session->last_packet_at = polclock();
     session->last_activity_at = polclock();
 
