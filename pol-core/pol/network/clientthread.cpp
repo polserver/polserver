@@ -276,7 +276,9 @@ bool client_io_done( Network::Client* client )
     CLIENT_CHECKPOINT( 9 );
     PolLock lck;
     const int seconds_wait = client->on_close();
-    if ( seconds_wait > 0 && client->chr )
+    // Once shutdown has begun the scheduler stops, and logoff_pending_clients() may already
+    // have run: log off at once, so logoff.ecl still runs before the final save.
+    if ( seconds_wait > 0 && client->chr && !Clib::exit_signalled )
     {
       // The client stays alive until the delay is over: chr->client still points at it, and
       // char_select needs that to treat a login during the delay as a reconnect.
@@ -285,6 +287,7 @@ bool client_io_done( Network::Client* client )
       auto& handle = networkManager.pending_logoffs[client];
       new OneShotTaskInst<Network::Client*>( &handle, when_logoff, finish_logoff, client );
       scheduled = true;
+      wake_tasks_thread();  // it may sleep past a deadline earlier than any it knew of
     }
     else if ( client->chr )
     {
@@ -299,8 +302,6 @@ bool client_io_done( Network::Client* client )
 
   if ( !scheduled )
     Core::networkManager.clientTransmit->QueueDelete( client );
-  else if ( TaskScheduler::is_dirty() )
-    wake_tasks_thread();  // it may sleep past a deadline earlier than any it knew of
   return false;
 }
 

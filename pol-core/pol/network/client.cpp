@@ -200,7 +200,8 @@ void Client::PreDelete()
 {
   closeConnection();
 
-  // Deleted while its logoff was pending: the task must not run on a deleted client.
+  // A safety net: no path deletes a client while its logoff is pending, but if one did, the
+  // task would run on a deleted client.
   auto& pending_logoffs = Core::networkManager.pending_logoffs;
   if ( auto itr = pending_logoffs.find( this ); itr != pending_logoffs.end() )
   {

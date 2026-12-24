@@ -1,8 +1,8 @@
 // A character stays in the world for the delay logofftest.ecl returns after its client drops.
-// That wait must not hold up anything else: the logon script runs on the login listener, and a
-// character it drops there used to stop every other login for the whole delay. What the delay
-// itself promises is pinned too: logoff.ecl runs once, not before the delay is over, and a login
-// during the delay takes the character over instead.
+// That wait must not hold up anything else. The logon script runs on the login listener, so a
+// character it drops there must not stop other logins for the delay. What the delay itself
+// promises is pinned too: logoff.ecl runs once, not before the delay is over, and a login during
+// the delay takes the character over instead.
 //
 // The package's logon.src, reconnect.src and logoff.src count their runs for a character marked
 // "#TrackLogins". logon.src drops a character marked "#DisconnectOnLogon".
