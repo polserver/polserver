@@ -1,0 +1,12 @@
+use uo;
+
+// For test_client_logoff_delay.src. A character marked "#DisconnectOnLogon" is dropped as soon as
+// it logs in, as a shard does for a banned account. "#TrackLogins" counts the runs.
+program logon( who )
+  if ( GetObjProperty( who, "#TrackLogins" ) )
+    SetObjProperty( who, "#LogonRuns", CInt( GetObjProperty( who, "#LogonRuns" ) ) + 1 );
+  endif
+  if ( GetObjProperty( who, "#DisconnectOnLogon" ) )
+    DisconnectClient( who );
+  endif
+endprogram

@@ -204,7 +204,7 @@ function die_after_takeover( waiter, start )
   endif
   waiter.kill();
 
-  // the old client is deleted once the delay is over, which its thread checks every two seconds
+  // the old client is deleted once the delay is over
   sleepms( deadline - ReadMillisecondClock() + 3000 );
   return client_sync( clientcon, id );
 endfunction

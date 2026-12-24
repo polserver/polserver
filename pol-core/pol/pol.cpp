@@ -553,6 +553,7 @@ void tasks_thread()
       tasks_thread_sleep( static_cast<u32>( polclock_t_to_ms( sleeptime ) ) );
       THREAD_CHECKPOINT( tasks, 9 );
     }
+    logoff_pending_clients();
   }
   catch ( const char* msg )
   {

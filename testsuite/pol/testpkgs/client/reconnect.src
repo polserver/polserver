@@ -1,0 +1,8 @@
+use uo;
+
+// For test_client_logoff_delay.src: counts the runs for a character marked "#TrackLogins".
+program reconnect( who )
+  if ( GetObjProperty( who, "#TrackLogins" ) )
+    SetObjProperty( who, "#ReconnectRuns", CInt( GetObjProperty( who, "#ReconnectRuns" ) ) + 1 );
+  endif
+endprogram
