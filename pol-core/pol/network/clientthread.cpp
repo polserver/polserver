@@ -390,13 +390,14 @@ bool process_data( Network::ThreadedClient* session )
     }
     // during login if it should disconnect no need to receive the data before killing the
     // connection
-    if ( Plib::systemstate.config.loginserver_disconnect_unknown_pkts )
+    if ( Plib::systemstate.config.loginserver_disconnect_unknown_pkts &&
+         !session->msgtype_filter.load()->msgtype_allowed[msgtype] )
     {
       PolLock lck;
-      // a takeover while waiting for the lock also clears chr
+      // a takeover also clears chr, and its filter allows nothing
       if ( !session->isReallyConnected() )
         return false;
-      if ( !session->myClient.chr && !session->msgtype_filter->msgtype_allowed[msgtype] )
+      if ( !session->myClient.chr )
       {
         POLLOG_ERRORLN( "Client#{} ({}, Acct {}) sent non-allowed message type {:#x}.",
                         session->myClient.instance_, session->ipaddrAsString(),
@@ -479,7 +480,7 @@ bool process_data( Network::ThreadedClient* session )
       if ( !session->isConnected() )
         return false;
 
-      if ( session->msgtype_filter->msgtype_allowed[msgtype] )
+      if ( session->msgtype_filter.load()->msgtype_allowed[msgtype] )
       {
         // region Speedhack
         if ( ( settingsManager.ssopt.speedhack_prevention ) && ( msgtype == PKTIN_02_ID ) )
