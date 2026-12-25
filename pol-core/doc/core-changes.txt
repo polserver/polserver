@@ -1,4 +1,7 @@
 -- POL100.3.0 --
+12-29-2026 AsYlum:
+    Fixed: client.clientinfo still gave video_description and langcode with the two bytes of each
+           character swapped.
 12-28-2026 AsYlum:
     Fixed: a client the server disconnected on the server or character list could stay counted as
            connected until a restart: account.connected stayed 1 and account.delete() was refused.

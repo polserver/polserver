@@ -2,9 +2,15 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-28-2026</datemodified>
+		<datemodified>12-29-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-29-2026</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">client.clientinfo still gave video_description and langcode with the two bytes of each<br/>
+character swapped.</change>
+		</entry>
 		<entry>
 			<date>12-28-2026</date>
 			<author>AsYlum:</author>

@@ -245,17 +245,19 @@ void handle_D9( Network::Client* client, PKTIN_D9* msg )
   _msg.directx_major = cfBEu16( msg->directx_major );    // DirectX Major
   _msg.directx_minor = cfBEu16( msg->directx_minor );    // DirectX Minor
 
+  // The client sends its numbers big-endian, but copies the two wide strings from memory
+  // as little-endian.
   for ( unsigned i = 0; i < sizeof( msg->video_description ) / sizeof( msg->video_description[0] );
         ++i )
     _msg.video_description[i] =
-        cfBEu16( msg->video_description[i] );  // Video Card Description [wide-character]
+        cfLEu16( msg->video_description[i] );  // Video Card Description [wide-character]
 
   _msg.video_vendor = cfBEu32( msg->video_vendor );  // Video Card Vendor ID
   _msg.video_device = cfBEu32( msg->video_device );  // Video Card Device ID
   _msg.video_memory = cfBEu32( msg->video_memory );  // Video Card Memory [MB]
 
   for ( unsigned i = 0; i < sizeof( msg->langcode ) / sizeof( msg->langcode[0] ); ++i )
-    _msg.langcode[i] = cfBEu16( msg->langcode[i] );  // Language Code [wide-character]
+    _msg.langcode[i] = cfLEu16( msg->langcode[i] );  // Language Code [wide-character]
 
   client->setclientinfo( _msg );
   if ( client->acct != nullptr )

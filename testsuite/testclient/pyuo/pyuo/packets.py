@@ -1639,8 +1639,9 @@ class LoginRequestPacket(Packet):
 class HardwareInfoPacket(Packet):
   ''' The 0xD9 hardware report a client sends the login server after the server list
 
-  Big-endian throughout, the two wide strings included. Every field defaults to 0 and
-  the strings to empty, so a test sets only what it checks.
+  The numbers are big-endian, but the client copies the two wide strings from memory, so
+  those are little-endian. Every field defaults to 0 and the strings to empty, so a test
+  sets only what it checks.
   '''
 
   cmd = 0xd9
@@ -1676,7 +1677,10 @@ class HardwareInfoPacket(Packet):
       elif kind == 'u32':
         self.euint(int(val or 0))
       elif kind == 'wstr':
-        self.estring(val or '', size, unicode=True)
+        data = (val or '').encode('utf-16-le')
+        if len(data) > size * 2:
+          raise ValueError('{} "{}" too long'.format(name, val))
+        self.eraw(data.ljust(size * 2, b'\x00'))
       else:
         data = bytes(int(b) for b in (val or []))
         self.eraw(data[:size].ljust(size, b'\x00'))
