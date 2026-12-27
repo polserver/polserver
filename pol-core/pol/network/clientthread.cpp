@@ -519,7 +519,11 @@ bool process_data( Network::ThreadedClient* session )
       PolLock lck;
       // it can happen that a client gets disconnected while waiting for the lock.
       if ( !session->isConnected() )
+      {
+        // data can still arrive until a queued disconnect runs; do not count this message twice
+        session->recv_state = Network::ThreadedClient::RECV_STATE_MSGTYPE_WAIT;
         return false;
+      }
 
       if ( session->msgtype_filter.load()->msgtype_allowed[msgtype] )
       {
