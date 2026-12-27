@@ -10,6 +10,7 @@ use uo;
 
 include "testutil";
 include "communication";
+include "clientpkt";
 
 var char;
 var char2;
@@ -142,6 +143,126 @@ endfunction
 function send_trade_cancel( id )
   clientcon.sendevent( struct{ todo := "trade", arg := struct{
                                                 action := TRADE_ACTION_CANCEL }, id := id } );
+endfunction
+
+// What the currency boxes of the trade window send.
+function send_trade_currency( id, gold, platinum := 0 )
+  clientcon.sendevent( struct{ todo := "trade",
+                               arg := struct{ action := TRADE_ACTION_UPDATE_GOLD,
+                                              gold := gold, platinum := platinum },
+                               id := id } );
+endfunction
+
+// Makes the core read the client as another version. The caller has to put the old one back: it
+// decides the shape of many packets.
+function set_client_version( id, chr, version )
+  var res := send_client_packet( clientcon, id, struct{ packet := "version", text := version } );
+  if ( !res )
+    return res;
+  endif
+  res := client_sync( clientcon, id );
+  if ( !res )
+    return res;
+  endif
+  if ( chr.clientversion != version )
+    return ret_error( $"client {id} is at version {chr.clientversion}, not {version}" );
+  endif
+  return 1;
+endfunction
+
+// The currency amounts a client event carries, or 0 for any other event.
+function currency_of( ev )
+  if ( !ev or ev.type != EVT_TRADE )
+    return 0;
+  endif
+  if ( ev.action != TRADE_ACTION_UPDATE_GOLD and ev.action != TRADE_ACTION_UPDATE_LEDGER )
+    return 0;
+  endif
+  // Numbers in client events are Doubles.
+  return struct{ id := CInt( ev.id ), action := CInt( ev.action ),
+                 gold := CInt( ev.cont1 ), platinum := CInt( ev.cont2 ) };
+endfunction
+
+// Collects the currency events of both clients until as many as wanted have come in.
+function collect_currency( wanted, timeout := 5 )
+  var found := array{};
+  var deadline := ReadMillisecondClock() + timeout * 1000;
+  while ( found.size() < wanted )
+    var remaining := deadline - ReadMillisecondClock();
+    if ( remaining <= 0 )
+      break;
+    endif
+    var amounts := currency_of( Wait_For_Event( remaining / 1000.0 ) );
+    if ( amounts )
+      found.append( amounts );
+    endif
+  endwhile
+  return found;
+endfunction
+
+// The currency events of both clients for what either has done so far. A packet of one client can
+// cause one for the other, so client 0 is synchronised again after client 1.
+function currency_before_sync( timeout := 5 )
+  var found := array{};
+  foreach id in ( { 0, 1, 0 } )
+    var token := sync_send( clientcon, id );
+    if ( !token )
+      return token;
+    endif
+    var deadline := ReadMillisecondClock() + timeout * 1000;
+    while ( 1 )
+      var remaining := deadline - ReadMillisecondClock();
+      if ( remaining <= 0 )
+        return ret_error( $"client {id} never answered the barrier" );
+      endif
+      var ev := Wait_For_Event( remaining / 1000.0 );
+      if ( ev and ev.type == EVT_SYNC and ev.token == token )
+        break;
+      endif
+      var amounts := currency_of( ev );
+      if ( amounts )
+        found.append( amounts );
+      endif
+    endwhile
+  endforeach
+  return found;
+endfunction
+
+function has_currency( events, id, action, gold, platinum := 0 )
+  foreach ev in ( events )
+    if ( ev.id == id and ev.action == action and ev.gold == gold and ev.platinum == platinum )
+      return 1;
+    endif
+  endforeach
+  return 0;
+endfunction
+
+function currency_events_str( events )
+  var parts := array{};
+  foreach ev in ( events )
+    parts.append( $"client {ev.id} action {ev.action} {ev.gold}/{ev.platinum}" );
+  endforeach
+  if ( !parts.size() )
+    return "nothing";
+  endif
+  return parts;
+endfunction
+
+// Drops everything the clients were already sent, such as the currency packets of a new window.
+function settle_trade_events()
+  var events := currency_before_sync();
+  Clear_Event_Queue();
+  return events == error ? events : 1;
+endfunction
+
+function wait_for_no_currency()
+  var events := currency_before_sync();
+  if ( events == error )
+    return events;
+  elseif ( events.size() )
+    return ret_error( $"a client was told a trade currency amount: {currency_events_str( events )}" );
+  endif
+  return 1;
 endfunction
 
 // Picks an item up with client 0. There is no success answer for a lift, only a

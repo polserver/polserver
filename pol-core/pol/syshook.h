@@ -54,6 +54,9 @@ public:
 
   int call_long( Bscript::BObjectImp* p0 );                           // throw()
   int call_long( Bscript::BObjectImp* p0, Bscript::BObjectImp* p1 );  // throw()
+  int call_long( Bscript::BObjectImp* p0, Bscript::BObjectImp* p1, Bscript::BObjectImp* p2,
+                 Bscript::BObjectImp* p3 );  // throw()
+  Bscript::BObject call_object( Bscript::BObjectImp* p0 );
   Bscript::BObject call_object( Bscript::BObjectImp* p0, Bscript::BObjectImp* p1 );
   Bscript::BObject call_object( Bscript::BObjectImp* p0, Bscript::BObjectImp* p1,
                                 Bscript::BObjectImp* p2 );
@@ -86,6 +89,8 @@ public:
   std::unique_ptr<ExportedFunction> close_customhouse_hook;
   std::unique_ptr<ExportedFunction> warmode_change;
   std::unique_ptr<ExportedFunction> can_trade;
+  std::unique_ptr<ExportedFunction> trade_currency_balance;
+  std::unique_ptr<ExportedFunction> on_trade_complete;
   std::unique_ptr<ExportedFunction> consume_ammunition_hook;
 
   Bscript::BObjectImp* call_script_method( const char* methodname, Bscript::Executor* ex,

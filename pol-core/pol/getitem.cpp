@@ -61,6 +61,7 @@
 
 namespace Pol::Core
 {
+void send_trade_ledger( Mobile::Character* chr );
 void release_gotten_item( Mobile::Character* chr )
 {
   Items::Item* item = chr->gotten_item().item();
@@ -256,6 +257,7 @@ void GottenItem::handle( Network::Client* client, PKTIN_07* msg )
   {
     send_full_statmsg( client, client->chr );
   }
+  send_trade_ledger( client->chr );
 }
 
 

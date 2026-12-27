@@ -93,6 +93,7 @@ const struct VersionDetailStruct CLIENT_VER_7090 = { 7, 0, 9, 0 };
 const struct VersionDetailStruct CLIENT_VER_70130 = { 7, 0, 13, 0 };
 const struct VersionDetailStruct CLIENT_VER_70300 = { 7, 0, 30, 0 };
 const struct VersionDetailStruct CLIENT_VER_70331 = { 7, 0, 33, 1 };
+const struct VersionDetailStruct CLIENT_VER_704565 = { 7, 0, 45, 65 };
 
 enum ClientTypeFlag
 {
@@ -105,10 +106,11 @@ enum ClientTypeFlag
   CLIENTTYPE_UOKR = 0x40,
   CLIENTTYPE_7000 = 0x80,  // 7.0.0.0  (Gargoyle race)
   CLIENTTYPE_UOSA = 0x100,
-  CLIENTTYPE_7090 = 0x200,   // 7.0.9.0 (High Sea Adventures)
-  CLIENTTYPE_70130 = 0x400,  // 7.0.13.0 (New 0xA9 packet)
-  CLIENTTYPE_70300 = 0x800,  // 7.0.30.0 (New Status entries for classic client)
-  CLIENTTYPE_70331 = 0x1000  // 7.0.33.1 new mobile incoming
+  CLIENTTYPE_7090 = 0x200,    // 7.0.9.0 (High Sea Adventures)
+  CLIENTTYPE_70130 = 0x400,   // 7.0.13.0 (New 0xA9 packet)
+  CLIENTTYPE_70300 = 0x800,   // 7.0.30.0 (New Status entries for classic client)
+  CLIENTTYPE_70331 = 0x1000,  // 7.0.33.1 new mobile incoming
+  CLIENTTYPE_704565 = 0x2000  // 7.0.45.65 gold/platinum in the secure trade window
 };
 
 struct PacketThrottler

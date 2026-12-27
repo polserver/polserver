@@ -191,6 +191,11 @@ const BOOK_TITLE := "title";
 const TRADE_ACTION_INIT := 0;
 const TRADE_ACTION_CANCEL := 1;
 const TRADE_ACTION_STATUS := 2;
+// client 7.0.45.65 and up. From the core, UPDATE_GOLD is what the other side offers and
+// UPDATE_LEDGER what this client may offer. To the core, UPDATE_GOLD is this client's offer.
+const TRADE_ACTION_UPDATE_GOLD := 3;
+const TRADE_ACTION_UPDATE_LEDGER := 4;
+const CLIENT_VERSION_CURRENCY := "7.0.45.65";
 
 // the party subcommands of the 0xBF 0x0006 packet, see PKTBI_BF_06 in the core.
 // The client sends ADD/REMOVE/MEMBER_MSG/MSG/LOOT_PERMISSION/ACCEPT/DECLINE, the

@@ -4346,6 +4346,13 @@ void Character::trade_accepted( bool newvalue )
   mob_flags_.change( MOB_FLAGS::TRADE_ACCEPTED, newvalue );
 }
 
+void Character::clear_trade_currency()
+{
+  removeProperty<u32>( Core::PROP_TRADE_GOLD );
+  removeProperty<u32>( Core::PROP_TRADE_PLATINUM );
+  removeProperty<Core::polclock_t>( Core::PROP_TRADE_ACCEPT_AFTER );
+}
+
 void Character::create_trade_container()
 {
   if ( trading_cont_.get() == nullptr )  // FIXME hardcoded

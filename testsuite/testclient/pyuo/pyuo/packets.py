@@ -635,30 +635,23 @@ class StatusBarInfoPacket(Packet):
       self.mindmg = self.dushort()
       self.maxdmg = self.dushort()
       self.tithing = self.duint()
+    # Added by client 7.0.30.0, see send_full_statmsg() in statmsg.cpp. Other servers send more.
     if flag >= 6:
+      self.rcapphysical = self.dushort()
+      self.rcapfire = self.dushort()
+      self.rcapcold = self.dushort()
+      self.rcappoison = self.dushort()
+      self.rcapenergy = self.dushort()
+      self.definc = self.dsshort()
+      self.defcap = self.dushort()
       self.hitinc = self.dushort()
       self.swinginc = self.dushort()
       self.dmginc = self.dushort()
       self.lrc = self.dushort()
-      self.hpregen = self.dushort()
-      self.stamregen = self.dushort()
-      self.manaregen = self.dushort()
-      self.reflectphysical = self.dushort()
-      self.enhancepot = self.dushort()
-      self.definc = self.dushort()
       self.spellinc = self.dushort()
       self.fcr = self.dushort()
       self.fc = self.dushort()
       self.lmc = self.dushort()
-      self.strinc = self.dushort()
-      self.dexinc = self.dushort()
-      self.intinc = self.dushort()
-      self.hpinc = self.dushort()
-      self.staminc = self.dushort()
-      self.manainc = self.dushort()
-      self.maxhpinc = self.dushort()
-      self.maxstaminc = self.dushort()
-      self.maxmanainc = self.dushort()
 
 class WearItemPacket(Packet):
   ''' Notify server of a drop on an item onto a paperdoll, ie. wear an item '''
@@ -1303,7 +1296,8 @@ class SecureTradingPacket(Packet):
   ''' Secure trading window, both directions
 
   The core sends the 47 bytes long form (with a name) for ACTION_INIT and the
-  17 bytes long one for ACTION_CANCEL/ACTION_STATUS, see dropitem.cpp.
+  17 bytes long one for every other action, see dropitem.cpp. The client's own
+  ACTION_UPDATE_GOLD is one byte shorter, without the havename.
 
   The meaning of the three serial fields depends on the action:
   - ACTION_INIT:   serial is the other character, cont1/cont2 are the two trade
@@ -1311,6 +1305,10 @@ class SecureTradingPacket(Packet):
   - ACTION_CANCEL: serial is the receiving client's own trade container
   - ACTION_STATUS: serial is the receiving client's own trade container,
                    cont1/cont2 are the accept flags, cont1 being its own one
+  - ACTION_UPDATE_GOLD/ACTION_UPDATE_LEDGER: serial is the receiving client's
+                   own trade container, cont1/cont2 are gold and platinum.
+                   From the core, UPDATE_GOLD is what the other side offers
+                   and UPDATE_LEDGER what this client may offer
   '''
 
   cmd = 0x6f
@@ -1318,18 +1316,27 @@ class SecureTradingPacket(Packet):
   ACTION_INIT = 0
   ACTION_CANCEL = 1
   ACTION_STATUS = 2
+  ACTION_UPDATE_GOLD = 3
+  ACTION_UPDATE_LEDGER = 4
 
-  def fill(self, action, serial, flag=0):
+  def fill(self, action, serial, flag=0, gold=0, platinum=0):
     '''!
     @param action int: one of the ACTION_* constants
     @param serial int: own trade container serial
     @param flag int: the accept flag, for ACTION_STATUS
+    @param gold int: the offered gold, for ACTION_UPDATE_GOLD
+    @param platinum int: the offered platinum, for ACTION_UPDATE_GOLD
     '''
-    self.length = 17
     self.action = action
     self.serial = serial
-    self.cont1 = flag
-    self.cont2 = 0
+    if action == self.ACTION_UPDATE_GOLD:
+      self.length = 16
+      self.cont1 = gold
+      self.cont2 = platinum
+    else:
+      self.length = 17
+      self.cont1 = flag
+      self.cont2 = 0
     self.havename = 0
     self.name = ''
 
@@ -1339,7 +1346,8 @@ class SecureTradingPacket(Packet):
     self.euint(self.serial)
     self.euint(self.cont1)
     self.euint(self.cont2)
-    self.euchar(self.havename)
+    if self.length > 16:
+      self.euchar(self.havename)
 
   def decodeChild(self):
     self.length = self.dushort()
@@ -1508,27 +1516,40 @@ class DrawObjectPacket(Packet):
     self.color = self.dushort()
     self.flag = self.duchar()
     self.notoriety = self.duchar()
-    self.equip = []
+    # From client 7.0.33.1 on every worn item has a colour. Only the right form ends at the length.
+    start = self.readCount
+    try:
+      self.equip = self.decodeEquip(False)
+    except EOFError:
+      self.equip = None
+    if self.equip is None or self.readCount != self.length:
+      self.readCount = start
+      self.equip = self.decodeEquip(True)
+
+  def decodeEquip(self, alwaysColor):
+    '''! Reads the worn items, up to and including the terminator
+    @param alwaysColor bool: whether every item has a colour, or only one with the top bit of
+                             its graphic set
+    '''
+    equip = []
     while True:
       serial = self.duint()
       if not serial:
-        break
+        return equip
       graphic = self.dushort()
       layer = self.duchar()
-      # The top bit says a hue follows. It is not part of the graphic.
-      if graphic & 0x8000:
+      color = 0
+      if alwaysColor:
+        color = self.dushort()
+      elif graphic & 0x8000:
         graphic &= 0x7fff
         color = self.dushort()
-      else:
-        color = 0
-      self.equip.append({
+      equip.append({
         'serial': serial,
         'graphic': graphic,
         'layer': layer,
         'color': color,
       })
-#    if not len(self.equip):
-#      self.duchar() # unused/closing
 
 class OpenPaperdollPacket(Packet):
   ''' Open Paperdoll '''

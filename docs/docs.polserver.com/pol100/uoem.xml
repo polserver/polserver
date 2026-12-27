@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="UO.em">
     <filedesc>Functions that interact with and alter UO game world data, including server-client messages.</filedesc>
-    <datemodified>09/20/2026</datemodified>
+    <datemodified>12/23/2026</datemodified>
 
 <constant>// CreateMulti flags</constant>
 <constant>// only for house creation:</constant>
@@ -2481,6 +2481,32 @@ const FINDSUBSTANCE_FIND_ALL      := 0x4; // Find all matches ignoring given amo
   <error>"Ghosts cannot trade items."</error>
   <error>"Something goes wrong."</error>
   <related>Character</related>
+</function>
+
+<function name="GetTradeCurrencyOffer">
+  <prototype>GetTradeCurrencyOffer( character )</prototype>
+  <parameter name="character" value="Character Reference" />
+  <explain>Returns what the character offers in the currency boxes of its secure trade window. The amounts are always zero when <i>EnableTradeCurrency</i> in servspecopt.cfg is off.</explain>
+  <return>A struct{ gold, platinum } on success or Error</return>
+  <error>"Invalid parameter type."</error>
+  <error>"That has no active tradewindow"</error>
+  <related>Character</related>
+  <related>SetTradeCurrencyOffer</related>
+</function>
+
+<function name="SetTradeCurrencyOffer">
+  <prototype>SetTradeCurrencyOffer( character, gold, platinum )</prototype>
+  <parameter name="character" value="Character Reference" />
+  <parameter name="gold" value="Integer" />
+  <parameter name="platinum" value="Integer" />
+  <explain>Sets what the character offers in its secure trade window, as the currency boxes of a 7.0.45.65 or newer client do. Both sides are told, and an accept either of them had given is taken back. If an amount is lowered, an accept by the other side does not count for one second. It also works for a character with an older client, but that client does not show the amounts.</explain>
+  <explain>An amount above what the character may offer is lowered to that: the gold coins in the backpack, or what the <i>TradeCurrencyBalance</i> system hook returns. Platinum also needs an <i>OnTradeComplete</i> hook, and is lowered to zero without one.</explain>
+  <return>1 on success or Error</return>
+  <error>"Invalid parameter type."</error>
+  <error>"Trade currency is not enabled."</error>
+  <error>"Mobile is not currently trading with anyone."</error>
+  <related>Character</related>
+  <related>GetTradeCurrencyOffer</related>
 </function>
 
 <function name="MoveItemToSecureTradeWin">

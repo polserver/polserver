@@ -1,0 +1,78 @@
+// The TradeCurrencyBalance and OnTradeComplete system hooks, installed by syshook.cfg.
+//
+// Both leave everything to the core until a test sets one of the global properties below.
+use uo;
+use os;
+
+const PLATINUM_PROP := "#platinum";
+
+program Install()
+  return 1;
+endprogram
+
+// #TradeBalance is returned as it is. With #TradePlatinumProp set, the platinum comes from a
+// character property and the gold is left to the core.
+exported function TradeCurrencyBalanceHook( character )
+  SetGlobalProperty( "#TradeBalanceCall", character.serial );
+  if ( GetGlobalProperty( "#TradeBalanceCloses" ) )
+    EraseGlobalProperty( "#TradeBalanceCloses" );
+    CloseTradeWindow( character );
+  endif
+
+  var balance := GetGlobalProperty( "#TradeBalance" );
+  if ( balance )
+    return balance;
+  endif
+  if ( GetGlobalProperty( "#TradePlatinumProp" ) )
+    return struct{ platinum := platinum_of( character ) };
+  endif
+  return 0;
+endfunction
+
+// #TradeCompleteResult is a struct{ value }, so that a 0 can be told from an unset property. With
+// #TradePlatinumProp set, the platinum changes hands here.
+exported function OnTradeCompleteHook( character1, character2, offer1, offer2 )
+  SetGlobalProperty( "#TradeCompleteCall", struct{ character1 := character1.serial,
+                                                   character2 := character2.serial,
+                                                   gold1 := offer1.gold,
+                                                   platinum1 := offer1.platinum,
+                                                   gold2 := offer2.gold,
+                                                   platinum2 := offer2.platinum } );
+
+  // Lowers the first offer to the parked amount, once.
+  var amount := GetGlobalProperty( "#TradeCompleteOffers" );
+  if ( amount )
+    EraseGlobalProperty( "#TradeCompleteOffers" );
+    SetTradeCurrencyOffer( offer1.gold ? character1 : character2, amount, 0 );
+    return 1;
+  endif
+
+  var result := GetGlobalProperty( "#TradeCompleteResult" );
+  if ( result )
+    return result.value;
+  endif
+
+  if ( GetGlobalProperty( "#TradeCompleteCloses" ) )
+    CloseTradeWindow( character1 );
+    return 1;
+  endif
+
+  if ( GetGlobalProperty( "#TradePlatinumProp" ) )
+    var moved := offer1.platinum - offer2.platinum;
+    set_platinum( character1, platinum_of( character1 ) - moved );
+    set_platinum( character2, platinum_of( character2 ) + moved );
+  endif
+  return 1;
+endfunction
+
+function platinum_of( character )
+  var amount := GetObjProperty( character, PLATINUM_PROP );
+  if ( !amount )
+    return 0;
+  endif
+  return CInt( amount );
+endfunction
+
+function set_platinum( character, amount )
+  SetObjProperty( character, PLATINUM_PROP, amount );
+endfunction

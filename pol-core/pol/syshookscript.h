@@ -53,11 +53,14 @@ public:
 
   int call_long( unsigned PC, Bscript::BObjectImp* p0 );                           // throw()
   int call_long( unsigned PC, Bscript::BObjectImp* p0, Bscript::BObjectImp* p1 );  // throw()
+  int call_long( unsigned PC, Bscript::BObjectImp* p0, Bscript::BObjectImp* p1,
+                 Bscript::BObjectImp* p2, Bscript::BObjectImp* p3 );  // throw()
 
   Bscript::BObjectImp* call( unsigned PC, Bscript::BObjectImp* p0,
                              std::vector<Bscript::BObjectRef>& pmore );
   Bscript::BObject call( unsigned PC, Bscript::BObjectImp* p0, Bscript::BObjectImpRefVec& pmore );
 
+  Bscript::BObject call_object( unsigned PC, Bscript::BObjectImp* p0 );
   Bscript::BObject call_object( unsigned PC, Bscript::BObjectImp* p0, Bscript::BObjectImp* p1 );
   Bscript::BObject call_object( unsigned PC, Bscript::BObjectImp* p0, Bscript::BObjectImp* p1,
                                 Bscript::BObjectImp* p2 );

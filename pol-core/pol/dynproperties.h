@@ -229,6 +229,9 @@ enum DynPropTypes : u8
   PROP_OPPONENT_OF = 101,                     // Item
   PROP_DAMAGE_INCREASE = 102,                 // UObject
   PROP_ORIG_DAMAGE_INCREASE = 103,            // Npc
+  PROP_TRADE_GOLD = 104,                      // Character
+  PROP_TRADE_PLATINUM = 105,                  // Character
+  PROP_TRADE_ACCEPT_AFTER = 106,              // Character
 
   PROP_FLAG_SIZE  // used for bitset size
 };
