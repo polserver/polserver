@@ -1,7 +1,6 @@
 #include "pol/network/clientthread.h"
 
 #include <chrono>
-#include <errno.h>
 #include <exception>
 #include <iterator>
 #include <stddef.h>
@@ -14,7 +13,6 @@
 #include "clib/network/singlepoller.h"
 #include "clib/passert.h"
 #include "clib/spinlock.h"
-#include "clib/stlutil.h"
 #include "plib/systemstate.h"
 
 #include "clib/network/sockets.h"
@@ -35,11 +33,11 @@
 #include "pol/network/proxyprotocol.h"
 #include "pol/polclock.h"
 #include "pol/polsem.h"
+#include "pol/realms/realm.h"
 #include "pol/schedule.h"
 #include "pol/scrdef.h"
 #include "pol/scrsched.h"
 #include "pol/uoscrobj.h"
-#include "pol/uworld.h"
 
 
 #define CLIENT_CHECKPOINT( x ) client->session()->checkpoint.store( x, std::memory_order_relaxed )
@@ -54,10 +52,49 @@ void call_chr_scripts( Mobile::Character* chr, const std::string& root_script_ec
                        const std::string& pkg_script_ecl, bool offline = false );
 
 
-void report_weird_packet( Network::ThreadedClient* session,
-                          const std::string& why );  // Defined below
-
 constexpr auto polling_timeout = 2000ms;
+
+namespace
+{
+// Something to consider: this could become Client::report_weird_packet(char* buffer, int
+// bytes_received, const std::string& why)
+void report_weird_packet( Network::ThreadedClient* session, const std::string& why )
+{
+  std::string tmp = fmt::format(
+      "Client#{}: {} type {:#x}, {} bytes (IP: {}, Account: {})\n", session->myClient.instance_,
+      why, (int)session->buffer[0], session->bytes_received, session->ipaddrAsString(),
+      ( session->myClient.acct != nullptr ) ? session->myClient.acct->name() : "None" );
+
+  if ( session->bytes_received <= 64 )
+  {
+    Clib::fdump( std::back_inserter( tmp ), session->buffer, session->bytes_received );
+    POLLOG_INFO( tmp );
+  }
+  else
+  {
+    INFO_PRINT( tmp );
+    Clib::fdump( std::back_inserter( tmp ), session->buffer, session->bytes_received );
+    POLLOGLN( tmp );
+  }
+}
+
+// Runs on the tasks thread under the world lock once a client's logoff delay is over.
+void finish_logoff( Network::Client* client )
+{
+  networkManager.pending_logoffs.erase( client );
+  try
+  {
+    // char_select clears chr when another client takes the character over.
+    if ( client->chr )
+      client->on_logoff();
+  }
+  catch ( std::exception& ex )
+  {
+    POLLOG_ERRORLN( "Client#{}: Exception in logoff: {}", client->instance_, ex.what() );
+  }
+  Core::networkManager.clientTransmit->QueueDelete( client );
+}
+}  // namespace
 
 bool threadedclient_io_step( Network::ThreadedClient* session, SocketReadiness ready, int& nidle )
 {
@@ -193,40 +230,24 @@ void threadedclient_io_loop( Network::ThreadedClient* session )
   }
 }
 
-// Sleeps taking exit_signalled into account
-void threadedclient_sleep_until( polclock_t when_logoff )
+void logoff_pending_clients()
 {
-  while ( !Clib::exit_signalled )
+  PolLock lck;
+  for ( auto& [client, task] : networkManager.pending_logoffs )
   {
-    if ( polclock() >= when_logoff )
-      break;
-    pol_sleep_ms( 2000 );  // min(2000, when_logoff - polclock()) ?
+    if ( task )
+      task->cancel();
+    try
+    {
+      if ( client->chr )
+        client->on_logoff();
+    }
+    catch ( std::exception& ex )
+    {
+      POLLOG_ERRORLN( "Client#{}: Exception in logoff: {}", client->instance_, ex.what() );
+    }
   }
-}
-
-void threadedclient_io_finalize( Network::ThreadedClient* session )
-{
-  int seconds_wait = 0;
-  {
-    SESSION_CHECKPOINT( 9 );
-    PolLock lck;
-    seconds_wait = session->myClient.on_close();
-  }
-
-  SESSION_CHECKPOINT( 10 );
-  if ( seconds_wait > 0 )
-  {
-    polclock_t when_logoff = session->last_activity_at + seconds_wait * POLCLOCKS_PER_SEC;
-    threadedclient_sleep_until( when_logoff );
-  }
-
-  SESSION_CHECKPOINT( 15 );
-  {
-    // char_select clears chr under the lock when another client takes the character over.
-    PolLock lck;
-    if ( session->myClient.chr )
-      session->myClient.on_logoff();
-  }
+  networkManager.pending_logoffs.clear();
 }
 
 void report_io_exception( Network::Client* client, const std::string& what )
@@ -249,9 +270,29 @@ bool client_io_done( Network::Client* client )
   POLLOGLN( "Client#{} ({}): disconnected (account {})", client->instance_,
             client->ipaddrAsString(), account );
 
+  bool scheduled = false;
   try
   {
-    threadedclient_io_finalize( client->session() );
+    CLIENT_CHECKPOINT( 9 );
+    PolLock lck;
+    const int seconds_wait = client->on_close();
+    // Once shutdown has begun the scheduler stops, and logoff_pending_clients() may already
+    // have run: log off at once, so logoff.ecl still runs before the final save.
+    if ( seconds_wait > 0 && client->chr && !Clib::exit_signalled )
+    {
+      // The client stays alive until the delay is over: chr->client still points at it, and
+      // char_select needs that to treat a login during the delay as a reconnect.
+      const polclock_t when_logoff =
+          client->session()->last_activity_at + seconds_wait * POLCLOCKS_PER_SEC;
+      auto& handle = networkManager.pending_logoffs[client];
+      new OneShotTaskInst<Network::Client*>( &handle, when_logoff, finish_logoff, client );
+      scheduled = true;
+      wake_tasks_thread();  // it may sleep past a deadline earlier than any it knew of
+    }
+    else if ( client->chr )
+    {
+      client->on_logoff();
+    }
   }
   catch ( std::exception& ex )
   {
@@ -259,8 +300,8 @@ bool client_io_done( Network::Client* client )
               ex.what(), client->session()->checkpoint );
   }
 
-  // queue delete of client ptr see method doc for reason
-  Core::networkManager.clientTransmit->QueueDelete( client );
+  if ( !scheduled )
+    Core::networkManager.clientTransmit->QueueDelete( client );
   return false;
 }
 
@@ -700,28 +741,6 @@ bool check_inactivity( Network::ThreadedClient* session )
   return false;
 }
 
-// Something to consider: this could become Client::report_weird_packet(char* buffer, int
-// bytes_received, const std::string& why)
-void report_weird_packet( Network::ThreadedClient* session, const std::string& why )
-{
-  std::string tmp = fmt::format(
-      "Client#{}: {} type {:#x}, {} bytes (IP: {}, Account: {})\n", session->myClient.instance_,
-      why, (int)session->buffer[0], session->bytes_received, session->ipaddrAsString(),
-      ( session->myClient.acct != nullptr ) ? session->myClient.acct->name() : "None" );
-
-  if ( session->bytes_received <= 64 )
-  {
-    Clib::fdump( std::back_inserter( tmp ), session->buffer, session->bytes_received );
-    POLLOG_INFO( tmp );
-  }
-  else
-  {
-    INFO_PRINT( tmp );
-    Clib::fdump( std::back_inserter( tmp ), session->buffer, session->bytes_received );
-    POLLOGLN( tmp );
-  }
-}
-
 // Called when a packet size is registered but the
 // packet has no handler in the core
 void handle_unknown_packet( Network::ThreadedClient* session )
@@ -760,8 +779,7 @@ void handle_humongous_packet( Network::ThreadedClient* session, unsigned int rep
 
 namespace Pol::Network
 {
-// on_close determines how long to wait until on_logoff is called. An alternative would be to call
-// test_logoff directly in the threadedclient_io_finalize.
+// on_close determines how long to wait until on_logoff is called.
 int Client::on_close()
 {
   unregister();
