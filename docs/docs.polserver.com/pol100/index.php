@@ -66,6 +66,7 @@
 				<h2>eScript</h2>
 				<a class="tile" href="<?=guideUrl('escriptguide')?>"><b>eScript Guide</b><span>Learning the language from the start</span><i>by Racalac</i></a>
 				<a class="tile" href="<?=guideUrl('performance')?>"><b>eScript Performance Guide</b><span>Writing faster scripts</span><i>by ToGu</i></a>
+				<a class="tile" href="<?=guideUrl('tradecurrency')?>"><b>Secure Trade Currency Guide</b><span>Gold and platinum in the trade window</span><i>by AsYlum</i></a>
 			</div>
 			<div class="guide-group">
 				<h2>Gumps</h2>
