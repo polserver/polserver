@@ -8,6 +8,18 @@
 		<entry>
 			<date>12-29-2026</date>
 			<author>AsYlum:</author>
+			<change type="Added">os::Run_Benchmark( functions, options := uninit ) runs one or more versions of a function<br/>
+many times and returns how long they take, and which one is the fastest. The result has a<br/>
+report member with a table that is ready to print.</change>
+			<change type="Added">run_time_us member of the script object, for example GetProcess().run_time_us. It is the<br/>
+time in microseconds the script was running, without other scripts and sleeping. The<br/>
+first read starts the clock and returns 0.</change>
+			<change type="Note">a script with `use os` that has its own function or variable named Run_Benchmark has to<br/>
+rename it.</change>
+		</entry>
+		<entry>
+			<date>12-29-2026</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">client.clientinfo still gave video_description and langcode with the two bytes of each<br/>
 character swapped.</change>
 		</entry>

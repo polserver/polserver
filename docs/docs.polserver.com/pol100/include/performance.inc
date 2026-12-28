@@ -9,6 +9,7 @@
 <ul class="guide-toc">
   <li><a href="#runaway">Runaway scripts</a></li>
   <li><a href="#polcore">PolCore()</a></li>
+  <li><a href="#benchmark">Did my optimization work?</a></li>
   <li><a href="#scriptopts">Runtime script options</a></li>
   <li><a href="#examples">Example code</a>
     <ul>
@@ -359,9 +360,70 @@ PolCore().log_script_variables( "scripts/ai/spellkillpcs.ecl" );
 
 </p>
 
+<h2 id="benchmark">Did my optimization work?</h2>
+<p>
+	Subtracting two values of <code>ReadMillisecondClock()</code> does not answer that. The clock moves in steps of 10 ms, and your script takes turns with all the others, so the difference also contains whatever they did in between.<br /><br />
+
+	<code>Run_Benchmark()</code> from os.em runs the versions you give it many times, in turn, and only counts the time your own script was running:<br />
+</p>
+<div class="doc-guide-pre">
+<pre>
+use os;
+
+function sum_old( list )
+	return list.reduce( @( sum, value ) { return sum + value; } );
+endfunction
+
+function sum_new( list )
+	var sum := 0;
+	for i := 1 to list.size()
+		sum := sum + list[i];
+	endfor
+	return sum;
+endfunction
+
+program sumbench()
+	var list := array{};
+	for i := 1 to 500
+		list.append( i );
+	endfor
+
+	var res := Run_Benchmark( struct{
+		old := @() { return sum_old( list ); },
+		new := @() { return sum_new( list ); }
+	}, struct{ runs := 1000 } );
+	Print( res.report );
+endprogram
+</pre></div>
+<p>
+	The report looks like this. Your numbers depend on the machine:<br />
+</p>
+<div class="doc-guide-pre">
+<pre>
+      median us    min us    avg us  instructions  errors
+new        71.6      69.6      72.3          3517       0  fastest
+old       333.4     322.6     336.1          3004       0  4.66x slower
+</pre></div>
+<p>
+	Go by the median, a single slow run does not move it. A difference of a few percent is noise. Check the errors column too: a version that fails right away is always the fastest.<br />
+	The number of instructions alone is not enough to compare two versions. The faster one runs more of them here, and a call like <code>ListMobilesNearLocation()</code> is one instruction, no matter how long it takes.<br /><br />
+
+	To time one spot in a script that is doing its normal work, read <code>run_time_us</code> before and after it. It counts microseconds, and leaves out other scripts and sleeping:<br />
+</p>
+<div class="doc-guide-pre">
+<pre>
+var me := GetProcess();
+var start := me.run_time_us;
+UpdateRegions();
+SysLog( $"UpdateRegions took {me.run_time_us - start}us" );
+</pre></div>
+<p>
+	Neither of them counts the time a script waits for a SQL query, <code>HTTPRequest()</code> or <code>Run_Script()</code>. <code>Run_Benchmark()</code> reports the total time including such waits as <code>elapsed_us</code>.
+</p>
+
 <h2 id="scriptopts">Runtime script options</h2>
 		set_priority( priority )<br />
-		This sets a scripts priority (the number of instructions it runs at a time). A higher number means your script gets run faster, on behalf of all the other scripts. The default number is 1, and the function returns the previous priority.
+		This sets a scripts priority (the number of instructions it runs at a time). A higher number means your script gets run faster, on behalf of all the other scripts. The default number is 10 (<code>DefaultPriority</code> in pol.cfg), and the function returns the previous priority.
 
 		set_script_option( optnum, optval )<br />
 

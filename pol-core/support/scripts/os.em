@@ -51,7 +51,7 @@ Events_Waiting();
 //
 // set_priority: the priority of a script is how many instructions it
 //               executes before switching to another script.
-//               default script priority is 1.
+//               default script priority is 10 (DefaultPriority in pol.cfg).
 //               priority range is 1 to 255.
 //               Returns previous priority.
 Set_Priority( priority );
