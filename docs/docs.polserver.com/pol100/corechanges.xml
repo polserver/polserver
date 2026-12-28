@@ -8,6 +8,12 @@
 		<entry>
 			<date>12-27-2026</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">possible server crash when a character was logged in again while its old connection was<br/>
+still open.</change>
+		</entry>
+		<entry>
+			<date>12-27-2026</date>
+			<author>AsYlum:</author>
 			<change type="Added">servspecopt.cfg EnableTradeCurrency (default 0). It enables the gold and platinum boxes<br/>
 of the secure trade window for clients 7.0.45.65 and newer. The gold a player may offer<br/>
 is the coins in the backpack, and the core moves it when both sides have accepted.<br/>

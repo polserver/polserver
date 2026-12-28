@@ -118,7 +118,7 @@ void UoClientListener::accept_connection( Clib::Socket&& newsck )
     {
       // Nothing has been waited on yet - a connection this new cannot have
       // sent anything, and the next pass polls it along with the others.
-      if ( client_io_login_step( thread->client, SocketReadiness{ .timed_out = true } ) )
+      if ( client_io_login_step( thread->client, SocketReadiness{} ) )
       {
         login_clients.push_back( std::move( thread ) );
         ++login_clients_size;
@@ -215,8 +215,9 @@ void UoClientListener::run()
         // Every login client gets a pass, whether or not its socket had
         // anything, so the bookkeeping below keeps running at the rate the
         // wait's timeout sets.
-        SocketReadiness ready{ result.incoming, result.writable, result.error,
-                               !result.incoming && !result.writable && !result.error };
+        SocketReadiness ready{ .incoming = result.incoming,
+                               .writable = result.writable,
+                               .error = result.error };
         if ( !client_io_login_step( client, ready ) )
         {
           itr = login_clients.erase( itr );
@@ -224,7 +225,9 @@ void UoClientListener::run()
           continue;
         }
 
-        if ( client->isConnected() && client->chr )
+        // The filter tells that a character was selected without reading chr, which a takeover
+        // clears under the PolLock.
+        if ( client->isConnected() && client->msgtype_filter != networkManager.login_filter.get() )
         {
           Clib::SocketClientThread::start_thread( itr->release() );
           itr = login_clients.erase( itr );
