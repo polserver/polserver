@@ -20,6 +20,8 @@ set (pol_sources  # sorted !
   base/range.h
   base/vector.cpp
   base/vector.h
+  benchmarkstats.cpp
+  benchmarkstats.h
   binaryfilescrobj.cpp
   binaryfilescrobj.h
   bowsalut.cpp
@@ -405,6 +407,7 @@ set (pol_sources  # sorted !
   threadwatch.h
   testing/poltest.cpp
   testing/poltest.h
+  testing/testbenchmark.cpp
   testing/testboat.cpp
   testing/testclamp.cpp
   testing/testcombat.cpp
