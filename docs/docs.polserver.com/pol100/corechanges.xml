@@ -8,6 +8,12 @@
 		<entry>
 			<date>12-29-2026</date>
 			<author>AsYlum:</author>
+			<change type="Improved">calling a script function is up to a third faster. Array methods that call a function for<br/>
+each element, such as reduce() and filter(), are faster too.</change>
+		</entry>
+		<entry>
+			<date>12-29-2026</date>
+			<author>AsYlum:</author>
 			<change type="Added">os::Run_Benchmark( functions, options := uninit ) runs one or more versions of a function<br/>
 many times and returns how long they take, and which one is the fastest. The result has a<br/>
 report member with a table that is ready to print.</change>

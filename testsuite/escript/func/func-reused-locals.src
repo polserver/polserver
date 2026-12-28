@@ -1,0 +1,105 @@
+// The lists of local variables are kept and reused, up to 64 of them, and none that has grown
+// beyond 64 variables. This goes past both limits. A reused list must not show old values.
+
+function deep( n )
+  var mine := n * 2;
+  if ( n > 1 )
+    deep( n - 1 );
+  endif
+  if ( mine != n * 2 )
+    print( $"depth {n} reads {mine}" );
+  endif
+  return mine;
+endfunction
+
+function many()
+  var v1 := 1;
+  var v2 := 2;
+  var v3 := 3;
+  var v4 := 4;
+  var v5 := 5;
+  var v6 := 6;
+  var v7 := 7;
+  var v8 := 8;
+  var v9 := 9;
+  var v10 := 10;
+  var v11 := 11;
+  var v12 := 12;
+  var v13 := 13;
+  var v14 := 14;
+  var v15 := 15;
+  var v16 := 16;
+  var v17 := 17;
+  var v18 := 18;
+  var v19 := 19;
+  var v20 := 20;
+  var v21 := 21;
+  var v22 := 22;
+  var v23 := 23;
+  var v24 := 24;
+  var v25 := 25;
+  var v26 := 26;
+  var v27 := 27;
+  var v28 := 28;
+  var v29 := 29;
+  var v30 := 30;
+  var v31 := 31;
+  var v32 := 32;
+  var v33 := 33;
+  var v34 := 34;
+  var v35 := 35;
+  var v36 := 36;
+  var v37 := 37;
+  var v38 := 38;
+  var v39 := 39;
+  var v40 := 40;
+  var v41 := 41;
+  var v42 := 42;
+  var v43 := 43;
+  var v44 := 44;
+  var v45 := 45;
+  var v46 := 46;
+  var v47 := 47;
+  var v48 := 48;
+  var v49 := 49;
+  var v50 := 50;
+  var v51 := 51;
+  var v52 := 52;
+  var v53 := 53;
+  var v54 := 54;
+  var v55 := 55;
+  var v56 := 56;
+  var v57 := 57;
+  var v58 := 58;
+  var v59 := 59;
+  var v60 := 60;
+  var v61 := 61;
+  var v62 := 62;
+  var v63 := 63;
+  var v64 := 64;
+  var v65 := 65;
+  var v66 := 66;
+  var v67 := 67;
+  var v68 := 68;
+  var v69 := 69;
+  var v70 := 70;
+  var sum := v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 + v9 + v10 + v11 + v12 + v13 + v14 + v15 + v16 +
+         v17 + v18 + v19 + v20 + v21 + v22 + v23 + v24 + v25 + v26 + v27 + v28 + v29 +
+         v30 + v31 + v32 + v33 + v34 + v35 + v36 + v37 + v38 + v39 + v40 + v41 + v42 +
+         v43 + v44 + v45 + v46 + v47 + v48 + v49 + v50 + v51 + v52 + v53 + v54 + v55 +
+         v56 + v57 + v58 + v59 + v60 + v61 + v62 + v63 + v64 + v65 + v66 + v67 + v68 +
+         v69 + v70;
+  return sum;
+endfunction
+
+function fresh()
+  var a;
+  var b;
+  return { a, b };
+endfunction
+
+for round := 1 to 3
+  print( deep( 80 ) );
+  print( many() );
+  print( fresh() );
+endfor

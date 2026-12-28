@@ -736,7 +736,7 @@ BObjectImp* ObjArray::call_method_id( const int id, Executor& ex, bool /*forcebu
         // Increment the processed counter.
         ++processed;
 
-        BObjectRefVec args;
+        BObjectRefVec args = continuation->take_args();
         args.push_back( ref_arr[processed - 1] );
         args.push_back( BObjectRef( new BObject( new BLong( processed ) ) ) );
         args.push_back( thisArray );
@@ -799,7 +799,7 @@ BObjectImp* ObjArray::call_method_id( const int id, Executor& ex, bool /*forcebu
         // Increment the processed counter.
         ++processed;
 
-        BObjectRefVec args;
+        BObjectRefVec args = continuation->take_args();
         args.push_back( ref_arr[processed - 1] );
         args.push_back( BObjectRef( new BObject( new BLong( processed ) ) ) );
         args.push_back( thisArray );
@@ -880,7 +880,7 @@ BObjectImp* ObjArray::call_method_id( const int id, Executor& ex, bool /*forcebu
 
         ++processed;
 
-        BObjectRefVec args;
+        BObjectRefVec args = continuation->take_args();
         args.push_back( result );
         args.push_back( ref_arr[processed - 1] );
         args.push_back( BObjectRef( new BObject( new BLong( processed ) ) ) );
@@ -939,7 +939,7 @@ BObjectImp* ObjArray::call_method_id( const int id, Executor& ex, bool /*forcebu
 
         ++processed;
 
-        BObjectRefVec args;
+        BObjectRefVec args = continuation->take_args();
         args.push_back( ref_arr[processed - 1] );
         args.push_back( BObjectRef( new BObject( new BLong( processed ) ) ) );
         args.push_back( thisArray );
@@ -998,7 +998,7 @@ BObjectImp* ObjArray::call_method_id( const int id, Executor& ex, bool /*forcebu
 
         ++processed;
 
-        BObjectRefVec args;
+        BObjectRefVec args = continuation->take_args();
         args.push_back( ref_arr[processed - 1] );
         args.push_back( BObjectRef( new BObject( new BLong( processed ) ) ) );
         args.push_back( thisArray );

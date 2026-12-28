@@ -50,6 +50,7 @@
 #include "clib/threadhelp.h"
 #include <iterator>
 #include <limits>
+#include <memory>
 #ifdef MEMORYLEAK
 #include "clib/mlog.h"
 #endif
@@ -66,10 +67,38 @@
 #include <ranges>
 #include <string_view>
 #include <typeinfo>
+#include <utility>
 
 
 namespace Pol::Bscript
 {
+namespace
+{
+// Every call of a script function needs a list for its locals. Lists of finished calls are kept,
+// because allocating and growing a new one costs more than a short function. There is no lock:
+// like the allocators of BObject and BLong, this is only used while the world lock is held.
+constexpr size_t MAX_SPARE_LOCALS = 64;
+constexpr size_t MAX_SPARE_CAPACITY = 64;
+std::vector<std::unique_ptr<BObjectRefVec>> spare_locals;
+
+BObjectRefVec* take_locals()
+{
+  if ( spare_locals.empty() )
+    return new BObjectRefVec;
+  auto* locals = spare_locals.back().release();
+  spare_locals.pop_back();
+  return locals;
+}
+
+void recycle_locals( BObjectRefVec* locals )
+{
+  std::unique_ptr<BObjectRefVec> owned( locals );
+  owned->clear();
+  if ( owned->capacity() <= MAX_SPARE_CAPACITY && spare_locals.size() < MAX_SPARE_LOCALS )
+    spare_locals.push_back( std::move( owned ) );
+}
+}  // namespace
+
 namespace
 {
 // Script-controlled recursion is unbounded, so this block is capped tighter than
@@ -2961,7 +2990,7 @@ void Executor::ins_makelocal( const Instruction& /*ins*/ )
 {
   if ( Locals2 )
     upperLocals2.push_back( Locals2 );
-  Locals2 = new BObjectRefVec;
+  Locals2 = take_locals();
 }
 
 void Executor::ins_check_mro( const Instruction& ins )
@@ -3299,7 +3328,7 @@ void Executor::ins_gosub( const Instruction& ins )
   ControlStack.push_back( rc );
   if ( Locals2 )
     upperLocals2.push_back( Locals2 );
-  Locals2 = new BObjectRefVec;
+  Locals2 = take_locals();
 
   PC = (unsigned)ins.token.lval;
 }
@@ -3326,10 +3355,7 @@ void Executor::ins_return( const Instruction& /*ins*/ )
   }
 
   if ( Locals2 )
-  {
-    delete Locals2;
-    Locals2 = nullptr;
-  }
+    recycle_locals( std::exchange( Locals2, nullptr ) );
   if ( !upperLocals2.empty() )
   {
     Locals2 = upperLocals2.back();

@@ -1,5 +1,8 @@
 -- POL100.3.0 --
 12-29-2026 AsYlum:
+ Improved: calling a script function is up to a third faster. Array methods that call a function for
+           each element, such as reduce() and filter(), are faster too.
+12-29-2026 AsYlum:
     Added: os::Run_Benchmark( functions, options := uninit ) runs one or more versions of a function
            many times and returns how long they take, and which one is the fastest. The result has a
            report member with a table that is ready to print.
