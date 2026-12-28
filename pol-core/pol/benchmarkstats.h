@@ -35,7 +35,11 @@ struct BenchmarkStats
   double instructions;  // median
   double relative;      // median_us divided by that of the fastest version
   double elapsed_us;
+  double clock_us;  // elapsed_us of one run
   unsigned errors;
+  double lower_quartile_us;
+  double upper_quartile_us;
+  bool like_fastest;  // the difference to the fastest version may be noise
 };
 
 /// Fastest median first; equal medians keep their order. Every version needs at least one run.

@@ -1065,6 +1065,11 @@ void OSExecutorModule::abandon_benchmarks()
   benchmark_depth_ = 0;
   priority_ = priority_before_benchmark_;
   warn_on_runaway_ = warn_before_benchmark_;
+
+  // The next warning would otherwise blame the script for the instructions of the benchmark.
+  auto& ex = uoexec();
+  ex.warn_runaway_on_cycle = ex.instr_cycles + Plib::systemstate.config.runaway_script_threshold;
+  ex.runaway_cycles = 0;
 }
 
 Core::polclock_t OSExecutorModule::sleep_until_clock() const

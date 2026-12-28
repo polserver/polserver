@@ -400,12 +400,14 @@ endprogram
 </p>
 <div class="doc-guide-pre">
 <pre>
-      median us    min us    avg us  instructions  errors
-new        71.6      69.6      72.3          3517       0  fastest
-old       333.4     322.6     336.1          3004       0  4.66x slower
+      median us    min us    avg us    clock us  instructions  errors
+new        72.0      66.5      73.4        79.1          3517       0  fastest
+old       343.4     332.2     356.1       361.4          3004       0  4.77x slower
 </pre></div>
 <p>
-	Go by the median, a single slow run does not move it. A difference of a few percent is noise. Check the errors column too: a version that fails right away is always the fastest.<br />
+	Go by the median, a single slow run does not move it. A difference that may just be noise is reported as "about the same". Check the errors column too: a version that fails right away is always the fastest.<br />
+	The clock column is the time that really passed per run. If it is much higher than the average, the version was sleeping or waiting, for example for a SQL query, or other scripts were busy.<br />
+	If the versions do not return the same, a note below the table says so. Make sure that the faster one is still correct.<br />
 	The number of instructions alone is not enough to compare two versions. The faster one runs more of them here, and a call like <code>ListMobilesNearLocation()</code> is one instruction, no matter how long it takes.<br /><br />
 
 	To time one spot in a script that is doing its normal work, read <code>run_time_us</code> before and after it. It counts microseconds, and leaves out other scripts and sleeping:<br />
@@ -418,7 +420,7 @@ UpdateRegions();
 SysLog( $"UpdateRegions took {me.run_time_us - start}us" );
 </pre></div>
 <p>
-	Neither of them counts the time a script waits for a SQL query, <code>HTTPRequest()</code> or <code>Run_Script()</code>. <code>Run_Benchmark()</code> reports the total time including such waits as <code>elapsed_us</code>.
+	Neither of them counts the time a script waits for a SQL query, <code>HTTPRequest()</code> or <code>Run_Script()</code>. <code>Run_Benchmark()</code> shows it in the clock column.
 </p>
 
 <h2 id="scriptopts">Runtime script options</h2>

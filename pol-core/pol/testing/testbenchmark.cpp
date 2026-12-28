@@ -32,8 +32,13 @@ Core::BenchmarkStats stats_of( const std::vector<double>& times )
 
 std::vector<Core::BenchmarkStats> old_and_new( const std::string& new_name = "new" )
 {
-  return { { new_name, 187.0, 181.0, 190.2, 260.0, 2090, 1.0, 1000, 0 },
-           { "old", 412.0, 398.0, 420.9, 500.0, 5210, 412.0 / 187.0, 2000, 0 } };
+  auto old_samples = samples_of( "old", { 398.0, 412.0, 452.7 } );
+  old_samples.instructions.assign( 3, 5210 );
+  old_samples.elapsed_us = 1290;
+  auto new_samples = samples_of( new_name, { 181.0, 187.0, 202.6 } );
+  new_samples.instructions.assign( 3, 2090 );
+  new_samples.elapsed_us = 150600;
+  return Core::benchmark_stats( { old_samples, new_samples } );
 }
 
 std::vector<std::string> lines_of( const std::string& text )
@@ -47,6 +52,15 @@ std::vector<std::string> lines_of( const std::string& text )
       lines.back() += c;
   }
   return lines;
+}
+
+// What the report says about the slower one of two versions.
+std::string verdict_of( const std::vector<double>& fast, const std::vector<double>& slow )
+{
+  const auto line = lines_of( Core::benchmark_report( Core::benchmark_stats(
+                                  { samples_of( "fast", fast ), samples_of( "slow", slow ) } ) ) )
+                        .back();
+  return line.substr( line.rfind( "  " ) + 2 );
 }
 }  // namespace
 
@@ -108,10 +122,20 @@ void benchmark_stats_test()
 
   UnitTest(
       []() { return Core::benchmark_report( old_and_new() ); },
-      std::string( "      median us    min us    avg us  instructions  errors\n"
-                   "new       187.0     181.0     190.2          2090       0  fastest\n"
-                   "old       412.0     398.0     420.9          5210       0  2.20x slower" ),
+      std::string(
+          "      median us    min us    avg us    clock us  instructions  errors\n"
+          "new       187.0     181.0     190.2     50200.0          2090       0  fastest\n"
+          "old       412.0     398.0     420.9       430.0          5210       0  2.20x slower" ),
       "the report" );
+
+  T_BENCH( verdict_of( { 100, 100, 100, 100 }, { 104, 104, 104, 104 } ),
+           std::string( "about the same" ), "a few percent are not a difference" );
+  T_BENCH( verdict_of( { 100, 100, 100, 100 }, { 110, 110, 110, 110 } ),
+           std::string( "1.10x slower" ), "steady times show a small difference" );
+  T_BENCH( verdict_of( { 90, 95, 105, 130 }, { 92, 100, 120, 140 } ),
+           std::string( "about the same" ), "times that overlap are not a difference" );
+  T_BENCH( verdict_of( { 0, 0, 0, 0 }, { 5, 5, 5, 5 } ), std::string( "slower" ),
+           "nothing is a multiple of 0" );
 
   UnitTest(
       []()

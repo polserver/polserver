@@ -8,6 +8,7 @@
 
 #include <chrono>
 #include <fmt/format.h>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -61,6 +62,7 @@ private:
   {
     BObjectRef function;
     BenchmarkSamples samples;
+    bool same_result = true;
   };
 
   std::string add_version( const std::string& name, BObjectImp* function );
@@ -73,6 +75,7 @@ private:
   BObjectImp* after_setup( UOExecutor& ex, const BObjectRef& result );
   BObjectImp* after_version( UOExecutor& ex, const BObjectRef& result );
   BObjectImp* after_cleanup( UOExecutor& ex, const BObjectRef& result );
+  void compare_result( const BObjectRef& result );
   BObjectImp* finish( UOExecutor& ex );
 
   bool has_setup() const { return setup_ != nullptr; }
@@ -87,6 +90,7 @@ private:
   int round_ = 0;
   size_t current_ = 0;
   BObjectRef setup_value_;
+  BObjectRef first_result_;
 
   Clock::time_point start_;
   u64 start_ns_ = 0;
@@ -265,6 +269,9 @@ BObjectImp* ScriptBenchmark::after_version( UOExecutor& ex, const BObjectRef& re
       ++samples.errors;
   }
 
+  if ( round_ == 0 )
+    compare_result( result );
+
   if ( has_cleanup() )
     return call( ex, cleanup_, &ScriptBenchmark::after_cleanup );
   ++current_;
@@ -277,14 +284,34 @@ BObjectImp* ScriptBenchmark::after_cleanup( UOExecutor& ex, const BObjectRef& /*
   return next_run( ex );
 }
 
+void ScriptBenchmark::compare_result( const BObjectRef& result )
+{
+  if ( current_ == 0 )
+  {
+    // A copy, because a later version can change the object.
+    first_result_ = BObjectRef( new BObject( result->impptr()->copy() ) );
+    return;
+  }
+  const BObjectImp& first = *first_result_->impptr();
+  const BObjectImp& other = *result->impptr();
+  // Structs have no comparison of their own, but they print their members.
+  versions_[current_].same_result = first == other || first.getStringRep() == other.getStringRep();
+}
+
 BObjectImp* ScriptBenchmark::finish( UOExecutor& ex )
 {
   ex.end_benchmark();
 
   std::vector<BenchmarkSamples> samples;
   samples.reserve( versions_.size() );
+  std::string notes;
   for ( auto& version : versions_ )
+  {
+    if ( !version.same_result )
+      fmt::format_to( std::back_inserter( notes ), "\nNote: {} returned a different result than {}",
+                      version.samples.name, samples.front().name );
     samples.push_back( std::move( version.samples ) );
+  }
   const auto stats = benchmark_stats( samples );
 
   auto versions = std::make_unique<BStruct>();
@@ -306,8 +333,9 @@ BObjectImp* ScriptBenchmark::finish( UOExecutor& ex )
   result->addMember( "runs", new BLong( runs_ ) );
   result->addMember( "warmup", new BLong( warmup_ ) );
   result->addMember( "fastest", new String( stats.front().name ) );
+  result->addMember( "same_results", new BLong( notes.empty() ? 1 : 0 ) );
   result->addMember( "versions", versions.release() );
-  result->addMember( "report", new String( benchmark_report( stats ) ) );
+  result->addMember( "report", new String( benchmark_report( stats ) + notes ) );
   return result.release();
 }
 }  // namespace

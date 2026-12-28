@@ -278,7 +278,8 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>Returns a struct with the following members:</explain>
     <explain>runs, warmup : the numbers that were used</explain>
     <explain>fastest : name of the version with the lowest median</explain>
-    <explain>report : the result as a text table, fastest version first</explain>
+    <explain>same_results : 1 if every version returned the same in its first run, 0 if not. Values are the same if they are equal or print the same. With 0, the report names the versions that differ from the first one in alphabetical order</explain>
+    <explain>report : the result as a text table, fastest version first. The column "clock us" is elapsed_us per run. A version is "about the same" as the fastest one if its median is at most 5% higher, or if the middle halves of their run times overlap</explain>
     <explain>versions : struct of name to struct. A single function reference is named "function". Each entry has these members:</explain>
     <explain>median_us, min_us, avg_us, max_us : time of a run in microseconds, counted like run_time_us of the Script object. Other scripts, sleeping, and waiting for Run_Script(), SQL queries or HTTPRequest() are left out</explain>
     <explain>instructions : median number of instructions of a run</explain>
@@ -287,10 +288,10 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>errors : how many of the measured runs returned an error. A version that fails early looks fast</explain>
     <explain>Things to keep in mind:</explain>
     <explain>- The time includes calling the function. A parameter that is not byref is copied by the call, which takes a while for a large array. For very short code, use a loop inside the function.</explain>
-    <explain>- A difference of a few percent is noise. Run it again before relying on it.</explain>
+    <explain>- A difference of a few percent is noise, also in relative. Run it again before relying on it.</explain>
     <explain>- A version that changes the world does so runs + warmup times. Undo it in cleanup.</explain>
     <explain>- In a critical script the server is blocked until the benchmark is done.</explain>
-    <explain>- The script runs at priority 255 and without runaway warnings until the benchmark is done. Then both settings are put back, so a change made with Set_Priority() or SCRIPTOPT_NO_RUNAWAY inside one of the functions is lost.</explain>
+    <explain>- The script runs at priority 255 and without runaway warnings until the benchmark is done. Then both settings are put back, so a change made with Set_Priority() or SCRIPTOPT_NO_RUNAWAY inside one of the functions is lost. The instructions of the benchmark do not count for the runaway warning.</explain>
     <explain>- A function that calls exit ends the whole script, and there is no result.</explain>
     <explain>- The benchmark starts the clock behind run_time_us. It runs until the script ends, which adds a small cost to every turn of the script.</explain>
     <explain>

@@ -55,6 +55,9 @@ exported function bench_compares()
   if ( !( res.versions.slow.instructions > res.versions.quick.instructions * 10 ) )
     return ret_error( $"the instructions are wrong: {res.versions}" );
   endif
+  if ( !res.report.find( "x slower" ) )
+    return ret_error( $"the report does not compare the versions: {res.report}" );
+  endif
   if ( res.runs != 100 or res.warmup != 10 )
     return ret_error( $"the defaults are {res.runs} runs and {res.warmup} for the warmup" );
   endif
@@ -81,7 +84,7 @@ exported function bench_result_members()
       return ret_error( $"{_version_iter} reads {version}" );
     endif
   endforeach
-  foreach text in ( { "first", "second", "fastest", "slower" } )
+  foreach text in ( { "first", "second", "fastest", "clock us" } )
     if ( !res.report.find( text ) )
       return ret_error( $"the report does not mention {text}: {res.report}" );
     endif
@@ -235,6 +238,57 @@ exported function bench_settings_restored()
   endif
   if ( warned != 1 )
     return ret_error( "the runaway warning is off afterwards" );
+  endif
+  return 1;
+endfunction
+
+// A script that did nothing but a long benchmark is not a runaway.
+exported function bench_not_a_runaway()
+  var res := Run_Benchmark( @() { return burn( 2000 ); } );
+  var cycles := GetProcess().consec_cycles;
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  if ( cycles > 5000 )
+    return ret_error( $"{cycles} cycles count as run without a pause" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_same_results()
+  var few := struct{ runs := 1, warmup := 1 };
+  var res := Run_Benchmark( struct{ a := @() { return { 1, struct{ x := "y" } }; },
+                                    b := @() { return { 1, struct{ x := "y" } }; } }, few );
+  if ( res.same_results != 1 or res.report.find( "Note" ) )
+    return ret_error( $"equal results: {res}" );
+  endif
+
+  res := Run_Benchmark( struct{ a := @() { return 5; }, b := @() { return 5.0; } }, few );
+  if ( res.same_results != 1 )
+    return ret_error( $"an integer and a real of the same value: {res}" );
+  endif
+
+  res := Run_Benchmark( struct{ a := @() { return { 1, struct{ x := "y" } }; },
+                                b := @() { return { 1, struct{ x := "y" } }; },
+                                c := @() { return { 1, struct{ x := "z" } }; } }, few );
+  if ( res.same_results != 0 )
+    return ret_error( $"different results: {res}" );
+  endif
+  if ( !res.report.find( "Note: c returned a different result than a" ) or
+       res.report.find( "Note: b" ) )
+    return ret_error( $"the report on different results: {res.report}" );
+  endif
+  return 1;
+endfunction
+
+// Both versions return the same list, and the second one changes it.
+exported function bench_result_is_kept()
+  var list := { 1 };
+  var res := Run_Benchmark( struct{ a := @() { return list; },
+                                    b := @() { list.append( 2 ); return list; } },
+                            struct{ runs := 1, warmup := 0 } );
+  if ( res.same_results != 0 )
+    return ret_error( $"a changed list counts as the same result: {res}" );
   endif
   return 1;
 endfunction
