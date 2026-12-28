@@ -282,7 +282,7 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>versions : struct of name to struct. A single function reference is named "function". Each entry has these members:</explain>
     <explain>median_us, min_us, avg_us, max_us : time of a run in microseconds, counted like run_time_us of the Script object. Other scripts, sleeping, and waiting for Run_Script(), SQL queries or HTTPRequest() are left out</explain>
     <explain>instructions : median number of instructions of a run</explain>
-    <explain>relative : median_us divided by the one of the fastest version, so 2.0 takes twice as long</explain>
+    <explain>relative : median_us divided by the one of the fastest version, so 2.0 takes twice as long. It is 1.0 for every version if the fastest median is 0</explain>
     <explain>elapsed_us : total time that passed during the measured runs, including everything median_us leaves out</explain>
     <explain>errors : how many of the measured runs returned an error. A version that fails early looks fast</explain>
     <explain>Things to keep in mind:</explain>
@@ -290,6 +290,9 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>- A difference of a few percent is noise. Run it again before relying on it.</explain>
     <explain>- A version that changes the world does so runs + warmup times. Undo it in cleanup.</explain>
     <explain>- In a critical script the server is blocked until the benchmark is done.</explain>
+    <explain>- The script runs at priority 255 and without runaway warnings until the benchmark is done. Then both settings are put back, so a change made with Set_Priority() or SCRIPTOPT_NO_RUNAWAY inside one of the functions is lost.</explain>
+    <explain>- A function that calls exit ends the whole script, and there is no result.</explain>
+    <explain>- The benchmark starts the clock behind run_time_us. It runs until the script ends, which adds a small cost to every turn of the script.</explain>
     <explain>
 <code>
 var res := Run_Benchmark( struct{ old := @FindOld, new := @FindNew }, struct{ runs := 1000 } );

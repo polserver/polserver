@@ -653,7 +653,7 @@ An unknown name is an error listing the valid ones. Columns outside the requeste
 <member mname="instr_cycles" type="Integer" access="r/o">Instruction Cycles</member>
 <member mname="sleep_cycles" type="Integer" access="r/o">Sleep Cycles</member>
 <member mname="consec_cycles" type="Integer" access="r/o">Consecutive Cycles</member>
-<member mname="run_time_us" type="Double" access="r/o">Time the script spent running its own instructions, in microseconds. The first read starts the clock and returns 0, later reads return the time since then. Subtract two reads to time a piece of code.
+<member mname="run_time_us" type="Double" access="r/o">Time the script spent running its own instructions, in microseconds. The first read starts the clock and returns 0, later reads return the time since then. Subtract two reads to time a piece of code. Once started, the clock runs until the script ends, which adds a small cost to every turn of that script. Run_Benchmark() starts it too, and so does another script that reads this member.
 It includes the core functions the script calls, and scripts the core runs to completion inside those calls.
 It leaves out other scripts, sleeping, waiting for events, and waiting for anything that puts the script on hold: <code>Run_Script()</code>, SQL queries and <code>HTTPRequest()</code>.
 Every turn a script gets adds the cost of reading the clock. Call <code>Set_Priority( 255 )</code> before timing something short, so that it takes fewer turns.</member>
