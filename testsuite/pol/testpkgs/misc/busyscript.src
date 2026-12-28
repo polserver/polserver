@@ -1,0 +1,12 @@
+use os;
+
+// Keeps the scheduler busy for a while, then reports to the process that started it.
+program busyscript( caller )
+  Set_Script_Option( SCRIPTOPT_NO_RUNAWAY, 1 );
+  var sum := 0;
+  for i := 1 to 2000000
+    sum += i;
+  endfor
+  caller.SendEvent( struct{ finished := 1 } );
+  return 1;
+endprogram

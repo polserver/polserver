@@ -214,57 +214,61 @@ void ScriptScheduler::run_ready()
 
     THREAD_CHECKPOINT( scripts, 111 );
 
-    while ( ex->runnable() )
     {
-      ++ex->instr_cycles;
-      THREAD_CHECKPOINT( scripts, 112 );
-      Clib::script_status.set_pc( ex->PC );
-      ex->execInstr();
-
-      THREAD_CHECKPOINT( scripts, 113 );
-
-      if ( ex->blocked() )
+      // Closed before the code below, which may delete the executor.
+      Bscript::RunTimeClock::Turn turn( ex->run_time );
+      while ( ex->runnable() )
       {
-        ex->warn_runaway_on_cycle =
-            ex->instr_cycles + Plib::systemstate.config.runaway_script_threshold;
-        ex->runaway_cycles = 0;
-        break;
-      }
+        ++ex->instr_cycles;
+        THREAD_CHECKPOINT( scripts, 112 );
+        Clib::script_status.set_pc( ex->PC );
+        ex->execInstr();
 
-      if ( ex->instr_cycles == ex->warn_runaway_on_cycle )
-      {
-        ex->runaway_cycles += Plib::systemstate.config.runaway_script_threshold;
-        if ( ex->warn_on_runaway() )
+        THREAD_CHECKPOINT( scripts, 113 );
+
+        if ( ex->blocked() )
         {
-          std::string tmp = fmt::format( "Runaway script[{}]: ({} cycles)\n", ex->pid(),
-                                         ex->scriptname(), ex->runaway_cycles );
-          ex->show_context( tmp, ex->PC );
-          SCRIPTLOG( tmp );
+          ex->warn_runaway_on_cycle =
+              ex->instr_cycles + Plib::systemstate.config.runaway_script_threshold;
+          ex->runaway_cycles = 0;
+          break;
         }
-        ex->warn_runaway_on_cycle += Plib::systemstate.config.runaway_script_threshold;
-      }
 
-      if ( ex->critical() )
-      {
-        ++inscount;
-        ++totcount;
-        if ( inscount > 1000 )
+        if ( ex->instr_cycles == ex->warn_runaway_on_cycle )
         {
-          inscount = 0;
-          if ( Plib::systemstate.config.report_critical_scripts )
+          ex->runaway_cycles += Plib::systemstate.config.runaway_script_threshold;
+          if ( ex->warn_on_runaway() )
           {
-            std::string tmp = fmt::format( "Critical script {} has run for {} instructions\n",
-                                           ex->scriptname(), totcount );
+            std::string tmp = fmt::format( "Runaway script[{}]: ({} cycles)\n", ex->pid(),
+                                           ex->scriptname(), ex->runaway_cycles );
             ex->show_context( tmp, ex->PC );
-            ERROR_PRINT( tmp );
+            SCRIPTLOG( tmp );
           }
+          ex->warn_runaway_on_cycle += Plib::systemstate.config.runaway_script_threshold;
         }
-        continue;
-      }
 
-      if ( !--insleft )
-      {
-        break;
+        if ( ex->critical() )
+        {
+          ++inscount;
+          ++totcount;
+          if ( inscount > 1000 )
+          {
+            inscount = 0;
+            if ( Plib::systemstate.config.report_critical_scripts )
+            {
+              std::string tmp = fmt::format( "Critical script {} has run for {} instructions\n",
+                                             ex->scriptname(), totcount );
+              ex->show_context( tmp, ex->PC );
+              ERROR_PRINT( tmp );
+            }
+          }
+          continue;
+        }
+
+        if ( !--insleft )
+        {
+          break;
+        }
       }
     }
 

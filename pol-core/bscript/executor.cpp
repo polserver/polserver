@@ -4100,6 +4100,7 @@ bool Executor::exec()
   passert( !error_ );
 
   Clib::script_status.set_script( scriptname() );
+  RunTimeClock::Turn turn( run_time );
 
   set_running_to_completion( true );
   while ( runnable() )

@@ -1,0 +1,130 @@
+// run_time_us of a script object: the time a script spent running its own instructions. Script
+// authors subtract two reads to time their code, so what the member leaves out (the turns of other
+// scripts, sleeping) matters as much as what it counts.
+use os;
+use polsys;
+
+include "testutil";
+
+program testruntimeus()
+  Set_Script_Option( SCRIPTOPT_NO_RUNAWAY, 1 );
+  return 1;
+endprogram
+
+function burn( rounds )
+  var sum := 0;
+  for i := 1 to rounds
+    sum += i;
+  endfor
+  return sum;
+endfunction
+
+exported function runtime_starts_at_zero()
+  var res := Run_Script( ":TestMisc:runtimefirst" );
+  if ( TypeOf( res ) != "Array" )
+    return ret_error( $"the helper script answered {res}" );
+  endif
+  if ( TypeOf( res[1] ) != "Double" or res[1] != 0 )
+    return ret_error( $"the first read is {res[1]} ({TypeOf( res[1] )}), expected 0.0" );
+  endif
+  if ( !( res[2] > 0 ) )
+    return ret_error( $"the second read is {res[2]}, expected more than 0" );
+  endif
+  return 1;
+endfunction
+
+exported function runtime_grows()
+  var me := GetProcess();
+  var before := me.run_time_us;
+  burn( 10000 );
+  var after := me.run_time_us;
+  if ( !( after > before ) )
+    return ret_error( $"{before} before the loop, {after} after it" );
+  endif
+  return 1;
+endfunction
+
+exported function runtime_ignores_sleep()
+  var me := GetProcess();
+  var before := me.run_time_us;
+  Sleepms( 200 );
+  var grown := me.run_time_us - before;
+  if ( TypeOf( grown ) != "Double" or grown >= 100000 )
+    return ret_error( $"sleeping 200ms added {grown}us" );
+  endif
+  return 1;
+endfunction
+
+// Both scripts have the default priority, do the same work and never sleep, so they take turns
+// and each gets less than half of the elapsed time.
+exported function runtime_ignores_others()
+  var me := GetProcess();
+  Clear_Event_Queue();
+  var pid := Start_Script( ":TestMisc:busyscript", me );
+  if ( !pid )
+    return ret_error( $"could not start the busy script: {pid}" );
+  endif
+
+  var startms := ReadMillisecondClock();
+  var before := me.run_time_us;
+  while ( !Events_Waiting() )
+    if ( ReadMillisecondClock() - startms > 60000 )
+      return ret_error( "the busy script never reported back" );
+    endif
+    burn( 500 );
+  endwhile
+  var grown := me.run_time_us - before;
+  var elapsed := ( ReadMillisecondClock() - startms ) * 1000;
+  Clear_Event_Queue();
+
+  if ( TypeOf( grown ) != "Double" or !( grown > 0 ) or grown >= elapsed * 0.8 )
+    return ret_error( $"counted {grown}us of {elapsed}us while another script was running" );
+  endif
+  return 1;
+endfunction
+
+// The caller waits inside the core for a script that runs to completion, so that is its own time.
+exported function runtime_counts_nested()
+  var me := GetProcess();
+  Clear_Event_Queue();
+  var before := me.run_time_us;
+  var startms := ReadMillisecondClock();
+  var res := Run_Script_To_Completion( ":TestMisc:busyscript", me );
+  var grown := me.run_time_us - before;
+  var elapsed := ( ReadMillisecondClock() - startms ) * 1000;
+  Clear_Event_Queue();
+
+  if ( res != 1 )
+    return ret_error( $"the busy script answered {res}" );
+  endif
+  if ( TypeOf( grown ) != "Double" or grown < elapsed * 0.5 )
+    return ret_error( $"counted {grown}us of the {elapsed}us the nested script ran" );
+  endif
+  return 1;
+endfunction
+
+exported function runtime_other_process()
+  var pid := Start_Script( ":TestMisc:idlescript" );
+  if ( !pid )
+    return ret_error( $"could not start the idle script: {pid}" );
+  endif
+  Sleepms( 50 );
+  var other := GetProcess( pid.pid );
+  var first := other.run_time_us;
+  Sleepms( 50 );
+  var second := other.run_time_us;
+  other.kill();
+  Sleepms( 50 );
+  var gone := other.run_time_us;
+
+  if ( TypeOf( first ) != "Double" or first != 0 )
+    return ret_error( $"the first read of another script is {first}" );
+  endif
+  if ( TypeOf( second ) != "Double" or second >= 25000 )
+    return ret_error( $"a sleeping script ran for {second}us" );
+  endif
+  if ( TypeOf( gone ) != "Error" )
+    return ret_error( $"a destroyed script answered {gone}" );
+  endif
+  return 1;
+endfunction

@@ -26,6 +26,7 @@
 #include "bscript/bobject.h"
 #include "bscript/eprog.h"
 #include "bscript/executortype.h"
+#include "bscript/runtimeclock.h"
 #include "clib/refptr.h"
 #include "clib/spinlock.h"
 
@@ -163,6 +164,8 @@ public:
   bool error_;
   bool halt_;
   bool run_ok_;
+
+  RunTimeClock run_time;
 
   virtual ExecutorType type() { return ExecutorType::EXECUTOR; }
 

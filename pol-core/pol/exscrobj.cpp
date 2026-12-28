@@ -239,6 +239,16 @@ BObjectRef ScriptExObjImp::get_member_id( const int id )
         uoexec->runaway_cycles;
     return BObjectRef( new Double( static_cast<double>( consec_cycles ) ) );
   }
+  case MBR_RUN_TIME_US:
+  {
+    // The read that starts the clock has nothing to report yet.
+    if ( !uoexec->run_time.started() )
+    {
+      uoexec->run_time.start();
+      return BObjectRef( new Double( 0.0 ) );
+    }
+    return BObjectRef( new Double( static_cast<double>( uoexec->run_time.time_ns() ) / 1000.0 ) );
+  }
   case MBR_PC:
     return BObjectRef( new BLong( uoexec->PC ) );
   case MBR_CALL_DEPTH:

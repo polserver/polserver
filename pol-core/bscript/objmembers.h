@@ -313,6 +313,7 @@ enum MemberID
   MBR_EQUIPPED_ITEMS,
   MBR_DAMAGE_INCREASE,
   MBR_DAMAGE_INCREASE_MOD,
+  MBR_RUN_TIME_US,
 };
 
 inline auto format_as( MemberID id )

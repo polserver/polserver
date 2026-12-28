@@ -1,0 +1,10 @@
+use os;
+
+// The first two reads of a script's own clock. A script of its own, because the clock of the
+// caller may already be running.
+program runtimefirst()
+  var me := GetProcess();
+  var first := me.run_time_us;
+  var second := me.run_time_us;
+  return { first, second };
+endprogram
