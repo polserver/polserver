@@ -894,7 +894,7 @@ BObjectRef Executor::getObjRef()
 }
 
 
-void Executor::execFunc( const Token& token )
+BContinuation* Executor::execFunc( const Token& token )
 {
   FunctionalityModule* fm = prog_->modules[token.module];
   ModuleFunction* modfunc = fm->functions[token.lval];
@@ -917,6 +917,11 @@ void Executor::execFunc( const Token& token )
     ESCRIPT_PROFILER( em, modfunc, fparams );
     resimp = em->execFunc( modfunc->funcidx );
   }
+  if ( auto* continuation = impptrIf<BContinuation>( resimp ) )
+  {
+    current_module_function = nullptr;
+    return continuation;
+  }
   if ( func_result_ )
   {
     if ( resimp )
@@ -936,6 +941,7 @@ void Executor::execFunc( const Token& token )
   }
 
   current_module_function = nullptr;
+  return nullptr;
 }
 
 // RSV_LOCAL
@@ -2734,9 +2740,32 @@ void Executor::ins_func( const Instruction& ins )
 {
   unsigned nparams = prog_->modules[ins.token.module]->functions[ins.token.lval]->nargs;
   getParams( nparams );
-  execFunc( ins.token );
+  auto* continuation = execFunc( ins.token );
   cleanParams();
-  return;
+  if ( continuation == nullptr )
+    return;
+
+  // When the continuation ends, `ins_return` removes the object a method was called on before it
+  // adds the result. A module function has no such object.
+  ValueStack.emplace_back( UninitObject::create() );
+
+  auto* funcr = continuation->func();
+  ValueStack.emplace_back( funcr );
+  fparams = std::move( continuation->args );
+  continuation->args.clear();
+
+  Instruction jmp;
+  if ( funcr->validCall( MTH_CALL, *this, &jmp ) )
+  {
+    call_function_reference( funcr, continuation, jmp );
+    return;
+  }
+
+  // No ReturnContext took ownership of the continuation.
+  BObject unused( continuation );
+  cleanParams();
+  ValueStack.pop_back();
+  ValueStack.back() = BObjectRef( new BError( "Invalid function call" ) );
 }
 
 void Executor::ins_call_method_id( const Instruction& ins )

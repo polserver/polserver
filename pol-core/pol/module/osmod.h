@@ -80,6 +80,13 @@ public:
   unsigned char priority() const;
   void priority( unsigned char priority );
 
+  // While a benchmark runs, the script has the highest priority and no runaway warning. Benchmarks
+  // nest, and the outermost one puts the settings back.
+  void begin_benchmark();
+  void end_benchmark();
+  // For an executor that is used again after its script ended in the middle of a benchmark.
+  void abandon_benchmarks();
+
   Core::polclock_t sleep_until_clock() const;
   void sleep_until_clock( Core::polclock_t sleep_until_clock );
 
@@ -117,6 +124,7 @@ public:
   [[nodiscard]] Bscript::BObjectImp* mf_Clear_Event_Queue();  // DAVE
 
   [[nodiscard]] Bscript::BObjectImp* mf_PerformanceMeasure();
+  [[nodiscard]] Bscript::BObjectImp* mf_Run_Benchmark();
   [[nodiscard]] Bscript::BObjectImp* mf_LoadExportedScript();
   [[nodiscard]] Bscript::BObjectImp* mf_GetEnvironmentVariable();
   [[nodiscard]] Bscript::BObjectImp* mf_SendEmail();
@@ -125,6 +133,9 @@ protected:
   bool critical_;
   unsigned char priority_;
   bool warn_on_runaway_;
+  unsigned benchmark_depth_;
+  unsigned char priority_before_benchmark_;
+  bool warn_before_benchmark_;
   bool blocked_;
   Core::polclock_t sleep_until_clock_;  // 0 if wait forever
 

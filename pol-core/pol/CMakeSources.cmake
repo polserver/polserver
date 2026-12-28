@@ -362,6 +362,8 @@ set (pol_sources  # sorted !
   schedule.h
   scrdef.cpp
   scrdef.h
+  scriptbenchmark.cpp
+  scriptbenchmark.h
   scrsched.cpp
   scrsched.h
   scrstore.cpp

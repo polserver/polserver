@@ -1,0 +1,6 @@
+use os;
+
+// Started with Run_Script_To_Completion, where a benchmark would hold up the whole shard.
+program benchrtc()
+  return Run_Benchmark( @() { return 1; } );
+endprogram

@@ -394,6 +394,8 @@ Bscript::BObjectImp* ExportScriptObjImp::call_polmethod_id( const int id, Core::
     if ( !uoexec->done )
       return new BError( "Executor is still running" );
 
+    // The previous call may have left the script in the middle of one.
+    uoexec->abandon_benchmarks();
     uoexec->initForFnCall( func_call_pc );
     if ( arr != nullptr )
     {

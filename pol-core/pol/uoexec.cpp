@@ -154,6 +154,19 @@ void UOExecutor::priority( unsigned char priority )
   os_module->priority( priority );
 }
 
+void UOExecutor::begin_benchmark()
+{
+  os_module->begin_benchmark();
+}
+void UOExecutor::end_benchmark()
+{
+  os_module->end_benchmark();
+}
+void UOExecutor::abandon_benchmarks()
+{
+  os_module->abandon_benchmarks();
+}
+
 void UOExecutor::SleepFor( u32 secs )
 {
   os_module->SleepFor( secs );

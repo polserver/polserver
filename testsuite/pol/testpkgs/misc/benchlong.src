@@ -1,0 +1,7 @@
+use os;
+
+// A benchmark that takes longer than any test waits for, so that it can be killed in the middle.
+program benchlong()
+  Run_Benchmark( @() { Sleepms( 50 ); }, struct{ runs := 100000 } );
+  return 1;
+endprogram

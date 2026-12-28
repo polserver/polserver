@@ -223,13 +223,13 @@ public:
   //
   // Responsible for moving the arguments to the `ValueStack` stack,
   // expanding/shrinking as needed. The executor, when seeing a `BContinuation`
-  // inside `ins_call_method_id`, will "translate" it to a `BFunctionRef` to
-  // call. The handling of `BFunctionRef`s _inside_ `ins_call_method_id`
-  // requires arguments to be on `ValueStack`.
+  // inside `ins_call_method_id` or `ins_func`, will "translate" it to a
+  // `BFunctionRef` to call. The handling of `BFunctionRef`s _inside_
+  // `ins_call_method_id` requires arguments to be on `ValueStack`.
   //
-  // Since this runs inside `ins_call_method_id`, it can **only** be used in
-  // `<object>.<method>` calls. Extending where this is called will require
-  // changing implementation.
+  // It can **only** be used in `<object>.<method>` calls that are compiled to a
+  // method id, and in module functions. Extending where this is called will
+  // require changing implementation.
   //
   // Returns `BContinuation*` on success, `BError*` on failure (if provided
   // funcref is not a BFunctionRef).
@@ -329,7 +329,8 @@ public:
 
   ModuleFunction* current_module_function;
   // NOTE: the debugger code expects these to be virtual..
-  void execFunc( const Token& token );
+  // Leaves the result on the value stack, or returns the continuation the function answered with.
+  BContinuation* execFunc( const Token& token );
   void execInstr();
 
   void ins_nop( const Instruction& ins );

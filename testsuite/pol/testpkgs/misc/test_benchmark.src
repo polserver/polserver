@@ -1,0 +1,388 @@
+// Run_Benchmark(): how often it calls the functions it is given, what it passes them, what it
+// answers, and that it leaves the script as it found it. How long anything takes is only compared,
+// never checked against a number.
+use os;
+
+include "testutil";
+
+var calls := 0;
+var trace := array{};
+
+class Adder()
+  function Adder( this, amount )
+    this.amount := amount;
+  endfunction
+
+  function add( this )
+    ++calls;
+    return this.amount + 1;
+  endfunction
+
+  function fixed()
+    ++calls;
+    return 1;
+  endfunction
+endclass
+
+program testbenchmark()
+  return 1;
+endprogram
+
+function counted()
+  return ++calls;
+endfunction
+
+function burn( rounds )
+  var sum := 0;
+  for i := 1 to rounds
+    sum += i;
+  endfor
+  return sum;
+endfunction
+
+exported function bench_compares()
+  var res := Run_Benchmark( struct{ slow := @() { return burn( 2000 ); },
+                                    quick := @() { return burn( 100 ); } } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  if ( res.fastest != "quick" )
+    return ret_error( $"{res.fastest} is the fastest: {res.versions}" );
+  endif
+  if ( res.versions.quick.relative != 1 or !( res.versions.slow.relative > 1 ) )
+    return ret_error( $"the times relative to the fastest are wrong: {res.versions}" );
+  endif
+  if ( !( res.versions.slow.instructions > res.versions.quick.instructions * 10 ) )
+    return ret_error( $"the instructions are wrong: {res.versions}" );
+  endif
+  if ( res.runs != 100 or res.warmup != 10 )
+    return ret_error( $"the defaults are {res.runs} runs and {res.warmup} for the warmup" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_result_members()
+  var res := Run_Benchmark( struct{ first := @counted, second := @counted } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  foreach version in ( res.versions )
+    foreach name in ( { "median_us", "min_us", "avg_us", "max_us", "instructions", "relative",
+                        "elapsed_us", "errors" } )
+      if ( !version.exists( name ) )
+        return ret_error( $"{_version_iter} has no {name}: {version}" );
+      endif
+    endforeach
+    if ( version.min_us > version.median_us or version.median_us > version.max_us or
+         version.min_us > version.avg_us or version.avg_us > version.max_us )
+      return ret_error( $"{_version_iter} is not in order: {version}" );
+    endif
+    if ( !( version.instructions > 0 ) or !( version.elapsed_us > 0 ) or version.errors != 0 )
+      return ret_error( $"{_version_iter} reads {version}" );
+    endif
+  endforeach
+  foreach text in ( { "first", "second", "fastest", "slower" } )
+    if ( !res.report.find( text ) )
+      return ret_error( $"the report does not mention {text}: {res.report}" );
+    endif
+  endforeach
+  return 1;
+endfunction
+
+exported function bench_call_counts()
+  var counts := struct{ first := 0, second := 0, setups := 0, cleanups := 0 };
+  var res := Run_Benchmark( struct{ first := @() { counts.first += 1; },
+                                    second := @() { counts.second += 1; } },
+                            struct{ runs := 7, warmup := 3, setup := @() { counts.setups += 1; },
+                                    cleanup := @() { counts.cleanups += 1; } } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  if ( counts.first != 10 or counts.second != 10 or counts.setups != 20 or counts.cleanups != 20 )
+    return ret_error( $"the functions were called {counts}" );
+  endif
+  if ( res.runs != 7 or res.warmup != 3 )
+    return ret_error( $"the result says {res.runs} runs, {res.warmup} for the warmup" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_order()
+  trace := array{};
+  var res := Run_Benchmark( struct{ a := @() { trace.append( "a" ); },
+                                    b := @() { trace.append( "b" ); } },
+                            struct{ runs := 2, warmup := 0,
+                                    setup := @() { trace.append( "setup" ); },
+                                    cleanup := @() { trace.append( "cleanup" ); } } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  var expected := { "setup", "a", "cleanup", "setup", "b", "cleanup", "setup", "a", "cleanup",
+                    "setup", "b", "cleanup" };
+  if ( trace != expected )
+    return ret_error( $"the functions ran as {trace}" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_setup_value()
+  calls := 0;
+  trace := array{};
+  var res := Run_Benchmark( @( value ) { trace.append( value ); },
+                            struct{ runs := 3, warmup := 1, setup := @counted,
+                                    cleanup := @( value ) { trace.append( value ); } } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  if ( trace != { 1, 1, 2, 2, 3, 3, 4, 4 } )
+    return ret_error( $"the version and the cleanup received {trace}" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_errors_counted()
+  calls := 0;
+  var res := Run_Benchmark( @() { return ( ++calls % 2 ) ? 1 : error{ errortext := "failed" }; },
+                            struct{ runs := 10, warmup := 1 } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  if ( res.versions.function.errors != 5 )
+    return ret_error( $"{res.versions.function.errors} of the runs count as failed, expected 5" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_single_function()
+  calls := 0;
+  var res := Run_Benchmark( @counted, struct{ runs := 1, warmup := 0 } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  if ( calls != 1 or res.fastest != "function" or res.versions.size() != 1 or
+       !res.versions.exists( "function" ) )
+    return ret_error( $"{calls} calls, and the result is {res}" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_methods_and_captures()
+  calls := 0;
+  var few := struct{ runs := 2, warmup := 0 };
+  var res := Run_Benchmark( @Adder::fixed, few );
+  if ( !res or calls != 2 )
+    return ret_error( $"a static method: {calls} calls, {res}" );
+  endif
+
+  res := Run_Benchmark( @Adder::add, struct{ runs := 2, warmup := 0, setup := @() {
+    return Adder( 3 );
+  } } );
+  if ( !res or calls != 4 or res.versions.function.errors )
+    return ret_error( $"a method on the instance from setup: {calls} calls, {res}" );
+  endif
+
+  var amount := 5;
+  res := Run_Benchmark( @() { calls += amount; }, few );
+  if ( !res or calls != 14 )
+    return ret_error( $"a captured variable: {calls} calls, {res}" );
+  endif
+  return 1;
+endfunction
+
+// Sleeping is not the version's own time, but the caller still has to see that it took a while.
+exported function bench_sleeping_version()
+  var res := Run_Benchmark( @() { Sleepms( 50 ); }, struct{ runs := 2, warmup := 0 } );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  var version := res.versions.function;
+  if ( version.elapsed_us < 80000 or version.median_us >= 25000 )
+    return ret_error( $"sleeping twice for 50ms reads {version}" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_nested()
+  calls := 0;
+  var old_priority := Set_Priority( 20 );
+  var few := struct{ runs := 2, warmup := 0 };
+  var res := Run_Benchmark( @() { return Run_Benchmark( @counted, few ); }, few );
+  var priority := Set_Priority( old_priority );
+  if ( !res or calls != 4 or res.versions.function.errors )
+    return ret_error( $"{calls} calls, {res}" );
+  endif
+  if ( priority != 20 )
+    return ret_error( $"the priority is {priority} afterwards, expected 20" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_settings_restored()
+  var seen := struct{ priority := 0 };
+  var old_priority := Set_Priority( 20 );
+  var res := Run_Benchmark( @() { seen.priority := Set_Priority( 255 ); },
+                            struct{ runs := 1, warmup := 0 } );
+  var priority := Set_Priority( old_priority );
+  var warned := Set_Script_Option( SCRIPTOPT_NO_RUNAWAY, 0 );
+  if ( !res )
+    return ret_error( $"the benchmark was refused: {res}" );
+  endif
+  if ( seen.priority != 255 )
+    return ret_error( $"a version runs at priority {seen.priority}, expected 255" );
+  endif
+  if ( priority != 20 )
+    return ret_error( $"the priority is {priority} afterwards, expected 20" );
+  endif
+  if ( warned != 1 )
+    return ret_error( "the runaway warning is off afterwards" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_critical()
+  calls := 0;
+  Set_Critical( 1 );
+  var res := Run_Benchmark( @counted, struct{ runs := 3, warmup := 0 } );
+  Set_Critical( 0 );
+  if ( !res or calls != 3 )
+    return ret_error( $"{calls} calls, {res}" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_run_to_completion()
+  var res := Run_Script_To_Completion( ":TestMisc:benchrtc" );
+  if ( TypeOf( res ) != "Error" )
+    return ret_error( $"a script that runs to completion was allowed to: {res}" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_exit_restores()
+  var script := LoadExportedScript( ":TestMisc:benchexport" );
+  if ( !script[2] )
+    return ret_error( $"the helper script did not load: {script}" );
+  endif
+  script[1].call( "bench_exit" );
+  var settings := script[1].call( "current_settings" );
+  if ( settings != { 20, 1 } )
+    return ret_error( $"priority and runaway warning are {settings}, expected 20 and 1" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_in_expression()
+  var kept := "kept";
+  var few := struct{ runs := 1, warmup := 0 };
+  var list := { 1, Run_Benchmark( @counted, few ).runs, 3 };
+  if ( list != { 1, 1, 3 } )
+    return ret_error( $"the array reads {list}" );
+  endif
+  if ( kept != "kept" )
+    return ret_error( $"a local variable reads {kept}" );
+  endif
+  return 1;
+endfunction
+
+function refused( what, functions, options := uninit )
+  var res := Run_Benchmark( functions, options );
+  if ( TypeOf( res ) != "Error" )
+    return $"{what} was accepted\n";
+  elseif ( calls )
+    return $"{what} was refused after {calls} calls\n";
+  endif
+  return "";
+endfunction
+
+exported function bench_bad_input()
+  calls := 0;
+  var with_param := @( n ) { calls += 1; return n; };
+  var with_default := @( n := 1 ) { calls += 1; return n; };
+  var with_two := @( n, m ) { calls += 1; return n + m; };
+
+  var bad := "";
+  bad += refused( "a number", 5 );
+  bad += refused( "no function at all", struct{} );
+  bad += refused( "a struct holding a number", struct{ good := @counted, wrong := 5 } );
+  bad += refused( "a parameter without setup", with_param );
+  bad += refused( "a default parameter without setup", with_default );
+  bad += refused( "two parameters", with_two, struct{ setup := @counted } );
+  bad += refused( "setup with a parameter", @counted, struct{ setup := with_param } );
+  bad += refused( "cleanup with a parameter and no setup", @counted,
+                  struct{ cleanup := with_param } );
+  bad += refused( "a constructor", @Adder::Adder, struct{ setup := @counted } );
+  bad += refused( "options that are a number", @counted, 5 );
+  bad += refused( "an unknown option", @counted, struct{ rnus := 1 } );
+  bad += refused( "runs 0", @counted, struct{ runs := 0 } );
+  bad += refused( "runs 100001", @counted, struct{ runs := 100001 } );
+  bad += refused( "runs as a string", @counted, struct{ runs := "10" } );
+  bad += refused( "warmup -1", @counted, struct{ warmup := -1 } );
+  bad += refused( "warmup 100001", @counted, struct{ warmup := 100001 } );
+  bad += refused( "setup 1", @counted, struct{ setup := 1 } );
+  bad += refused( "cleanup 1", @counted, struct{ cleanup := 1 } );
+  if ( bad )
+    return ret_error( bad );
+  endif
+  return 1;
+endfunction
+
+exported function bench_killed()
+  var script := Start_Script( ":TestMisc:benchlong" );
+  if ( !script )
+    return ret_error( $"could not start the helper script: {script}" );
+  endif
+  var pid := script.pid;
+  Sleepms( 300 );
+  if ( !GetProcess( pid ) )
+    return ret_error( "the helper script ended before it was killed" );
+  endif
+  script.kill();
+  Sleepms( 300 );
+  if ( GetProcess( pid ) )
+    return ret_error( "the helper script is still there" );
+  endif
+
+  calls := 0;
+  var res := Run_Benchmark( @counted, struct{ runs := 2, warmup := 0 } );
+  if ( !res or calls != 2 )
+    return ret_error( $"the next benchmark: {calls} calls, {res}" );
+  endif
+  return 1;
+endfunction
+
+// The function runs in the program and with the globals of the script it comes from.
+exported function bench_foreign_function()
+  var script := LoadExportedScript( ":TestMisc:benchexport" );
+  var next_count := script[1].call( "foreign" );
+  calls := 77;
+  var res := Run_Benchmark( next_count, struct{ runs := 3, warmup := 0 } );
+  if ( !res or res.versions.function.errors )
+    return ret_error( $"the benchmark answered {res}" );
+  endif
+  var next := next_count();
+  if ( next != 4 )
+    return ret_error( $"the function counted to {next}, expected 4" );
+  endif
+  if ( calls != 77 )
+    return ret_error( $"this script's own global reads {calls}" );
+  endif
+  return 1;
+endfunction
+
+exported function bench_input_changed()
+  var counts := struct{ first := 0, second := 0 };
+  var functions := struct{};
+  functions.first := @() {
+    counts.first += 1;
+    functions.erase( "second" );
+  };
+  functions.second := @() { counts.second += 1; };
+  var res := Run_Benchmark( functions, struct{ runs := 3, warmup := 0 } );
+  if ( !res or res.versions.size() != 2 )
+    return ret_error( $"the benchmark answered {res}" );
+  endif
+  if ( counts.first != 3 or counts.second != 3 )
+    return ret_error( $"the functions were called {counts}" );
+  endif
+  return 1;
+endfunction

@@ -1,0 +1,31 @@
+use os;
+
+var count := 0;
+
+program benchexport()
+  return 1;
+endprogram
+
+function next_count()
+  return ++count;
+endfunction
+
+function leave_script()
+  exit;
+endfunction
+
+// A reference to a function that needs this script's globals.
+exported function foreign()
+  return @next_count;
+endfunction
+
+// The benchmark never returns, but this script accepts further calls.
+exported function bench_exit()
+  Set_Priority( 20 );
+  Run_Benchmark( @leave_script );
+  return 1;
+endfunction
+
+exported function current_settings()
+  return { Set_Priority( 20 ), Set_Script_Option( SCRIPTOPT_NO_RUNAWAY, 0 ) };
+endfunction

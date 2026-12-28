@@ -115,6 +115,10 @@ public:
   unsigned char priority() const;
   void priority( unsigned char priority );
 
+  void begin_benchmark();
+  void end_benchmark();
+  void abandon_benchmarks();
+
   bool warn_on_runaway() const;
   void warn_on_runaway( bool warn_on_runaway );
 
