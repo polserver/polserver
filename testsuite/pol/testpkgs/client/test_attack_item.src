@@ -212,18 +212,21 @@ exported function test_client_attack_kill_item( resources )
 
   item.hp := 1;
 
-  var ev := send_attack( clientcon, item.serial, item.serial );
+  // The first swing kills the item, possibly before the client's events reach this script. A
+  // destroyed item has no serial.
+  var serial := item.serial;
+  var ev := send_attack( clientcon, serial, serial );
   if ( !ev )
     return ev;
   endif
 
   // the fight is running
-  var res := wait_for_swing( item.serial );
+  var res := wait_for_swing( serial );
   if ( !res )
     return res;
   endif
 
-  Clear_Event_Queue();
+  // The unhighlight checked below can already be in the event queue, so it is not cleared here.
   if ( item )
     return ret_error( "Could not kill item" );
   endif

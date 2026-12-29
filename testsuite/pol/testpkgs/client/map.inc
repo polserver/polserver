@@ -192,14 +192,21 @@ function wait_for_pin( mp, id := 0, timeout := 5 )
 endfunction
 
 // The whole pin stream that follows a gump packet, as one "action/pinidx:x,y;"
-// string. It ends when nothing more has come for a quiet period, because the
-// core does not say how many packets are coming - so this costs that period
-// every time.
-function pin_stream( mp, id := 0, quiet := QUIET_SECS )
+// string. The core does not say how many packets are coming, but it sends them
+// all together with the gump packet, so a barrier sent after that one arrived
+// comes back behind the last of them.
+function pin_stream( mp, id := 0, timeout := 5 )
+  var token := sync_send( sync_con(), id );
+  if ( !token )
+    return token;
+  endif
   var text := "";
-  var deadline := ReadMillisecondClock() + quiet * 1000;
+  var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
+    var ev := Wait_For_Event( 1 );
+    if ( ev and ev.type == EVT_SYNC and ev.token == token )
+      return text;
+    endif
     if ( !ev or ev.type != EVT_MAP_PIN or CInt( ev.id ) != id )
       continue;
     endif
@@ -209,9 +216,8 @@ function pin_stream( mp, id := 0, quiet := QUIET_SECS )
     var action := CInt( ev.action );
     var pinidx := CInt( ev.pinidx );
     text := text + $"{action}/{pinidx}:{CInt( ev.x )},{CInt( ev.y )};";
-    deadline := ReadMillisecondClock() + quiet * 1000;
   endwhile
-  return text;
+  return ret_error( $"client {id} never answered the barrier within {timeout}s" );
 endfunction
 
 // Asserts a client is sent no map gump at all. Uses the barrier; see

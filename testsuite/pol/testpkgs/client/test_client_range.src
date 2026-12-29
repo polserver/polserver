@@ -162,32 +162,37 @@ exported function multi_update_range( resmngr )
   char.facing := 1;
 
   // The distance is measured against char.x, so nothing may be in flight when
-  // it is read: walk one step at a time and drain to quiet before the next.
+  // it is read: walk one step at a time, and take everything up to a barrier
+  // sent after the step's acknowledgement before the next.
   var i := 10;
   var found := 0;
   while ( --i > 0 && !found )
     Clear_Event_Queue();
     clientcon.sendevent( struct{ todo := "move", arg := 2, id := 0 } );
 
-    var acked := 0;
-    var quiet := ReadMillisecondClock() + QUIET_SECS * 1000;
-    while ( ReadMillisecondClock() < quiet )
-      var ev := Wait_For_Event( POLL_INTERVAL );
+    var token := 0;
+    var synced := 0;
+    var deadline := ReadMillisecondClock() + 10000;
+    while ( !synced && ReadMillisecondClock() < deadline )
+      var ev := Wait_For_Event( 1 );
       if ( !ev )
         continue;
       endif
-      quiet := ReadMillisecondClock() + QUIET_SECS * 1000;
       if ( ev.type == EVT_MOVED && CInt( ev.id ) == 0 )
         if ( !ev.ack )
           return ret_error( "failed to move" );
         endif
-        acked := 1;
+        token := sync_send( clientcon, 0 );
+      elseif ( token && ev.type == EVT_SYNC && ev.token == token )
+        synced := 1;
       elseif ( ev.type == EVT_NEW_ITEM && CInt( ev.id ) == 0 && CInt( ev.serial ) == multi.serial )
         found := ev;
       endif
     endwhile
-    if ( !acked )
+    if ( !token )
       return ret_error( "the client never acknowledged the move" );
+    elseif ( !synced )
+      return ret_error( "the client never answered the barrier after the move" );
     endif
   endwhile
 
