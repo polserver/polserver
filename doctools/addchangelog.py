@@ -82,11 +82,18 @@ def parse(comment):
             entries.append([m.group(1), m.group(2), []])
             tag_indent = indent
             text_columns = (m.start(2), len(INDENT))
-        elif not fenced and re.match(r'([-*_][-*_ ]*)?[A-Za-z]+[*_ ]*:(?!:|//)', line):
-            sys.exit('Not a valid tag, expected one of {}: {}'.format(', '.join(TAGS), line))
+            code_start = None
+        elif (not fenced and indent <= tag_indent
+              and re.match(r'\s*([-*_][-*_ ]*)?[A-Za-z]+[*_ ]*:(?!:|//)', line)):
+            sys.exit('Not a valid tag, expected one of {}: {}'.format(', '.join(TAGS),
+                                                                    line.strip()))
         elif entries:
-            # code is fenced, or indented deeper than the tag without lining up with the text
-            is_code = fenced or (indent > tag_indent and indent not in text_columns)
+            # code is fenced, or indented deeper than the tag without lining up with the text;
+            # inside of code, lining up with the text means nothing
+            in_code = code_start is not None and indent > code_start
+            is_code = fenced or (indent > tag_indent and (in_code or indent not in text_columns))
+            if line and not fenced:
+                code_start = (code_start if in_code else indent) if is_code else None
             entries[-1][2].append((line, is_code))
         elif line:
             sys.exit('Expected one of {}: {}'.format(', '.join(TAGS), line.strip()))

@@ -83,7 +83,7 @@ jobs:
               echo "Fixed: the text is wrapped automatically"
               echo "Added: the tags are Added, Changed, Fixed, Removed, Note and Improved"
               echo "~~~~"
-              echo "Code keeps its line breaks in a \`\`\` block, or when indented deeper than its tag."
+              echo "Put code in a \`\`\` block to keep its line breaks and indentation."
             fi
           } > "$reply"
 
