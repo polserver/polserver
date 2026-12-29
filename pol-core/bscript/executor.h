@@ -109,7 +109,8 @@ struct BackupStruct
 {
   std::unique_ptr<BObjectRefVec> Locals;
   ValueStackCont ValueStack;
-  unsigned PC;
+  // 0 if no call was interrupted.
+  unsigned PC = 0;
   size_t ControlStackSize = 0;
   size_t UpperLocalsSize = 0;
   // Set if the interrupted call was running a function of another program.
@@ -553,7 +554,7 @@ public:
   // sizes, and goes back to the program that ran below them.
   void drop_calls( size_t control_stack_size, size_t upper_locals_size );
   // Interrupts the running call to make another one, which starts in the own program.
-  void save_call( BackupStruct& backup );
+  BackupStruct save_call();
   void restore_call( BackupStruct& backup );
   void show_context( unsigned atPC );
   void show_context( std::string& os, unsigned atPC );

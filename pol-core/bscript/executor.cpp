@@ -4214,14 +4214,15 @@ void Executor::drop_calls( size_t control_stack_size, size_t upper_locals_size )
   }
 }
 
-void Executor::save_call( BackupStruct& backup )
+BackupStruct Executor::save_call()
 {
+  BackupStruct backup;
+
   // Only an ordinary end resets PC, so done and error tell a running call from an ended one.
   if ( PC == 0 || done || error_ )
   {
-    backup.PC = 0;
     drop_calls( 0, 0 );
-    return;
+    return backup;
   }
 
   backup.PC = PC;
@@ -4238,6 +4239,7 @@ void Executor::save_call( BackupStruct& backup )
     backup.ExternalContext.emplace( prog_, std::move( execmodules ), Globals2 );
     set_context( *own );
   }
+  return backup;
 }
 
 void Executor::restore_call( BackupStruct& backup )

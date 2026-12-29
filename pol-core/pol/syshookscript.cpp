@@ -91,8 +91,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImp* p1, BObjectImp
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -121,8 +120,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImp* p1, BObjectImp
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -150,8 +148,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImp* p1 )
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -178,8 +175,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0 )
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -205,8 +201,7 @@ std::string ExportScript::call_string( unsigned PC, BObjectImp* p0, BObjectImp* 
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -233,8 +228,7 @@ std::string ExportScript::call_string( unsigned PC, BObjectImp* p0, BObjectImp* 
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -262,8 +256,7 @@ int ExportScript::call_long( unsigned PC, BObjectImp* p0 )
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -290,8 +283,7 @@ int ExportScript::call_long( unsigned PC, BObjectImp* p0, BObjectImp* p1, BObjec
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -320,8 +312,7 @@ int ExportScript::call_long( unsigned PC, BObjectImp* p0, BObjectImp* p1 )
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -348,8 +339,7 @@ BObjectImp* ExportScript::call( unsigned PC, BObjectImp* p0, std::vector<BObject
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -379,8 +369,7 @@ BObject ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImpRefVec& pmore
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -407,8 +396,7 @@ BObject ExportScript::call_object( unsigned PC, BObjectImp* p0 )
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -434,8 +422,7 @@ BObject ExportScript::call_object( unsigned PC, BObjectImp* p0, BObjectImp* p1 )
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
@@ -462,8 +449,7 @@ BObject ExportScript::call_object( unsigned PC, BObjectImp* p0, BObjectImp* p1, 
   try
   {
     // build backup if function is called inside the same script
-    BackupStruct backup;
-    uoexec.save_call( backup );
+    BackupStruct backup = uoexec.save_call();
 
     uoexec.initForFnCall( PC );
 
