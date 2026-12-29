@@ -411,6 +411,7 @@ set (bscript_sources    # sorted !
   object.h
   objmembers.h
   objmethods.h
+  runtimeclock.h
   str.cpp
   str.h
   symcont.cpp

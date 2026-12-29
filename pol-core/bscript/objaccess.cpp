@@ -288,6 +288,7 @@ ObjMember object_members[] = {
     { MBR_EQUIPPED_ITEMS, "equipped_items" },
     { MBR_DAMAGE_INCREASE, "damage_increase" },
     { MBR_DAMAGE_INCREASE_MOD, "damage_increase_mod" },
+    { MBR_RUN_TIME_US, "run_time_us" },
 };
 int n_objmembers = sizeof object_members / sizeof object_members[0];
 ObjMember* getKnownObjMember( const char* token )

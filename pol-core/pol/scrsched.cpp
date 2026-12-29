@@ -296,6 +296,8 @@ bool run_script_to_completion_worker( UOExecutor& ex, Bscript::EScriptProgram* p
 
   Clib::script_status.set_script( ex.scriptname() );
 
+  Bscript::RunTimeClock::Turn turn( ex.run_time );
+
   if ( Plib::systemstate.config.report_rtc_scripts )
     INFO_PRINT( "Script {} running..", ex.scriptname() );
 
@@ -364,6 +366,8 @@ Bscript::BObjectImp* run_executor_to_completion( UOExecutor& ex, const ScriptDef
   ex.set_running_to_completion( true );
 
   Clib::script_status.set_script( ex.scriptname() );
+
+  Bscript::RunTimeClock::Turn turn( ex.run_time );
 
   int i = 0;
   bool reported = false;

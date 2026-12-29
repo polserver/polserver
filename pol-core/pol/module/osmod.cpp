@@ -41,6 +41,7 @@
 #include "pol/profile.h"
 #include "pol/schedule.h"
 #include "pol/scrdef.h"
+#include "pol/scriptbenchmark.h"
 #include "pol/scrsched.h"
 #include "pol/scrstore.h"
 #include "pol/skills.h"
@@ -126,6 +127,9 @@ OSExecutorModule::OSExecutorModule( Bscript::Executor& exec )
       critical_( false ),
       priority_( Plib::systemstate.config.default_priority ),
       warn_on_runaway_( true ),
+      benchmark_depth_( 0 ),
+      priority_before_benchmark_( priority_ ),
+      warn_before_benchmark_( warn_on_runaway_ ),
       blocked_( false ),
       sleep_until_clock_( 0 ),
       hold_itr_(),
@@ -1035,6 +1039,39 @@ void OSExecutorModule::priority( unsigned char priority )
   priority_ = priority;
 }
 
+void OSExecutorModule::begin_benchmark()
+{
+  if ( benchmark_depth_++ != 0 )
+    return;
+  priority_before_benchmark_ = priority_;
+  warn_before_benchmark_ = warn_on_runaway_;
+  // Each turn adds the cost of reading the clock to what is measured.
+  priority_ = 255;
+  warn_on_runaway_ = false;
+}
+
+void OSExecutorModule::end_benchmark()
+{
+  if ( benchmark_depth_ == 1 )
+    abandon_benchmarks();
+  else
+    --benchmark_depth_;
+}
+
+void OSExecutorModule::abandon_benchmarks()
+{
+  if ( benchmark_depth_ == 0 )
+    return;
+  benchmark_depth_ = 0;
+  priority_ = priority_before_benchmark_;
+  warn_on_runaway_ = warn_before_benchmark_;
+
+  // The next warning would otherwise blame the script for the instructions of the benchmark.
+  auto& ex = uoexec();
+  ex.warn_runaway_on_cycle = ex.instr_cycles + Plib::systemstate.config.runaway_script_threshold;
+  ex.runaway_cycles = 0;
+}
+
 Core::polclock_t OSExecutorModule::sleep_until_clock() const
 {
   return sleep_until_clock_;
@@ -1253,6 +1290,11 @@ BObjectImp* OSExecutorModule::mf_PerformanceMeasure()
                                         PerfData::collect_perf, perf.release() );
 
   return new BLong( 0 );  // dummy
+}
+
+BObjectImp* OSExecutorModule::mf_Run_Benchmark()
+{
+  return Core::start_benchmark( uoexec(), getParamImp( 0 ), getParamImp( 1 ) );
 }
 
 BObjectImp* OSExecutorModule::mf_LoadExportedScript()

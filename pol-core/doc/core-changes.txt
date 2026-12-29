@@ -1,5 +1,14 @@
 -- POL100.3.0 --
 12-29-2026 AsYlum:
+    Added: os::Run_Benchmark( functions, options := uninit ) runs one or more versions of a function
+           many times and returns how long they take, and which one is the fastest. The result has a
+           report member with a table that is ready to print.
+    Added: run_time_us member of the script object, for example GetProcess().run_time_us. It is the
+           time in microseconds the script was running, without other scripts and sleeping. The
+           first read starts the clock and returns 0.
+     Note: a script with `use os` that has its own function or variable named Run_Benchmark has to
+           rename it.
+12-29-2026 AsYlum:
     Fixed: client.clientinfo still gave video_description and langcode with the two bytes of each
            character swapped.
 12-28-2026 AsYlum:

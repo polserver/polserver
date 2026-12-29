@@ -239,6 +239,16 @@ BObjectRef ScriptExObjImp::get_member_id( const int id )
         uoexec->runaway_cycles;
     return BObjectRef( new Double( static_cast<double>( consec_cycles ) ) );
   }
+  case MBR_RUN_TIME_US:
+  {
+    // The read that starts the clock has nothing to report yet.
+    if ( !uoexec->run_time.started() )
+    {
+      uoexec->run_time.start();
+      return BObjectRef( new Double( 0.0 ) );
+    }
+    return BObjectRef( new Double( static_cast<double>( uoexec->run_time.time_ns() ) / 1000.0 ) );
+  }
   case MBR_PC:
     return BObjectRef( new BLong( uoexec->PC ) );
   case MBR_CALL_DEPTH:
@@ -384,6 +394,8 @@ Bscript::BObjectImp* ExportScriptObjImp::call_polmethod_id( const int id, Core::
     if ( !uoexec->done )
       return new BError( "Executor is still running" );
 
+    // The previous call may have left the script in the middle of one.
+    uoexec->abandon_benchmarks();
     uoexec->initForFnCall( func_call_pc );
     if ( arr != nullptr )
     {

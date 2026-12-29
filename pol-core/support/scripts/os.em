@@ -51,7 +51,7 @@ Events_Waiting();
 //
 // set_priority: the priority of a script is how many instructions it
 //               executes before switching to another script.
-//               default script priority is 1.
+//               default script priority is 10 (DefaultPriority in pol.cfg).
 //               priority range is 1 to 255.
 //               Returns previous priority.
 Set_Priority( priority );
@@ -102,6 +102,7 @@ OpenConnection( host, port, scriptdef, params := 0, assume_string := 0, keep_con
 Debugger(); // put script in debug state
 
 PerformanceMeasure( delta_seconds := 10, max_scripts := 100 );
+Run_Benchmark( functions, options := uninit );
 
 HTTPRequest( url, method := "GET", options := struct{}, flags := 0 );
 const HTTPREQUEST_EXTENDED_RESPONSE := 0x0001; // return Dictionary with various response data instead of a String of response body
