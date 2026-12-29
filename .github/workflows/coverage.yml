@@ -2,6 +2,7 @@ name: CoverageReport
 
 on:
   push:
+    branches: [master]
     paths-ignore:
       - 'docs/**'
       - 'pol-core/doc/**'
