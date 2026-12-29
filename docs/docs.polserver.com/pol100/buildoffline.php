@@ -68,7 +68,7 @@
 	}
 
 	/* generate Guides */
-	$files = array("escriptguide","performance","gumps","gumpcmdlist");
+	$files = array("escriptguide","performance","gumps","gumpcmdlist","tradecurrency");
 	$type ="";
 	global $type;
 	foreach ($files as $f)
