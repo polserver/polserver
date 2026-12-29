@@ -1,0 +1,79 @@
+name: Changelog preview
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+    branches: [master]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    if: >-
+      (github.event_name == 'pull_request_target' && !github.event.pull_request.draft) ||
+      (github.event.issue.pull_request && github.event.issue.state == 'open' &&
+       (startsWith(github.event.comment.body, 'CHANGELOG') ||
+        startsWith(github.event.changes.body.from, 'CHANGELOG')))
+    runs-on: ubuntu-latest
+    # on the job, so that a skipped run for an unrelated comment cannot cancel a preview
+    concurrency:
+      group: changelog-preview-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    steps:
+      # master, never the pull request: this job has a write token
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+
+      - name: Create or update the preview comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          MARKER: "<!-- changelog-preview -->"
+        run: |
+          comments="$RUNNER_TEMP/comments.json"
+          reply="$RUNNER_TEMP/reply.md"
+          gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" > "$comments"
+          rc=0
+          error=$(python3 doctools/addchangelog.py "$comments" "$(date +%m-%d-%Y)" 2>&1) || rc=$?
+
+          {
+            echo "$MARKER"
+            if [ $rc -eq 0 ]; then
+              echo "✅ Will be added to \`core-changes.txt\` on merge, with the merge date:"
+              echo "~~~~"
+              git diff -U0 | sed -n '/^+++/d; s/^+//p'
+              echo "~~~~"
+            else
+              if [ $rc -eq 2 ]; then
+                echo "⚠️ No changelog entry will be created: there is no CHANGELOG comment."
+              else
+                echo "❌ No changelog entry will be created: the CHANGELOG comment is invalid."
+                echo "~~~~"
+                echo "$error"
+                echo "~~~~"
+              fi
+              echo
+              echo "If shards or scripts are affected, a maintainer can add a comment in this format:"
+              echo "~~~~"
+              echo "CHANGELOG <author>"
+              echo "Fixed: one line per entry, it is wrapped automatically"
+              echo "Added: the tags are Added, Changed, Fixed, Removed, Note and Improved"
+              echo "~~~~"
+            fi
+          } > "$reply"
+
+          id=$(jq -r --arg m "$MARKER" '[.[][]
+              | select(.user.login == "github-actions[bot]")
+              | select(.body | startswith($m))
+            ] | last | .id // empty' "$comments")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$reply"
+          else
+            gh pr comment "$PR" -R "$REPO" --body-file "$reply"
+          fi

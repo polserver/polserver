@@ -1,0 +1,51 @@
+name: Changelog
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [master]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  changelog:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    steps:
+      # Without the deploy key secret the push uses GITHUB_TOKEN. Such a push does not start other
+      # workflows, and a protected master refuses it.
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+          ssh-key: ${{ secrets.CHANGELOG_DEPLOY_KEY }}
+
+      - name: Commit changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          comments="$RUNNER_TEMP/comments.json"
+          gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" > "$comments"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # another merge can move master between the fetch and the push
+          for attempt in 1 2 3 4 5; do
+            git fetch origin master
+            git reset --hard origin/master
+            rc=0
+            python3 doctools/addchangelog.py "$comments" "$(date +%m-%d-%Y)" || rc=$?
+            if [ $rc -eq 2 ]; then
+              echo "::notice::No CHANGELOG comment on PR #$PR"
+              exit 0
+            elif [ $rc -ne 0 ]; then
+              exit $rc
+            fi
+            python3 doctools/buildcorechanges.py
+            git commit -am "Changelog for #$PR"
+            git push origin HEAD:master && exit 0
+            sleep 5
+          done
+          exit 1
