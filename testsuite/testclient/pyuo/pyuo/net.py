@@ -27,7 +27,7 @@ from . import packets
 
 
 class Disconnected(ConnectionError):
-  ''' The server closed the game socket '''
+  ''' The server closed the game socket, by a normal close or by a reset '''
 
 
 class Network:
@@ -176,7 +176,10 @@ class Network:
     between a peer that is not draining and a buffer that grows without limit.
     '''
     if self.writer is not None:
-      await self.writer.drain()
+      try:
+        await self.writer.drain()
+      except ConnectionError as ex:
+        raise Disconnected("Disconnected") from ex
 
   async def recv(self):
     '''! Reads the next packet from the server, waiting for it if need be.
@@ -211,7 +214,10 @@ class Network:
 
     The one place this class touches the transport, and the one place it suspends.
     '''
-    data = await self.reader.read(65536)
+    try:
+      data = await self.reader.read(65536)
+    except ConnectionError as ex:
+      raise Disconnected("Disconnected") from ex
     if not data:
       raise Disconnected("Disconnected")
     self.feed(data)
