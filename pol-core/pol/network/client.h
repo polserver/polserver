@@ -27,6 +27,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <string>
 
@@ -143,6 +144,15 @@ public:
 
   // methods below should be protected?
   bool have_queued_data() const;
+
+  struct PollTarget
+  {
+    SOCKET socket;
+    bool queued_data;
+  };
+  // What to wait for on this client, or nullopt if it is disconnected. For a thread other than the
+  // client's own: another one can close the socket at any time.
+  std::optional<PollTarget> poll_target() const;
   void send_queued_data();
 
   void recv_remaining( int total_expected );
@@ -393,6 +403,14 @@ inline bool ThreadedClient::isReallyConnected() const
 {
   std::lock_guard<std::mutex> lock( _socketMutex );
   return !this->disconnect && this->csocket != INVALID_SOCKET;
+}
+
+inline std::optional<ThreadedClient::PollTarget> ThreadedClient::poll_target() const
+{
+  std::lock_guard<std::mutex> lock( _socketMutex );
+  if ( this->disconnect || this->csocket == INVALID_SOCKET )
+    return std::nullopt;
+  return PollTarget{ this->csocket, have_queued_data() };
 }
 
 // Checks for both planned and executed disconnections
