@@ -107,26 +107,23 @@ BObjectRef own_reference( BObjectImp* imp )
   return BObjectRef( new BObject( imp ) );
 }
 
-bool same_value( const BObjectImp& first, const BObjectImp& other );
+bool same_value( const BObject& first, const BObject& other );
 
 bool same_value( const BObjectRef& first, const BObjectRef& other )
 {
   // An array element that was never assigned has no object.
   const BObject unset( new UninitObject );
-  return same_value( *( first != nullptr ? *first : unset ).impptr(),
-                     *( other != nullptr ? *other : unset ).impptr() );
+  return same_value( first != nullptr ? *first : unset, other != nullptr ? *other : unset );
 }
 
 // Stricter than operator==, which has no comparison for structs and dictionaries, and takes any
 // error for equal to any other and to uninit.
-bool same_value( const BObjectImp& first, const BObjectImp& other )
+bool same_value( const BObject& first, const BObject& other )
 {
   const auto same_member = []( const auto& a, const auto& b )
   { return stricmp( a.first.c_str(), b.first.c_str() ) == 0 && same_value( a.second, b.second ); };
   const auto same_entry = []( const auto& a, const auto& b )
-  {
-    return same_value( *a.first.impptr(), *b.first.impptr() ) && same_value( a.second, b.second );
-  };
+  { return same_value( a.first, b.first ) && same_value( a.second, b.second ); };
 
   for ( auto type : { BObjectImp::OTError, BObjectImp::OTStruct, BObjectImp::OTDictionary,
                       BObjectImp::OTArray } )
@@ -135,23 +132,23 @@ bool same_value( const BObjectImp& first, const BObjectImp& other )
       return false;
   }
   if ( first.isa( BObjectImp::OTError ) || first.isa( BObjectImp::OTStruct ) )
-    return std::ranges::equal( static_cast<const BStruct&>( first ).contents(),
-                               static_cast<const BStruct&>( other ).contents(), same_member );
+    return std::ranges::equal( first.impref<BStruct>().contents(),
+                               other.impref<BStruct>().contents(), same_member );
   if ( first.isa( BObjectImp::OTDictionary ) )
-    return std::ranges::equal( static_cast<const BDictionary&>( first ).contents(),
-                               static_cast<const BDictionary&>( other ).contents(), same_entry );
+    return std::ranges::equal( first.impref<BDictionary>().contents(),
+                               other.impref<BDictionary>().contents(), same_entry );
   if ( first.isa( BObjectImp::OTArray ) )
-    return std::ranges::equal( static_cast<const ObjArray&>( first ).ref_arr,
-                               static_cast<const ObjArray&>( other ).ref_arr,
+    return std::ranges::equal( first.impref<ObjArray>().ref_arr, other.impref<ObjArray>().ref_arr,
                                []( const BObjectRef& a, const BObjectRef& b )
                                { return same_value( a, b ); } );
 
-  if ( first == other )
+  if ( first.impref() == other.impref() )
     return true;
   // A type that does not even equal its own copy has no comparison, a class instance for example.
   // Only what it prints is left to compare.
-  const BObject copy( first.copy() );
-  return !( first == *copy.impptr() ) && first.getStringRep() == other.getStringRep();
+  const BObject copy( first.impref().copy() );
+  return !( first.impref() == copy.impref() ) &&
+         first.impref().getStringRep() == other.impref().getStringRep();
 }
 
 std::string ScriptBenchmark::check_function( const std::string& name, BObjectImp* imp,
