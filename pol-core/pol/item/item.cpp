@@ -37,6 +37,7 @@
 #include "pol/item/itemdesc.h"
 #include "pol/mobile/charactr.h"
 #include "pol/module/uomod.h"
+#include "pol/multi/boat.h"
 #include "pol/network/client.h"
 #include "pol/network/packetdefs.h"
 #include "pol/proplist.h"
@@ -1588,7 +1589,7 @@ void Item::inform_enteredarea( Mobile::Character* whoenters )
 
   ex->signal_event( new Module::SourcedEvent( Core::EVID_ENTEREDAREA, whoenters ) );
 }
-void Item::inform_moved( Mobile::Character* moved )
+void Item::inform_moved( Mobile::Character* moved, const Multi::UBoat* boat )
 {
   Core::UOExecutor* ex = uoexec_control();
   if ( ex == nullptr ||
@@ -1600,6 +1601,9 @@ void Item::inform_moved( Mobile::Character* moved )
     skip_area_events = true;
   else if ( ( ex->area_mask & Core::EVMASK_ONLY_NPC ) &&
             !moved->isa( Core::UOBJ_CLASS::CLASS_NPC ) )
+    skip_area_events = true;
+  // both rode along, so the distance is the same and lastpos does not match our position
+  else if ( boat && boat->carries( this ) )
     skip_area_events = true;
 
   if ( Core::settingsManager.ssopt.event_visibility_core_checks && !is_visible_to_me( moved ) )

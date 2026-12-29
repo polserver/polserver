@@ -97,6 +97,10 @@ namespace Accounts
 {
 class Account;
 }
+namespace Multi
+{
+class UBoat;
+}
 namespace Network
 {
 class Client;
@@ -344,8 +348,9 @@ public:
   virtual void inform_criminal( Character* thecriminal );
   virtual void inform_leftarea( Character* wholeft );
   virtual void inform_enteredarea( Character* whoentered );
-  virtual void inform_moved( Character* moved );
-  virtual void inform_imoved( Character* chr );
+  // boat: the boat that moved the character, nullptr if it moved by itself
+  virtual void inform_moved( Character* moved, const Multi::UBoat* boat );
+  virtual void inform_imoved( Character* chr, const Multi::UBoat* boat );
   virtual double armor_absorb_damage( double damage );
   virtual void get_hitscript_params( double damage, Items::UArmor** parmor,
                                      unsigned short* rawdamage );
@@ -433,7 +438,7 @@ public:
   bool face( Core::UFACING i_facing, int flags = 0 );
   bool move( unsigned char dir );
   bool CustomHousingMove( unsigned char i_dir );
-  void tellmove();
+  void tellmove( const Multi::UBoat* boat = nullptr );
   void check_region_changes();
   void check_weather_region_change( bool force = false );
   void check_light_region_change();
@@ -1101,12 +1106,12 @@ inline bool Character::in_visual_range( const Core::UObject* other, const Core::
 }
 
 // dave moved this here from .cpp 2/3/3 so i can use it in uoemod.cpp
-inline void NpcPropagateMove( Character* chr, Character* moved )
+inline void NpcPropagateMove( Character* chr, Character* moved, const Multi::UBoat* boat )
 {
   if ( chr != moved )
   {
-    chr->inform_moved( moved );
-    moved->inform_imoved( chr );
+    chr->inform_moved( moved, boat );
+    moved->inform_imoved( chr, boat );
   }
 }
 

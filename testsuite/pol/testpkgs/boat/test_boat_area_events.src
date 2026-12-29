@@ -1,0 +1,259 @@
+// A moving boat keeps everybody on it as far apart as before, so none of them may get
+// SYSEVENT_ENTEREDAREA or SYSEVENT_LEFTAREA for another. Somebody right at the edge of the range is
+// the case that goes wrong: compared with a position from before the step, they seem to cross it.
+// Whoever walks on deck, or is not on the boat, still has to raise the events.
+
+use boat;
+use os;
+use uo;
+
+include "testutil";
+include "sysevent";
+
+// area_watcher.src watches a range of 1. The probes stand on the last tile inside of it and on the
+// first one outside.
+const WATCHER_X := 9;
+const INSIDE_X := 10;
+const OUTSIDE_X := 11;
+const DECK_Y := 49;
+
+const NORTH := 0;
+const EAST := 2;
+const SOUTH := 4;
+const WEST := 6;
+
+var boat;
+var inside;
+var outside;
+
+program test_boat_area_events()
+  return 1;
+endprogram
+
+function board( resmgr )
+  boat := resmgr.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+  if ( !boat )
+    return ret_error( $"Failed to create boat: {boat}" );
+  endif
+  inside := resmgr.CreateNPCFromTemplate( ":testnpc:probe_npc", INSIDE_X, DECK_Y, 0 );
+  outside := resmgr.CreateNPCFromTemplate( ":testnpc:probe_npc", OUTSIDE_X, DECK_Y, 0 );
+  if ( !inside || !outside )
+    return ret_error( $"Failed to create the probes: {inside} {outside}" );
+  endif
+  return 1;
+endfunction
+
+function start_watching( watcher, passengers )
+  if ( !watcher )
+    return ret_error( $"Failed to create the watcher: {watcher}" );
+  endif
+  if ( boat.mobiles.size() + boat.items.size() != passengers )
+    return ret_error( $"Not everybody is on the boat: {boat.mobiles} {boat.items}" );
+  endif
+  // the arrival of the probes is not part of the test
+  var evs := area_events( watcher );
+  return evs ? 1 : evs;
+endfunction
+
+function board_with_npc( resmgr, byref watcher )
+  var res := board( resmgr );
+  if ( !res )
+    return res;
+  endif
+  watcher := resmgr.CreateNPCFromTemplate( ":testboat:area_watcher", WATCHER_X, DECK_Y, 0 );
+  return start_watching( watcher, 3 );
+endfunction
+
+// The area events the watcher got since the last call.
+function area_events( watcher )
+  watcher.process.SendEvent( struct{ type := "sync", pid := GetPid() } );
+  var evs := array{};
+  var deadline := ReadMillisecondClock() + 5000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( 1 );
+    if ( !ev )
+      continue;
+    endif
+    if ( ev.type == "synced" )
+      return struct{ list := evs };
+    endif
+    evs.append( ev );
+  endwhile
+  return ret_error( "the watcher does not answer" );
+endfunction
+
+function expect_none( watcher, what )
+  var evs := area_events( watcher );
+  if ( !evs )
+    return evs;
+  endif
+  if ( evs.list.size() )
+    var ev := evs.list[1];
+    return ret_error( $"{what}: {evs.list.size()} area events, the first of type {ev.type} for {ev.source.serial}" );
+  endif
+  return 1;
+endfunction
+
+function expect_one( watcher, type, source, what )
+  var evs := area_events( watcher );
+  if ( !evs )
+    return evs;
+  endif
+  if ( evs.list.size() != 1 )
+    return ret_error( $"{what}: {evs.list.size()} area events instead of one" );
+  endif
+  var ev := evs.list[1];
+  if ( ev.type != type || ev.source.serial != source.serial )
+    return ret_error( $"{what}: wrong event of type {ev.type} for {ev.source.serial}" );
+  endif
+  return 1;
+endfunction
+
+function sail( facing, steps )
+  for i := 1 to steps
+    var res := MoveBoat( boat, facing );
+    if ( !res )
+      return ret_error( $"The boat did not move: {res}" );
+    endif
+  endfor
+  return 1;
+endfunction
+
+// Along the line the passengers stand on, both ways.
+function sail_along( watcher )
+  foreach facing in { EAST, WEST }
+    var res := sail( facing, 3 );
+    if ( res )
+      res := expect_none( watcher, $"sailing in direction {facing}" );
+    endif
+    if ( !res )
+      return res;
+    endif
+  endforeach
+  return 1;
+endfunction
+
+exported function area_boat_moves( resmgr )
+  var watcher;
+  var res := board_with_npc( resmgr, watcher );
+  if ( !res )
+    return res;
+  endif
+  return sail_along( watcher );
+endfunction
+
+exported function area_boat_moves_item( resmgr )
+  var res := board( resmgr );
+  if ( !res )
+    return res;
+  endif
+  var watcher := resmgr.CreateItemAtLocation( WATCHER_X, DECK_Y, 0, 0x11010 );
+  res := start_watching( watcher, 3 );
+  if ( !res )
+    return res;
+  endif
+  return sail_along( watcher );
+endfunction
+
+exported function area_boat_turns( resmgr )
+  var watcher;
+  var res := board_with_npc( resmgr, watcher );
+  if ( !res )
+    return res;
+  endif
+  foreach direction in { 1, 2, 3 }
+    res := TurnBoat( boat, direction );
+    if ( !res )
+      return ret_error( $"The boat did not turn: {res}" );
+    endif
+    res := expect_none( watcher, $"turning in direction {direction}" );
+    if ( !res )
+      return res;
+    endif
+  endforeach
+  return 1;
+endfunction
+
+// Far enough to be out of sight of the old place, and to another realm. Leaving a realm raises
+// SYSEVENT_LEFTAREA on a path of its own.
+exported function area_boat_relocates( resmgr )
+  var watcher;
+  var res := board_with_npc( resmgr, watcher );
+  if ( !res )
+    return res;
+  endif
+  var places := { { 180, 150, 10, "britannia" },
+                  { 1580, 150, 0, "britannia2" },
+                  { 10, 50, -4, "britannia" } };
+  foreach place in places
+    var [ x, y, z, realm ] := place;
+    res := MoveObjectToLocation( boat, x, y, z, realm, MOVEOBJECT_FORCELOCATION );
+    if ( !res )
+      return ret_error( $"The boat was not moved to {place}: {res}" );
+    endif
+    res := expect_none( watcher, $"moving to {place}" );
+    if ( !res )
+      return res;
+    endif
+  endforeach
+  return 1;
+endfunction
+
+exported function area_walk_on_deck( resmgr )
+  var watcher;
+  var res := board_with_npc( resmgr, watcher );
+  if ( !res )
+    return res;
+  endif
+  res := sail( EAST, 1 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_none( watcher, "sailing" );
+  if ( !res )
+    return res;
+  endif
+
+  var x := outside.x, y := outside.y, z := outside.z;
+  res := MoveObjectToLocation( outside, x - 2, y + 1, z );
+  if ( !res )
+    return ret_error( $"The probe did not move: {res}" );
+  endif
+  res := expect_one( watcher, SYSEVENT_ENTEREDAREA, outside, "walking closer" );
+  if ( !res )
+    return res;
+  endif
+  res := MoveObjectToLocation( outside, x, y, z );
+  if ( !res )
+    return ret_error( $"The probe did not move back: {res}" );
+  endif
+  return expect_one( watcher, SYSEVENT_LEFTAREA, outside, "walking away" );
+endfunction
+
+// The boat sails up to somebody who is not on it, and away again.
+exported function area_off_the_boat( resmgr )
+  var watcher;
+  var res := board_with_npc( resmgr, watcher );
+  if ( !res )
+    return res;
+  endif
+  var swimmer := resmgr.CreateNPCFromTemplate( ":testnpc:probe_npc", WATCHER_X, DECK_Y - 5, -5,
+                                               0, _DEFAULT_REALM, 1 );
+  if ( !swimmer )
+    return ret_error( $"Failed to create the swimmer: {swimmer}" );
+  endif
+
+  res := sail( NORTH, 4 );
+  if ( !res )
+    return res;
+  endif
+  res := expect_one( watcher, SYSEVENT_ENTEREDAREA, swimmer, "sailing closer" );
+  if ( !res )
+    return res;
+  endif
+  res := sail( SOUTH, 4 );
+  if ( !res )
+    return res;
+  endif
+  return expect_one( watcher, SYSEVENT_LEFTAREA, swimmer, "sailing away" );
+endfunction

@@ -52,6 +52,7 @@
 #include "pol/mobile/wornitems.h"
 #include "pol/module/npcmod.h"
 #include "pol/module/uomod.h"
+#include "pol/multi/boat.h"
 #include "pol/multi/multi.h"
 #include "pol/npctmpl.h"
 #include "pol/scrdef.h"
@@ -841,13 +842,15 @@ void NPC::inform_enteredarea( Character* whoentered )
   }
 }
 
-void NPC::inform_moved( Character* moved )
+void NPC::inform_moved( Character* moved, const Multi::UBoat* boat )
 {
   if ( ex == nullptr )
     return;
   passert( moved != nullptr );
   if ( ( ex->eventmask & ( Core::EVID_ENTEREDAREA | Core::EVID_LEFTAREA ) ) &&
-       can_accept_area_event_by( moved ) )
+       can_accept_area_event_by( moved ) &&
+       // both rode along, so the distance is the same and lastpos does not match our position
+       !( boat && boat->carries( this ) ) )
   {
     bool are_inrange = in_range( moved, ex->area_size );
     bool were_inrange = in_range( moved->lastpos, ex->area_size );
@@ -881,13 +884,13 @@ void NPC::inform_moved( Character* moved )
 // This NPC moved.  Tell him about other mobiles that have "entered" his area
 // (through his own movement)
 //
-void NPC::inform_imoved( Character* chr )
+void NPC::inform_imoved( Character* chr, const Multi::UBoat* boat )
 {
   if ( ex == nullptr )
     return;
   passert( chr != nullptr );
   if ( ex->eventmask & ( Core::EVID_ENTEREDAREA | Core::EVID_LEFTAREA ) &&
-       can_accept_area_event_by( chr ) )
+       can_accept_area_event_by( chr ) && !( boat && boat->carries( chr ) ) )
   {
     bool are_inrange = in_range( chr, ex->area_size );
     bool were_inrange = lastpos.in_range( chr->pos(), ex->area_size );

@@ -139,6 +139,8 @@ public:
   void register_object( Core::UObject* obj ) override;
   void unregister_object( Core::UObject* obj ) override;
   bool is_component( const Core::UObject* obj ) const;
+  // True for everything that moves together with the boat: its travellers and its components.
+  bool carries( const Core::UObject* obj ) const;
   Core::UFACING boat_facing() const;
 
   void send_display_boat( Network::Client* client );
