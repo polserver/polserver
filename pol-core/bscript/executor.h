@@ -225,6 +225,11 @@ private:
   void set_context( ReturnContext::External context );
   const ReturnContext::External* own_context() const;
 
+  friend class CallGuard;
+  // Interrupts the running call to make another one, which starts in the own program.
+  BackupStruct save_call();
+  void restore_call( BackupStruct&& backup );
+
 protected:
   int getParams( unsigned howMany );
   void expandParams();
@@ -553,9 +558,6 @@ public:
   // An `exit` or an error leaves the frames of the functions it ended. Drops all above the given
   // sizes, and goes back to the program that ran below them.
   void drop_calls( size_t control_stack_size, size_t upper_locals_size );
-  // Interrupts the running call to make another one, which starts in the own program.
-  BackupStruct save_call();
-  void restore_call( BackupStruct&& backup );
   void show_context( unsigned atPC );
   void show_context( std::string& os, unsigned atPC );
 
@@ -617,6 +619,21 @@ protected:
   };
 
   std::map<ClassMethodKey, unsigned /*function reference index*/> class_methods;
+};
+
+// Interrupts the running call of an executor, if there is one, and continues it at the end of the
+// scope. Read the result of the new call before that.
+class CallGuard
+{
+public:
+  explicit CallGuard( Executor& ex ) : ex_( ex ), backup_( ex.save_call() ) {}
+  ~CallGuard() { ex_.restore_call( std::move( backup_ ) ); }
+  CallGuard( const CallGuard& ) = delete;
+  CallGuard& operator=( const CallGuard& ) = delete;
+
+private:
+  Executor& ex_;
+  BackupStruct backup_;
 };
 
 inline const std::string& Executor::scriptname() const
