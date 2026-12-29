@@ -272,13 +272,13 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>Options:</explain>
     <explain>runs : measured runs of each version, 1 to 100000 (default 100)</explain>
     <explain>warmup : runs of each version before measuring starts, 0 to 100000 (default 10)</explain>
-    <explain>setup : function reference, called before every run and not measured. What it returns is passed to the version and to cleanup</explain>
-    <explain>cleanup : function reference, called after every run and not measured</explain>
+    <explain>setup : function reference, called before every run and not measured. What it returns is passed to the version and to cleanup. If it returns an error, the benchmark stops</explain>
+    <explain>cleanup : function reference, called after every run and not measured. If it returns an error, the benchmark stops</explain>
     <explain>With setup, a version and cleanup can have one parameter. Without it they can not have any, not even one with a default value.</explain>
     <explain>Returns a struct with the following members:</explain>
     <explain>runs, warmup : the numbers that were used</explain>
     <explain>fastest : name of the version with the lowest median</explain>
-    <explain>same_results : 1 if every version returned the same in its first run, 0 if not. Values are the same if they are equal or print the same. With 0, the report names the versions that differ from the first one in alphabetical order</explain>
+    <explain>same_results : 1 if every version returned the same in its first run, 0 if not. Arrays, structs, dictionaries and errors are compared by what they contain. Class instances, and objects like an account that can not be compared with =, only have to be of the same class or type. With 0, the report names the versions that differ from the first one in alphabetical order</explain>
     <explain>report : the result as a text table, fastest version first. The column "clock us" is elapsed_us per run. A version is "about the same" as the fastest one if its median is at most 5% higher, or if the middle halves of their run times overlap</explain>
     <explain>versions : struct of name to struct. A single function reference is named "function". Each entry has these members:</explain>
     <explain>median_us, min_us, avg_us, max_us : time of a run in microseconds, counted like run_time_us of the Script object. Other scripts, sleeping, and waiting for Run_Script(), SQL queries or HTTPRequest() are left out</explain>
@@ -306,6 +306,7 @@ res := Run_Benchmark( @( byref list ) { list.sort(); }, struct{ setup := @MakeLi
     <return>see above</return>
     <error>"Run_Benchmark can not be used in a script that runs to completion", for example in a system hook or with Run_Script_To_Completion()</error>
     <error>A description of the first invalid parameter. No function is called in that case.</error>
+    <error>"The setup function failed: ..." or "The cleanup function failed: ...", with the error it returned</error>
     <related>Script</related>
 </function>
 

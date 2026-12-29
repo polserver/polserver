@@ -6,6 +6,7 @@
 
 #include "pol/scriptbenchmark.h"
 
+#include <algorithm>
 #include <chrono>
 #include <fmt/format.h>
 #include <iterator>
@@ -14,7 +15,9 @@
 #include <utility>
 #include <vector>
 
+#include "bscript/barray.h"
 #include "bscript/bcontinuation.h"
+#include "bscript/bdict.h"
 #include "bscript/bdouble.h"
 #include "bscript/berror.h"
 #include "bscript/bfuncref.h"
@@ -76,6 +79,7 @@ private:
   BObjectImp* after_version( UOExecutor& ex, const BObjectRef& result );
   BObjectImp* after_cleanup( UOExecutor& ex, const BObjectRef& result );
   void compare_result( const BObjectRef& result );
+  static BObjectImp* stop( UOExecutor& ex, const char* function, const BObjectRef& result );
   BObjectImp* finish( UOExecutor& ex );
 
   bool has_setup() const { return setup_ != nullptr; }
@@ -101,6 +105,53 @@ private:
 BObjectRef own_reference( BObjectImp* imp )
 {
   return BObjectRef( new BObject( imp ) );
+}
+
+bool same_value( const BObjectImp& first, const BObjectImp& other );
+
+bool same_value( const BObjectRef& first, const BObjectRef& other )
+{
+  // An array element that was never assigned has no object.
+  const BObject unset( new UninitObject );
+  return same_value( *( first != nullptr ? *first : unset ).impptr(),
+                     *( other != nullptr ? *other : unset ).impptr() );
+}
+
+// Stricter than operator==, which has no comparison for structs and dictionaries, and takes any
+// error for equal to any other and to uninit.
+bool same_value( const BObjectImp& first, const BObjectImp& other )
+{
+  const auto same_member = []( const auto& a, const auto& b )
+  { return stricmp( a.first.c_str(), b.first.c_str() ) == 0 && same_value( a.second, b.second ); };
+  const auto same_entry = []( const auto& a, const auto& b )
+  {
+    return same_value( *a.first.impptr(), *b.first.impptr() ) && same_value( a.second, b.second );
+  };
+
+  for ( auto type : { BObjectImp::OTError, BObjectImp::OTStruct, BObjectImp::OTDictionary,
+                      BObjectImp::OTArray } )
+  {
+    if ( first.isa( type ) != other.isa( type ) )
+      return false;
+  }
+  if ( first.isa( BObjectImp::OTError ) || first.isa( BObjectImp::OTStruct ) )
+    return std::ranges::equal( static_cast<const BStruct&>( first ).contents(),
+                               static_cast<const BStruct&>( other ).contents(), same_member );
+  if ( first.isa( BObjectImp::OTDictionary ) )
+    return std::ranges::equal( static_cast<const BDictionary&>( first ).contents(),
+                               static_cast<const BDictionary&>( other ).contents(), same_entry );
+  if ( first.isa( BObjectImp::OTArray ) )
+    return std::ranges::equal( static_cast<const ObjArray&>( first ).ref_arr,
+                               static_cast<const ObjArray&>( other ).ref_arr,
+                               []( const BObjectRef& a, const BObjectRef& b )
+                               { return same_value( a, b ); } );
+
+  if ( first == other )
+    return true;
+  // A type that does not even equal its own copy has no comparison, a class instance for example.
+  // Only what it prints is left to compare.
+  const BObject copy( first.copy() );
+  return !( first == *copy.impptr() ) && first.getStringRep() == other.getStringRep();
 }
 
 std::string ScriptBenchmark::check_function( const std::string& name, BObjectImp* imp,
@@ -238,6 +289,8 @@ BObjectImp* ScriptBenchmark::next_run( UOExecutor& ex )
 
 BObjectImp* ScriptBenchmark::after_setup( UOExecutor& ex, const BObjectRef& result )
 {
+  if ( result->isa( BObjectImp::OTError ) )
+    return stop( ex, "setup", result );
   setup_value_ = result;
   return run_version( ex );
 }
@@ -278,8 +331,10 @@ BObjectImp* ScriptBenchmark::after_version( UOExecutor& ex, const BObjectRef& re
   return next_run( ex );
 }
 
-BObjectImp* ScriptBenchmark::after_cleanup( UOExecutor& ex, const BObjectRef& /*result*/ )
+BObjectImp* ScriptBenchmark::after_cleanup( UOExecutor& ex, const BObjectRef& result )
 {
+  if ( result->isa( BObjectImp::OTError ) )
+    return stop( ex, "cleanup", result );
   ++current_;
   return next_run( ex );
 }
@@ -292,10 +347,15 @@ void ScriptBenchmark::compare_result( const BObjectRef& result )
     first_result_ = BObjectRef( new BObject( result->impptr()->copy() ) );
     return;
   }
-  const BObjectImp& first = *first_result_->impptr();
-  const BObjectImp& other = *result->impptr();
-  // Structs have no comparison of their own, but they print their members.
-  versions_[current_].same_result = first == other || first.getStringRep() == other.getStringRep();
+  versions_[current_].same_result = same_value( first_result_, result );
+}
+
+// The remaining runs would work on data that was not prepared, or leave more of it behind.
+BObjectImp* ScriptBenchmark::stop( UOExecutor& ex, const char* function, const BObjectRef& result )
+{
+  ex.end_benchmark();
+  return new BError(
+      fmt::format( "The {} function failed: {}", function, result->impptr()->getStringRep() ) );
 }
 
 BObjectImp* ScriptBenchmark::finish( UOExecutor& ex )

@@ -24,6 +24,11 @@ class Adder()
   endfunction
 endclass
 
+class Empty()
+  function Empty( this )
+  endfunction
+endclass
+
 program testbenchmark()
   return 1;
 endprogram
@@ -281,6 +286,95 @@ exported function bench_same_results()
   return 1;
 endfunction
 
+function same_results( a, b )
+  var res := Run_Benchmark( struct{ a := @() { return a; }, b := @() { return b; } },
+                            struct{ runs := 1, warmup := 0 } );
+  return res.same_results;
+endfunction
+
+// Two items print the same, so only their serials tell them apart.
+exported function bench_compares_items( resmngr )
+  var one := resmngr.CreateItemAtLocation( 0, 0, 0, "goldcoin", 1 );
+  var two := resmngr.CreateItemAtLocation( 0, 0, 0, "goldcoin", 1 );
+  if ( !one or !two )
+    return ret_error( $"could not create the items: {one}, {two}" );
+  endif
+
+  var bad := "";
+  foreach wrap in ( { @( item ) { return item; }, @( item ) { return { 1, item }; },
+                      @( item ) { return struct{ found := item }; },
+                      @( item ) { return dictionary{ "found" -> { item } }; } } )
+    if ( same_results( wrap.call( one ), wrap.call( one ) ) != 1 )
+      bad += $"the same item differs in {wrap.call( one )}\n";
+    endif
+    if ( same_results( wrap.call( one ), wrap.call( two ) ) != 0 )
+      bad += $"two items are the same in {wrap.call( one )}\n";
+    endif
+  endforeach
+  if ( bad )
+    return ret_error( bad );
+  endif
+  return 1;
+endfunction
+
+exported function bench_compares_values()
+  var failed := error{ errortext := "failed" };
+  var same := { { failed, error{ errortext := "failed" } },
+                { uninit, uninit },
+                { dictionary{ 1 -> "a" }, dictionary{ 1 -> "a" } },
+                { struct{ x := { 1 } }, struct{ X := { 1.0 } } },
+                { Empty(), Empty() },
+                { GetProcess(), GetProcess() } };
+  var different := { { failed, uninit },
+                     { { failed }, { uninit } },
+                     { failed, error{ errortext := "other" } },
+                     { { 1 }, { 1, 2 } },
+                     { struct{ x := 1 }, struct{ y := 1 } },
+                     { dictionary{ 1 -> "a" }, dictionary{ 2 -> "a" } },
+                     { dictionary{ 1 -> "a" }, dictionary{ 1 -> "b" } },
+                     { struct{ x := 1 }, dictionary{ "x" -> 1 } },
+                     { 5, "5" } };
+  var bad := "";
+  foreach pair in same
+    if ( same_results( pair[1], pair[2] ) != 1 )
+      bad += $"{pair[1]} and {pair[2]} count as different\n";
+    endif
+  endforeach
+  foreach pair in different
+    if ( same_results( pair[1], pair[2] ) != 0 )
+      bad += $"{pair[1]} and {pair[2]} count as the same\n";
+    endif
+  endforeach
+  if ( bad )
+    return ret_error( bad );
+  endif
+  return 1;
+endfunction
+
+// Without its setup or cleanup, a version would run on data it was not written for.
+exported function bench_failed_setup_stops()
+  var failing := @() { return error{ errortext := "no item" }; };
+  Set_Priority( 20 );
+  foreach part in { "setup", "cleanup" }
+    calls := 0;
+    var options := struct{ runs := 3, warmup := 0 };
+    options[part] := failing;
+    var res := Run_Benchmark( @() { calls += 1; return 1; }, options );
+    if ( TypeOf( res ) != "Error" or !res.errortext.find( part ) or
+         !res.errortext.find( "no item" ) )
+      return ret_error( $"a failed {part} answered {res}" );
+    endif
+    if ( calls != ( part == "setup" ? 0 : 1 ) )
+      return ret_error( $"the version ran {calls} times with a failed {part}" );
+    endif
+    var priority := Set_Priority( 20 );
+    if ( priority != 20 )
+      return ret_error( $"the priority is {priority} after a failed {part}" );
+    endif
+  endforeach
+  return 1;
+endfunction
+
 // Both versions return the same list, and the second one changes it.
 exported function bench_result_is_kept()
   var list := { 1 };
@@ -306,8 +400,8 @@ endfunction
 
 exported function bench_run_to_completion()
   var res := Run_Script_To_Completion( ":TestMisc:benchrtc" );
-  if ( TypeOf( res ) != "Error" )
-    return ret_error( $"a script that runs to completion was allowed to: {res}" );
+  if ( TypeOf( res ) != "Error" or !res.errortext.find( "runs to completion" ) )
+    return ret_error( $"a script that runs to completion got {res}" );
   endif
   return 1;
 endfunction
@@ -338,10 +432,12 @@ exported function bench_in_expression()
   return 1;
 endfunction
 
-function refused( what, functions, options := uninit )
+function refused( what, reason, functions, options := uninit )
   var res := Run_Benchmark( functions, options );
   if ( TypeOf( res ) != "Error" )
     return $"{what} was accepted\n";
+  elseif ( !res.errortext.find( reason ) )
+    return $"{what} was refused with '{res.errortext}'\n";
   elseif ( calls )
     return $"{what} was refused after {calls} calls\n";
   endif
@@ -355,25 +451,30 @@ exported function bench_bad_input()
   var with_two := @( n, m ) { calls += 1; return n + m; };
 
   var bad := "";
-  bad += refused( "a number", 5 );
-  bad += refused( "no function at all", struct{} );
-  bad += refused( "a struct holding a number", struct{ good := @counted, wrong := 5 } );
-  bad += refused( "a parameter without setup", with_param );
-  bad += refused( "a default parameter without setup", with_default );
-  bad += refused( "two parameters", with_two, struct{ setup := @counted } );
-  bad += refused( "setup with a parameter", @counted, struct{ setup := with_param } );
-  bad += refused( "cleanup with a parameter and no setup", @counted,
-                  struct{ cleanup := with_param } );
-  bad += refused( "a constructor", @Adder::Adder, struct{ setup := @counted } );
-  bad += refused( "options that are a number", @counted, 5 );
-  bad += refused( "an unknown option", @counted, struct{ rnus := 1 } );
-  bad += refused( "runs 0", @counted, struct{ runs := 0 } );
-  bad += refused( "runs 100001", @counted, struct{ runs := 100001 } );
-  bad += refused( "runs as a string", @counted, struct{ runs := "10" } );
-  bad += refused( "warmup -1", @counted, struct{ warmup := -1 } );
-  bad += refused( "warmup 100001", @counted, struct{ warmup := 100001 } );
-  bad += refused( "setup 1", @counted, struct{ setup := 1 } );
-  bad += refused( "cleanup 1", @counted, struct{ cleanup := 1 } );
+  bad += refused( "a number", "functions must be", 5 );
+  bad += refused( "no function at all", "functions must be", struct{} );
+  bad += refused( "a struct holding a number", "'wrong' is not a function",
+                  struct{ good := @counted, wrong := 5 } );
+  bad += refused( "a parameter without setup", "takes 1 parameters, at most 0", with_param );
+  bad += refused( "a default parameter without setup", "takes 1 parameters, at most 0",
+                  with_default );
+  bad += refused( "two parameters", "takes 2 parameters, at most 1", with_two,
+                  struct{ setup := @counted } );
+  bad += refused( "setup with a parameter", "'setup' takes 1 parameters", @counted,
+                  struct{ setup := with_param } );
+  bad += refused( "cleanup with a parameter and no setup", "'cleanup' takes 1 parameters",
+                  @counted, struct{ cleanup := with_param } );
+  bad += refused( "a constructor", "is a class constructor", @Empty::Empty,
+                  struct{ setup := @counted } );
+  bad += refused( "options that are a number", "options must be", @counted, 5 );
+  bad += refused( "an unknown option", "Unknown option 'rnus'", @counted, struct{ rnus := 1 } );
+  bad += refused( "runs 0", "'runs' must be", @counted, struct{ runs := 0 } );
+  bad += refused( "runs 100001", "'runs' must be", @counted, struct{ runs := 100001 } );
+  bad += refused( "runs as a string", "'runs' must be", @counted, struct{ runs := "10" } );
+  bad += refused( "warmup -1", "'warmup' must be", @counted, struct{ warmup := -1 } );
+  bad += refused( "warmup 100001", "'warmup' must be", @counted, struct{ warmup := 100001 } );
+  bad += refused( "setup 1", "'setup' is not a function", @counted, struct{ setup := 1 } );
+  bad += refused( "cleanup 1", "'cleanup' is not a function", @counted, struct{ cleanup := 1 } );
   if ( bad )
     return ret_error( bad );
   endif
