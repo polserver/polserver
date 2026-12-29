@@ -29,7 +29,8 @@ bool client_io_thread( Network::Client* client );
 
 // Runs one pass for a client still on the login server, using readiness the
 // caller has already collected. Returns false, having cleaned the client up,
-// if it is finished with the login server.
+// if it is disconnected, also if another thread did that before the call. Do
+// not use the client after that, it may already be deleted.
 bool client_io_login_step( Network::Client* client, SocketReadiness ready );
 
 // Runs logoff.ecl for every character still waiting out its logoff delay. For shutdown, when

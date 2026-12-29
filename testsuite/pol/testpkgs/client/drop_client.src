@@ -1,0 +1,11 @@
+// Started by the 0x5D hook with a client that is still on the character list. Disconnects it from
+// outside the login listener, between two of the listener's passes.
+use os;
+use uo;
+
+program drop_client( client )
+  // the pass that handled the packet has to be over, or it notices the disconnect itself
+  sleepms( 500 );
+  var res := DisconnectClient( client );
+  SetGlobalProperty( "#DroppedClient", res ? "dropped" : $"DisconnectClient failed: {res}" );
+endprogram

@@ -1,0 +1,68 @@
+// A client that is disconnected while it is still on the character list, between two passes of the
+// login listener, has to be cleaned up like any other. account.connected shows whether it was: it
+// stays 1 for as long as the server keeps a client of that account, and account.delete() refuses.
+
+use os;
+use polsys;
+use uo;
+
+include "testutil";
+include "communication";
+include "pkthook";
+
+const DROP_ACCOUNT := "testlogindrop";
+const DROP_ID := 90;
+
+program test_client_login_drop()
+  return createAccountWithChar( DROP_ACCOUNT, "pass" );
+endprogram
+
+exported function login_client_drop_cleaned_up( unused resmgr )
+  EraseGlobalProperty( "#DroppedClient" );
+  SetGlobalProperty( PKTHOOK_0x5D, DROP_ACCOUNT );
+  clientcon.sendevent( struct{ todo := "connect",
+                               account := DROP_ACCOUNT,
+                               psw := "pass",
+                               chrindex := 0,
+                               name := "LoginDrop",
+                               id := DROP_ID } );
+  var res := wait_client_dropped();
+  EraseGlobalProperty( PKTHOOK_0x5D );
+  EraseGlobalProperty( "#DroppedClient" );
+  if ( !res )
+    return res;
+  endif
+
+  var acct := FindAccount( DROP_ACCOUNT );
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( acct.connected )
+    if ( ReadMillisecondClock() > deadline )
+      return ret_error( "the account is still connected 10 s after its client was dropped" );
+    endif
+    sleepms( 50 );
+  endwhile
+
+  res := acct.deletecharacter( 1 );
+  if ( !res )
+    return ret_error( $"could not delete the character: {res}" );
+  endif
+  res := acct.delete();
+  if ( !res )
+    return ret_error( $"could not delete the account: {res}" );
+  endif
+  return 1;
+endfunction
+
+function wait_client_dropped()
+  var deadline := ReadMillisecondClock() + 20000;
+  while ( ReadMillisecondClock() < deadline )
+    var dropped := GetGlobalProperty( "#DroppedClient" );
+    if ( dropped == "dropped" )
+      return 1;
+    elseif ( dropped )
+      return ret_error( dropped );
+    endif
+    sleepms( 50 );
+  endwhile
+  return ret_error( "the client never selected a character" );
+endfunction

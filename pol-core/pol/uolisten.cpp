@@ -210,11 +210,12 @@ void UoClientListener::run()
       const auto result =
           slot < client_slots.size() ? poller.result( client_slots[slot] ) : Clib::PollResult{};
       ++slot;
-      if ( client != nullptr && client->isReallyConnected() )
+      if ( client != nullptr )
       {
         // Every login client gets a pass, whether or not its socket had
         // anything, so the bookkeeping below keeps running at the rate the
-        // wait's timeout sets.
+        // wait's timeout sets. One that another thread has disconnected needs it
+        // too: the step is what cleans it up.
         SocketReadiness ready{ .incoming = result.incoming,
                                .writable = result.writable,
                                .error = result.error };
