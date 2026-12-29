@@ -103,11 +103,17 @@ struct ReturnContext
   std::optional<External> ExternalContext;
 };
 
+// The state of a call that is interrupted by another call into the same executor. The frames of the
+// interrupted call stay on the ControlStack, so that nested calls count toward the maximum depth.
 struct BackupStruct
 {
   std::unique_ptr<BObjectRefVec> Locals;
   ValueStackCont ValueStack;
   unsigned PC;
+  size_t ControlStackSize = 0;
+  size_t UpperLocalsSize = 0;
+  // Set if the interrupted call was running a function of another program.
+  std::optional<ReturnContext::External> ExternalContext;
 };
 
 enum class ExecutorType
@@ -213,6 +219,10 @@ public:
 
   friend class ExecutorModule;
   void setFunctionResult( BObjectImp* imp );
+
+private:
+  void set_context( ReturnContext::External context );
+  const ReturnContext::External* own_context() const;
 
 protected:
   int getParams( unsigned howMany );
@@ -536,6 +546,15 @@ public:
   bool exec();
   void reinitExec();
   void initForFnCall( unsigned in_PC );
+
+  // The program this executor was set up with, also while it runs a function of another one.
+  const EScriptProgram* own_prog() const;
+  // An `exit` or an error leaves the frames of the functions it ended. Drops all above the given
+  // sizes, and goes back to the program that ran below them.
+  void drop_calls( size_t control_stack_size, size_t upper_locals_size );
+  // Interrupts the running call to make another one, which starts in the own program.
+  void save_call( BackupStruct& backup );
+  void restore_call( BackupStruct& backup );
   void show_context( unsigned atPC );
   void show_context( std::string& os, unsigned atPC );
 

@@ -1,5 +1,13 @@
 -- POL100.3.0 --
 12-29-2026 AsYlum:
+    Fixed: a script from LoadExportedScript() answered "Executor is still running" for good after up
+           to 100 calls that ended with exit. A system hook or method script failed a call from time
+           to time for the same reason.
+    Fixed: a function of a system hook or method script returned too early if a hook or method of
+           the same script that it had triggered ended with exit.
+    Fixed: a method script did not find its own methods while it was calling a function reference
+           from another script, and after such a function had ended with exit.
+12-29-2026 AsYlum:
     Fixed: when a player lost connection with a script gump open, the script was only told after the
            logout delay. SendDialogGump() blocked until then, and the event of DisplayDialogGump()
            came late.

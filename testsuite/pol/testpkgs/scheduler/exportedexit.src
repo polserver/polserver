@@ -1,0 +1,23 @@
+use os;
+
+// Exported functions that end with exit while other functions are still waiting for them.
+program exportedexit()
+  return 1;
+endprogram
+
+function leave()
+  exit;
+endfunction
+
+exported function leaves()
+  leave();
+  return "not reached";
+endfunction
+
+exported function runs( callback )
+  return callback();
+endfunction
+
+exported function answers()
+  return "answer";
+endfunction

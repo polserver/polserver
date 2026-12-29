@@ -3112,28 +3112,12 @@ void Executor::jump( int target_PC, BContinuation* continuation, BFunctionRef* f
         "Script {} exceeded maximum call depth\n"
         "Return path PCs: ",
         scriptname() );
-    // Draining the stack discards the pending external calls with it, so the context each of
-    // them saved has to be put back by hand. Frames pop innermost first, so the last one seen
-    // holds the program this executor started out in. PC still holds the jump target, which
-    // indexes the function reference's program, so it goes back to the outermost frame's too.
-    std::optional<ReturnContext::External> outermost;
-    const unsigned int outermost_PC = ControlStack.front().PC;
-    while ( !ControlStack.empty() )
-    {
-      rc = ControlStack.back();
-      ControlStack.pop_back();
-      if ( rc.ExternalContext.has_value() )
-        outermost = std::move( rc.ExternalContext );
-      fmt::format_to( std::back_inserter( tmp ), "{} ", rc.PC );
-    }
-    if ( outermost.has_value() )
-    {
-      prog_ = std::move( outermost->Program );
-      nLines = static_cast<unsigned int>( prog_->instr.size() );
-      execmodules = std::move( outermost->Modules );
-      Globals2 = std::move( outermost->Globals );
-    }
-    PC = outermost_PC;
+    for ( const auto& frame : ControlStack | std::views::reverse )
+      fmt::format_to( std::back_inserter( tmp ), "{} ", frame.PC );
+    // PC holds the jump target, which indexes the function reference's program, so it goes back
+    // to the outermost frame's together with the program.
+    PC = ControlStack.front().PC;
+    drop_calls( 0, 0 );
     POLLOGLN( tmp );
     seterror( true );
   }
@@ -4183,6 +4167,100 @@ void Executor::reinitExec()
   {
     seterror( true );
   }
+}
+
+void Executor::set_context( ReturnContext::External context )
+{
+  prog_ = std::move( context.Program );
+  nLines = static_cast<unsigned int>( prog_->instr.size() );
+  execmodules = std::move( context.Modules );
+  Globals2 = std::move( context.Globals );
+}
+
+// Null while the own program is loaded.
+const ReturnContext::External* Executor::own_context() const
+{
+  // Each external call saves what it replaces, so the outermost one has the own program.
+  for ( const auto& frame : ControlStack )
+  {
+    if ( frame.ExternalContext.has_value() )
+      return &*frame.ExternalContext;
+  }
+  return nullptr;
+}
+
+const EScriptProgram* Executor::own_prog() const
+{
+  const auto* own = own_context();
+  return own != nullptr ? own->Program.get() : prog_.get();
+}
+
+void Executor::drop_calls( size_t control_stack_size, size_t upper_locals_size )
+{
+  std::optional<ReturnContext::External> outermost;
+  while ( ControlStack.size() > control_stack_size )
+  {
+    if ( ControlStack.back().ExternalContext.has_value() )
+      outermost = std::move( ControlStack.back().ExternalContext );
+    ControlStack.pop_back();
+  }
+  if ( outermost.has_value() )
+    set_context( std::move( *outermost ) );
+
+  while ( upperLocals2.size() > upper_locals_size )
+  {
+    delete upperLocals2.back();
+    upperLocals2.pop_back();
+  }
+}
+
+void Executor::save_call( BackupStruct& backup )
+{
+  // Only an ordinary end resets PC, so done and error tell a running call from an ended one.
+  if ( PC == 0 || done || error_ )
+  {
+    backup.PC = 0;
+    drop_calls( 0, 0 );
+    return;
+  }
+
+  backup.PC = PC;
+  backup.ValueStack = std::move( ValueStack );
+  backup.ControlStackSize = ControlStack.size();
+  backup.UpperLocalsSize = upperLocals2.size();
+  if ( Locals2 != nullptr && !Locals2->empty() )
+  {
+    backup.Locals.reset( Locals2 );
+    Locals2 = new BObjectRefVec;
+  }
+  if ( const auto* own = own_context() )
+  {
+    backup.ExternalContext.emplace( prog_, std::move( execmodules ), Globals2 );
+    set_context( *own );
+  }
+}
+
+void Executor::restore_call( BackupStruct& backup )
+{
+  if ( backup.PC == 0 )
+    return;
+
+  // Reaching the maximum call depth drops every frame, also those of the interrupted call. It has
+  // nowhere to return to then, and stays in the own program for the next call.
+  const bool intact = ControlStack.size() >= backup.ControlStackSize;
+
+  drop_calls( backup.ControlStackSize, backup.UpperLocalsSize );
+  if ( intact && backup.ExternalContext.has_value() )
+    set_context( std::move( *backup.ExternalContext ) );
+  initForFnCall( backup.PC );
+  ValueStack = std::move( backup.ValueStack );
+  if ( backup.Locals != nullptr )
+  {
+    delete Locals2;
+    Locals2 = backup.Locals.release();
+  }
+  if ( !intact )
+    seterror( true );
 }
 
 void Executor::initForFnCall( unsigned in_PC )
