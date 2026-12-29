@@ -10,6 +10,7 @@
 #include <exception>
 #include <stddef.h>
 #include <string>
+#include <utility>
 
 #include "bscript/bboolean.h"
 #include "bscript/berror.h"
@@ -105,7 +106,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImp* p1, BObjectImp
     bool istrue = expect_bool();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return istrue;
   }
@@ -133,7 +134,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImp* p1, BObjectImp
     bool istrue = expect_bool();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return istrue;
   }
@@ -160,7 +161,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImp* p1 )
     bool istrue = expect_bool();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return istrue;
   }
@@ -186,7 +187,7 @@ bool ExportScript::call( unsigned PC, BObjectImp* p0 )
     bool istrue = expect_bool();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return istrue;
   }
@@ -213,7 +214,7 @@ std::string ExportScript::call_string( unsigned PC, BObjectImp* p0, BObjectImp* 
     std::string ret = expect_string();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return ret;
   }
@@ -241,7 +242,7 @@ std::string ExportScript::call_string( unsigned PC, BObjectImp* p0, BObjectImp* 
     std::string ret = expect_string();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return ret;
   }
@@ -267,7 +268,7 @@ int ExportScript::call_long( unsigned PC, BObjectImp* p0 )
     int ret = expect_int();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return ret;
   }
@@ -297,7 +298,7 @@ int ExportScript::call_long( unsigned PC, BObjectImp* p0, BObjectImp* p1, BObjec
     int ret = expect_int();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return ret;
   }
@@ -324,7 +325,7 @@ int ExportScript::call_long( unsigned PC, BObjectImp* p0, BObjectImp* p1 )
     int ret = expect_int();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return ret;
   }
@@ -354,7 +355,7 @@ BObjectImp* ExportScript::call( unsigned PC, BObjectImp* p0, std::vector<BObject
     BObjectImp* ret = expect_imp();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return ret;
   }
@@ -381,7 +382,7 @@ BObject ExportScript::call( unsigned PC, BObjectImp* p0, BObjectImpRefVec& pmore
     BObjectImp* ret = expect_imp();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return BObject( ret );
   }
@@ -407,7 +408,7 @@ BObject ExportScript::call_object( unsigned PC, BObjectImp* p0 )
     BObjectImp* ret = expect_imp();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return BObject( ret );
   }
@@ -434,7 +435,7 @@ BObject ExportScript::call_object( unsigned PC, BObjectImp* p0, BObjectImp* p1 )
     BObjectImp* ret = expect_imp();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return BObject( ret );
   }
@@ -461,7 +462,7 @@ BObject ExportScript::call_object( unsigned PC, BObjectImp* p0, BObjectImp* p1, 
     BObjectImp* ret = expect_imp();
 
     // delete current state and reenable backup
-    uoexec.restore_call( backup );
+    uoexec.restore_call( std::move( backup ) );
 
     return BObject( ret );
   }

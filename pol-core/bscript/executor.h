@@ -555,7 +555,7 @@ public:
   void drop_calls( size_t control_stack_size, size_t upper_locals_size );
   // Interrupts the running call to make another one, which starts in the own program.
   BackupStruct save_call();
-  void restore_call( BackupStruct& backup );
+  void restore_call( BackupStruct&& backup );
   void show_context( unsigned atPC );
   void show_context( std::string& os, unsigned atPC );
 

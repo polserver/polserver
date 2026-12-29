@@ -4242,7 +4242,7 @@ BackupStruct Executor::save_call()
   return backup;
 }
 
-void Executor::restore_call( BackupStruct& backup )
+void Executor::restore_call( BackupStruct&& backup )
 {
   if ( backup.PC == 0 )
     return;
