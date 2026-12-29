@@ -74,33 +74,6 @@ namespace Pol::Bscript
 {
 namespace
 {
-// Every call of a script function needs a list for its locals. Lists of finished calls are kept,
-// because allocating and growing a new one costs more than a short function. There is no lock:
-// like the allocators of BObject and BLong, this is only used while the world lock is held.
-constexpr size_t MAX_SPARE_LOCALS = 64;
-constexpr size_t MAX_SPARE_CAPACITY = 64;
-std::vector<std::unique_ptr<BObjectRefVec>> spare_locals;
-
-BObjectRefVec* take_locals()
-{
-  if ( spare_locals.empty() )
-    return new BObjectRefVec;
-  auto* locals = spare_locals.back().release();
-  spare_locals.pop_back();
-  return locals;
-}
-
-void recycle_locals( BObjectRefVec* locals )
-{
-  std::unique_ptr<BObjectRefVec> owned( locals );
-  owned->clear();
-  if ( owned->capacity() <= MAX_SPARE_CAPACITY && spare_locals.size() < MAX_SPARE_LOCALS )
-    spare_locals.push_back( std::move( owned ) );
-}
-}  // namespace
-
-namespace
-{
 // Script-controlled recursion is unbounded, so this block is capped tighter than
 // the native one.
 constexpr size_t MAX_REPORTED_ESCRIPT_FRAMES = 30;
@@ -244,6 +217,33 @@ bool ExecutorDebugEnvironment::on_instruction( Executor& ex )
 
 extern int executor_count;
 Clib::SpinLock Executor::_executor_lock;
+std::vector<std::unique_ptr<BObjectRefVec>> Executor::spare_locals;
+
+BObjectRefVec* Executor::take_locals()
+{
+  if ( spare_locals.empty() )
+    return new BObjectRefVec;
+  auto* locals = spare_locals.back().release();
+  spare_locals.pop_back();
+  return locals;
+}
+
+void Executor::recycle_locals( BObjectRefVec* locals )
+{
+  std::unique_ptr<BObjectRefVec> owned( locals );
+  owned->clear();
+  if ( owned->capacity() <= MAX_SPARE_CAPACITY && spare_locals.size() < MAX_SPARE_LOCALS )
+    spare_locals.push_back( std::move( owned ) );
+}
+
+size_t Executor::spare_locals_size()
+{
+  size_t size = Clib::memsize( spare_locals );
+  for ( const auto& locals : spare_locals )
+    size += Clib::memsize( *locals );
+  return size;
+}
+
 Executor::Executor()
     : done( 0 ),
       error_( false ),
