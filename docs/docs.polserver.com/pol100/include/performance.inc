@@ -9,7 +9,7 @@
 <ul class="guide-toc">
   <li><a href="#runaway">Runaway scripts</a></li>
   <li><a href="#polcore">PolCore()</a></li>
-  <li><a href="#benchmark">Did my optimization work?</a></li>
+  <li><a href="#benchmark">Comparing versions of a function: Run_Benchmark()</a></li>
   <li><a href="#scriptopts">Runtime script options</a></li>
   <li><a href="#examples">Example code</a>
     <ul>
@@ -360,24 +360,24 @@ PolCore().log_script_variables( "scripts/ai/spellkillpcs.ecl" );
 
 </p>
 
-<h2 id="benchmark">Did my optimization work?</h2>
+<h2 id="benchmark">Comparing versions of a function: Run_Benchmark()</h2>
 <p>
-	Subtracting two values of <code>ReadMillisecondClock()</code> does not answer that. The clock moves in steps of 10 ms, and your script takes turns with all the others, so the difference also contains whatever they did in between.<br /><br />
+	You rewrote a function and want to know if it got faster. Two values of <code>ReadMillisecondClock()</code> can not tell you. That clock moves in steps of 10 ms, and your script takes turns with all the others, so the difference also contains whatever they did in between.<br /><br />
 
-	<code>Run_Benchmark()</code> from os.em runs the versions you give it many times, in turn, and only counts the time your own script was running:<br />
+	<code>Run_Benchmark()</code> from os.em calls each version many times, in turn, and only counts the time your own script was running. Give it a struct with one function reference for each version. You choose the member names, and they show up in the report:<br />
 </p>
 <div class="doc-guide-pre">
 <pre>
 use os;
 
-function sum_old( list )
+function sum_old( byref list )
 	return list.reduce( @( sum, value ) { return sum + value; } );
 endfunction
 
-function sum_new( list )
+function sum_new( byref list )
 	var sum := 0;
 	for i := 1 to list.size()
-		sum := sum + list[i];
+		sum += list[i];
 	endfor
 	return sum;
 endfunction
@@ -396,21 +396,80 @@ program sumbench()
 endprogram
 </pre></div>
 <p>
+	Each version is called 1000 times here. The default is 100. Before that come 10 warmup calls that are not measured, and the <code>warmup</code> option changes their number.<br />
+	Note the <code>byref</code>. Without it every call copies the array, and the time for the copy is counted too.<br /><br />
+
 	The report looks like this. Your numbers depend on the machine:<br />
 </p>
 <div class="doc-guide-pre">
 <pre>
       median us    min us    avg us    clock us  instructions  errors
-new        72.0      66.5      73.4        79.1          3517       0  fastest
-old       343.4     332.2     356.1       361.4          3004       0  4.77x slower
+new        44.4      42.7      44.8        47.3          3517       0  fastest
+old       319.8     311.1     323.7       326.5          3004       0  7.20x slower
 </pre></div>
+<ul>
+	<li><b>median us</b> is the number to compare. A single slow run does not move it. If the difference may just be noise, the report says "about the same".</li>
+	<li><b>clock us</b> is the time that really passed per run. If it is much higher than the average, the version was sleeping or waiting, for example for a SQL query, or other scripts were busy.</li>
+	<li><b>instructions</b> alone do not tell you which version is faster. The faster one runs more of them here. A call like <code>ListMobilesNearLocation()</code> is a single instruction, no matter how long it takes.</li>
+	<li><b>errors</b> counts the runs that returned an error. A version that fails early looks fast.</li>
+</ul>
 <p>
-	Go by the median, a single slow run does not move it. A difference that may just be noise is reported as "about the same". Check the errors column too: a version that fails right away is always the fastest.<br />
-	The clock column is the time that really passed per run. If it is much higher than the average, the version was sleeping or waiting, for example for a SQL query, or other scripts were busy.<br />
-	If the versions do not return the same, a note below the table says so. Make sure that the faster one is still correct.<br />
-	The number of instructions alone is not enough to compare two versions. The faster one runs more of them here, and a call like <code>ListMobilesNearLocation()</code> is one instruction, no matter how long it takes.<br /><br />
+	If the versions return different values, a note below the table says so. Make sure that the faster one is still correct.<br />
+	Everything in the report is also in the returned struct, for example <code>res.fastest</code> and <code>res.versions.new.median_us</code>.
+</p>
 
-	To time one spot in a script that is doing its normal work, read <code>run_time_us</code> before and after it. It counts microseconds, and leaves out other scripts and sleeping:<br />
+<h3>Preparing and cleaning up each run</h3>
+<p>
+	Some functions change what they work on: they sort an array, or set properties on an item. The next run would then start with different data. Use <code>setup</code> to prepare fresh data before every run, and <code>cleanup</code> to remove it afterwards. Neither is measured. What <code>setup</code> returns is passed to the version and to <code>cleanup</code>. If one of the two returns an error, the benchmark stops with that error:<br />
+</p>
+<div class="doc-guide-pre">
+<pre>
+use os;
+use uo;
+
+function store_each( item )
+	for i := 1 to 20
+		SetObjProperty( item, $"kills{i}", i );
+	endfor
+endfunction
+
+function store_array( item )
+	var kills := array{};
+	for i := 1 to 20
+		kills.append( i );
+	endfor
+	SetObjProperty( item, "kills", kills );
+endfunction
+
+program storebench()
+	var res := Run_Benchmark( struct{ each := @store_each, one_array := @store_array }, struct{
+		setup := @() { return CreateItemAtLocation( 100, 100, 0, 0x0EED ); },
+		cleanup := @( item ) { DestroyItem( item ); }
+	} );
+	Print( res.report );
+endprogram
+</pre></div>
+<div class="doc-guide-pre">
+<pre>
+            median us    min us    avg us    clock us  instructions  errors
+one_array         4.3       4.1       4.6         4.7           116       0  fastest
+each             10.9      10.4      11.3        11.5           167       0  2.53x slower
+</pre></div>
+
+<h3>Before you start one</h3>
+<ul>
+	<li>Run it on a test shard if you can. The functions really are called, so everything they change in the world happens once for every run, warmup included.</li>
+	<li>It does not work in a script that runs to completion, such as a system hook. Use a text command or a script started with <code>Start_Script()</code>.</li>
+	<li>The script runs at priority 255 until the benchmark is done, so other scripts get slower meanwhile.</li>
+	<li>If a parameter is wrong, it returns an error and calls nothing. Print the result if there is no report.</li>
+</ul>
+<p>
+	The os.em documentation of <code>Run_Benchmark()</code> lists all options and members of the result.
+</p>
+
+<h3>Timing one spot in a running script</h3>
+<p>
+	To time a piece of a script that is doing its normal work, read <code>run_time_us</code> before and after it. It counts microseconds, and leaves out other scripts and sleeping:<br />
 </p>
 <div class="doc-guide-pre">
 <pre>
@@ -420,7 +479,7 @@ UpdateRegions();
 SysLog( $"UpdateRegions took {me.run_time_us - start}us" );
 </pre></div>
 <p>
-	Neither of them counts the time a script waits for a SQL query, <code>HTTPRequest()</code> or <code>Run_Script()</code>. <code>Run_Benchmark()</code> shows it in the clock column.
+	Like the median of <code>Run_Benchmark()</code>, it does not contain the time a script waits for a SQL query, <code>HTTPRequest()</code> or <code>Run_Script()</code>.
 </p>
 
 <h2 id="scriptopts">Runtime script options</h2>
