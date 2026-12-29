@@ -231,9 +231,11 @@ BObjectRefVec* Executor::take_locals()
 void Executor::recycle_locals( BObjectRefVec* locals )
 {
   std::unique_ptr<BObjectRefVec> owned( locals );
-  owned->clear();
   if ( owned->capacity() <= MAX_SPARE_CAPACITY && spare_locals.size() < MAX_SPARE_LOCALS )
+  {
+    owned->clear();
     spare_locals.push_back( std::move( owned ) );
+  }
 }
 
 size_t Executor::spare_locals_size()
