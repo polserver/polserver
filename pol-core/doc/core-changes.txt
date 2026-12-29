@@ -1,5 +1,9 @@
 -- POL100.3.0 --
 12-29-2026 AsYlum:
+    Fixed: when a player lost connection with a script gump open, the script was only told after the
+           logout delay. SendDialogGump() blocked until then, and the event of DisplayDialogGump()
+           came late.
+12-29-2026 AsYlum:
  Improved: calling a script function is up to a third faster. Array methods that call a function for
            each element, such as reduce() and filter(), are faster too.
 12-29-2026 AsYlum:
