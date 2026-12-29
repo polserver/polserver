@@ -33,6 +33,7 @@ BFunctionRef* BContinuation::func()
 BObjectRefVec BContinuation::take_args()
 {
   BObjectRefVec empty = std::move( args );
+  args.clear();
   empty.clear();
   return empty;
 }
