@@ -1,7 +1,12 @@
+// A gump ends when its client loses the character, and the script that opened it is told then.
+//
 // A player who logs in again while the old connection is still attached takes the character over
-// from the old client. A gump that client had open has to end at the takeover, while the old
-// client still has its character: the gump event names the character as its source, and a script
-// that ends finds its gumps only through the character's current client.
+// from the old client. The gump has to end at the takeover, while the old client still has its
+// character: the gump event names the character as its source, and a script that ends finds its
+// gumps only through the character's current client.
+//
+// A player who drops leaves the character in the world for the logout delay. The gump has to end at
+// the drop, not after the delay: until then the script that waits for it is stuck.
 
 use os;
 use uo;
@@ -152,10 +157,67 @@ exported function reconnect_ends_blocking_gump( resmgr )
   return 1;
 endfunction
 
-// During the logout delay the old client outlives its connection. The script that opened the gump
-// dies after the takeover, and the old client is deleted after that: it must not reach for the
-// script any more.
-exported function reconnect_then_script_dies( resmgr )
+// Drops the client with its gump open and a logout delay to wait out. Returns the event that ended
+// the gump, which has to arrive before the delay is over.
+function drop_client( id, is_gump_end, byref deadline )
+  // the delay counts from the client's last packet, which the sync puts after this clock reading
+  deadline := ReadMillisecondClock() + LOGOFF_DELAY * 1000;
+  var res := client_sync( clientcon, id );
+  if ( !res )
+    return res;
+  endif
+  SetObjProperty( chr, "#LogoffDelay", LOGOFF_DELAY );
+  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( 1 );
+    if ( !ev || !is_gump_end( ev ) )
+      continue;
+    endif
+    if ( ReadMillisecondClock() >= deadline )
+      break;
+    endif
+    if ( chr.connected || !chr.logged_in )
+      return ret_error( "the character is not waiting out its logout delay" );
+    endif
+    return ev;
+  endwhile
+  return ret_error( "the script was not told its gump ended before the logout delay was over" );
+endfunction
+
+exported function drop_ends_event_gump( unused resmgr )
+  var id := log_in();
+  if ( !id )
+    return id;
+  endif
+  Clear_Event_Queue();
+  var res := DisplayDialogGump( chr, { "no_close" }, { "held" }, gumpid := GUMP_ID );
+  if ( !res || !waitForClient( id, { EVT_GUMP } ) )
+    log_out( id );
+    return ret_error( $"the gump never opened: {res}" );
+  endif
+
+  var deadline;
+  var ev := drop_client( id, @( ev ) {
+    return ev.type == SYSEVENT_GUMP_RESPONSE;
+  }, deadline );
+  EraseObjProperty( chr, "#LogoffDelay" );
+  var off := log_out( id );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.source.serial != chr.serial )
+    return ret_error( $"wrong gump event source: {ev}" );
+  endif
+  if ( ev.response != 0 )
+    return ret_error( $"wrong gump event response: {ev}" );
+  endif
+  return off;
+endfunction
+
+// The old client outlives its connection by the logout delay, and the script that opened the gump
+// ends before that. The old client is deleted after a login has taken the character over: it must
+// not reach for the script any more.
+exported function drop_ends_blocking_gump( resmgr )
   var id := log_in();
   if ( !id )
     return id;
@@ -168,16 +230,17 @@ exported function reconnect_then_script_dies( resmgr )
     return ret_error( $"the gump never opened: {waiter}" );
   endif
 
-  // the delay counts from the client's last packet, which the sync puts after this clock reading
-  var start := ReadMillisecondClock();
-  var res := client_sync( clientcon, id );
-  if ( !res )
-    log_out( id );
-    return res;
+  var deadline;
+  var res := drop_client( id, @( ev ) {
+    return ev.?closed;
+  }, deadline );
+  if ( res )
+    if ( res.closed != 0 )
+      res := ret_error( $"wrong gump response: {res}" );
+    else
+      res := take_over_after_drop( deadline );
+    endif
   endif
-  SetObjProperty( chr, "#LogoffDelay", LOGOFF_DELAY );
-  clientcon.sendevent( struct{ todo := "disconnect", id := id } );
-  res := die_after_takeover( waiter, start );
   EraseObjProperty( chr, "#LogoffDelay" );
   var off := log_out( next_id - 1 );
   if ( res && !off )
@@ -186,15 +249,7 @@ exported function reconnect_then_script_dies( resmgr )
   return res;
 endfunction
 
-function die_after_takeover( waiter, start )
-  var deadline := start + LOGOFF_DELAY * 1000;
-  while ( chr.connected && ReadMillisecondClock() < deadline )
-    sleepms( 50 );
-  endwhile
-  if ( chr.connected || !chr.logged_in )
-    return ret_error( "the character is not waiting out its logout delay" );
-  endif
-
+function take_over_after_drop( deadline )
   var id := log_in();
   if ( !id )
     return id;
@@ -202,7 +257,6 @@ function die_after_takeover( waiter, start )
   if ( ReadMillisecondClock() >= deadline )
     return ret_error( "the login took longer than the logout delay, so nothing was taken over" );
   endif
-  waiter.kill();
 
   // the old client is deleted once the delay is over
   sleepms( deadline - ReadMillisecondClock() + 3000 );

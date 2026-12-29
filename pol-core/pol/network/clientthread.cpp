@@ -822,6 +822,8 @@ int Client::on_close()
   {
     chr->disconnect_cleanup();
     gd->clear();
+    // PreDelete closes them too, but it only runs once the logoff delay is over.
+    close_gumps();
     chr->connected( false );
   }
 
