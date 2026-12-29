@@ -4209,7 +4209,7 @@ void Executor::drop_calls( size_t control_stack_size, size_t upper_locals_size )
 
   while ( upperLocals2.size() > upper_locals_size )
   {
-    delete upperLocals2.back();
+    recycle_locals( upperLocals2.back() );
     upperLocals2.pop_back();
   }
 }
@@ -4231,7 +4231,7 @@ void Executor::save_call( BackupStruct& backup )
   if ( Locals2 != nullptr && !Locals2->empty() )
   {
     backup.Locals.reset( Locals2 );
-    Locals2 = new BObjectRefVec;
+    Locals2 = take_locals();
   }
   if ( const auto* own = own_context() )
   {
@@ -4256,7 +4256,7 @@ void Executor::restore_call( BackupStruct& backup )
   ValueStack = std::move( backup.ValueStack );
   if ( backup.Locals != nullptr )
   {
-    delete Locals2;
+    recycle_locals( Locals2 );
     Locals2 = backup.Locals.release();
   }
   if ( !intact )
