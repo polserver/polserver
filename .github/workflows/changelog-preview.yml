@@ -2,7 +2,7 @@ name: Changelog preview
 
 on:
   pull_request_target:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, synchronize]
     branches: [master]
   issue_comment:
     types: [created, edited, deleted]
@@ -39,6 +39,12 @@ jobs:
           comments="$RUNNER_TEMP/comments.json"
           reply="$RUNNER_TEMP/reply.md"
           gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" > "$comments"
+          base=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          by_hand=false
+          if grep -qxF pol-core/doc/core-changes.txt <<< "$files"; then
+            by_hand=true
+          fi
           rc=0
           error=$(python3 doctools/addchangelog.py "$REPO" "$comments" "$(date +%m-%d-%Y)" 2>&1) || rc=$?
           if [ $rc -gt 2 ]; then
@@ -48,7 +54,15 @@ jobs:
 
           {
             echo "$MARKER"
-            if [ $rc -eq 0 ]; then
+            if [ "$base" != master ]; then
+              echo "⚠️ No changelog entry will be created: this PR does not target \`master\`."
+            elif [ $rc -eq 2 ] && $by_hand; then
+              echo "✅ This PR edits \`core-changes.txt\` itself, so it needs no CHANGELOG comment."
+            elif [ $rc -eq 0 ]; then
+              if $by_hand; then
+                echo "⚠️ This PR also edits \`core-changes.txt\` itself. Use only one of the two ways, or the entry is added twice."
+                echo
+              fi
               echo "✅ Will be added to \`core-changes.txt\` on merge, with the merge date:"
               echo "~~~~"
               git diff -U0 | sed -n '/^+++/d; s/^+//p'
@@ -69,7 +83,7 @@ jobs:
               echo "Fixed: the text is wrapped automatically"
               echo "Added: the tags are Added, Changed, Fixed, Removed, Note and Improved"
               echo "~~~~"
-              echo "Code keeps its line breaks in a \`\`\` block, or when indented deeper than the text."
+              echo "Code keeps its line breaks in a \`\`\` block, or when indented deeper than its tag."
             fi
           } > "$reply"
 

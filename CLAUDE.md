@@ -116,8 +116,10 @@ Changed: a changed thing, on one line however long it is
 
 - The first line is `CHANGELOG <author>`. The author is mandatory.
 - Each entry starts with one of the tags listed below. The date, tag alignment and wrapping are added automatically.
-- Code keeps its line breaks in a fenced block, or when it is indented deeper than the text. A code line must not start with `word: `.
+- Code keeps its line breaks in a fenced block, or when it is indented deeper than its tag.
+- Apart from the tags, no line may start with `word: `, in text or in code. The docs generator would read it as a tag.
 - `changelog-preview.yml` replies on the PR with the resulting entry, or with what is wrong. Edit the comment to correct it. If there are several, the latest one by a user with write access counts.
+- For an entry forgotten at the merge, post the comment and re-run the PR's `Changelog` workflow run.
 - Put the proposed entry at the end of the PR description, under a `Changelog` heading, as a code block in this format. The workflows don't read the description: a user with write access reviews the entry and posts it as the comment.
 
 ### Writing a changelog entry

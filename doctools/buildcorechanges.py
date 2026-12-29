@@ -6,6 +6,7 @@ This script builds corechanges.xml from core-changes.txt
 
 import os
 import re
+import sys
 import datetime
 import xml.etree.ElementTree as ET
 import xml.dom.minidom
@@ -208,7 +209,7 @@ class Main:
             changes = CoreChanges(os.path.join(mydir,'..','pol-core','doc','core-changes.txt'))
         except LineParseError as e:
             print('ERROR parsing line {}: {}\nLine: "{}"'.format(e.linenum, e, e.line))
-            return
+            sys.exit(1)
 
         # Now generate the output XML
         root = ET.Element('ESCRIPT')

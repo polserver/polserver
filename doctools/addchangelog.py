@@ -60,7 +60,7 @@ def indent_of(line):
 
 
 def parse(comment):
-    ''' Returns the author and a list of [tag, first line, [(line, is fenced), ...]] '''
+    ''' Returns the author and a list of [tag, first line, [(line, is code), ...]] '''
     lines = comment.strip().expandtabs(4).splitlines()
     m = re.match(r'^CHANGELOG\s+([^:]+?)\s*:?\s*$', lines[0])
     if not m:
@@ -69,16 +69,25 @@ def parse(comment):
 
     entries = []
     fenced = False
+    tag_indent = 0
+    text_columns = ()
     for line in map(str.rstrip, lines[1:]):
         if line.lstrip().startswith('```'):
             # a fence before the first entry wraps the whole comment
             fenced = not fenced and bool(entries)
             continue
+        indent = indent_of(line)
         m = re.match(r'^\s*(\w+)\s*:\s+(.+)$', line)
-        if m and m.group(1) in TAGS and indent_of(line) < len(INDENT) and not fenced:
+        if m and m.group(1) in TAGS and indent < len(INDENT) and not fenced:
             entries.append([m.group(1), m.group(2), []])
+            tag_indent = indent
+            text_columns = (m.start(2), len(INDENT))
+        elif not fenced and re.match(r'([-*_][-*_ ]*)?[A-Za-z]+[*_ ]*:(?!:|//)', line):
+            sys.exit('Not a valid tag, expected one of {}: {}'.format(', '.join(TAGS), line))
         elif entries:
-            entries[-1][2].append((line, fenced))
+            # code is fenced, or indented deeper than the tag without lining up with the text
+            is_code = fenced or (indent > tag_indent and indent not in text_columns)
+            entries[-1][2].append((line, is_code))
         elif line:
             sys.exit('Expected one of {}: {}'.format(', '.join(TAGS), line.strip()))
     if not entries:
@@ -88,16 +97,12 @@ def parse(comment):
 
 def split_blocks(first, lines):
     ''' Splits an entry into [kind, lines] blocks of kind 'text', 'code' or 'blank' '''
-    # code is fenced, or indented deeper than the text around it
-    margin = min([len(INDENT)] + [indent_of(l) for l, fenced in lines if l and not fenced])
     blocks = [['text', [first]]]
-    for line, fenced in lines:
+    for line, is_code in lines:
         if not line:
             kind = 'blank'
-        elif fenced or indent_of(line) > margin:
-            kind = 'code'
         else:
-            kind = 'text'
+            kind = 'code' if is_code else 'text'
         if blocks[-1][0] != kind:
             blocks.append([kind, []])
         blocks[-1][1].append(line)
@@ -135,7 +140,8 @@ def format_entry(tag, first, lines):
             for line in block:
                 line = INDENT + line[code_indent:]
                 if looks_like_tag(line):
-                    sys.exit('A code line cannot start with "word: ": ' + line.strip())
+                    sys.exit('Only a tag can be followed by a colon at the start of a line: '
+                             + line.strip())
                 out.append(line)
     return out
 
