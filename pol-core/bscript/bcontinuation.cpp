@@ -30,6 +30,14 @@ BFunctionRef* BContinuation::func()
   return funcref_->impptr<BFunctionRef>();
 }
 
+BObjectRefVec BContinuation::take_args()
+{
+  BObjectRefVec empty;
+  empty.swap( args );
+  empty.clear();
+  return empty;
+}
+
 BObjectImp* BContinuation::copy() const
 {
   return nullptr;

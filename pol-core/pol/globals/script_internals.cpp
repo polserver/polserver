@@ -71,7 +71,7 @@ ScriptScheduler::Memory ScriptScheduler::estimateSize( bool verbose ) const
 
   usage.script_size = sizeof( int )            /*priority_divide*/
                       + sizeof( unsigned int ) /*next_pid*/
-                      + Clib::memsize( pidlist );
+                      + Clib::memsize( pidlist ) + Bscript::Executor::spare_locals_size();
   // memsize() of a map keyed by string already counts each key's capacity.
   usage.scriptstorage_size = Clib::memsize( scrstore );
   for ( const auto& script : scrstore )
@@ -163,8 +163,8 @@ ScriptScheduler::Memory ScriptScheduler::estimateSize( bool verbose ) const
   if ( verbose )
   {
     // The lines above add up to neither total, so state both rather than leaving a reader
-    // to sum the report and wonder. script_size also covers the queues themselves and the
-    // pid list; the cached-program store is not itemized at all.
+    // to sum the report and wonder. script_size also covers the queues themselves, the pid
+    // list and the spare lists for locals; the cached-program store is not itemized at all.
     fmt::format_to( std::back_inserter( verbose_w ),
                     "{} script{}, {} bytes; {} cached program{}, {} bytes\n", usage.script_count,
                     usage.script_count == 1 ? "" : "s", usage.script_size,

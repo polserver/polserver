@@ -156,6 +156,8 @@ class Executor
 public:
   static Clib::SpinLock _executor_lock;
   virtual size_t sizeEstimate() const;
+  // Memory of the lists kept for the locals of later calls. No executor counts them as its own.
+  static size_t spare_locals_size();
 
   friend void Core::list_script( Core::UOExecutor* uoexec );
   int done;
@@ -560,6 +562,15 @@ private:
   bool has_local( size_t index ) const;
   bool has_global( size_t index ) const;
   void report_variable_out_of_range( const char* kind );
+
+  // Every call of a script function needs a list for its locals. Lists of finished calls are kept,
+  // because allocating and growing a new one costs more than a short function. There is no lock:
+  // like the allocators of BObject and BLong, this is only used while the world lock is held.
+  static constexpr size_t MAX_SPARE_LOCALS = 64;
+  static constexpr size_t MAX_SPARE_CAPACITY = 64;
+  static std::vector<std::unique_ptr<BObjectRefVec>> spare_locals;
+  static BObjectRefVec* take_locals();
+  static void recycle_locals( BObjectRefVec* locals );
 
   ref_ptr<EScriptProgram> prog_;
   bool prog_ok_;

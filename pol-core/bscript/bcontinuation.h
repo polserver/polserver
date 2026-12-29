@@ -27,6 +27,8 @@ public:
 
   BObjectImp* continueWith( Executor& exec, BObjectRef result );
   BFunctionRef* func();
+  // An empty list for the arguments of the next call. It has the memory of the previous one.
+  BObjectRefVec take_args();
 
   BObjectImp* copy() const override;
   size_t sizeEstimate() const override;

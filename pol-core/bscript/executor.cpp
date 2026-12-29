@@ -50,6 +50,7 @@
 #include "clib/threadhelp.h"
 #include <iterator>
 #include <limits>
+#include <memory>
 #ifdef MEMORYLEAK
 #include "clib/mlog.h"
 #endif
@@ -66,6 +67,7 @@
 #include <ranges>
 #include <string_view>
 #include <typeinfo>
+#include <utility>
 
 
 namespace Pol::Bscript
@@ -215,6 +217,35 @@ bool ExecutorDebugEnvironment::on_instruction( Executor& ex )
 
 extern int executor_count;
 Clib::SpinLock Executor::_executor_lock;
+std::vector<std::unique_ptr<BObjectRefVec>> Executor::spare_locals;
+
+BObjectRefVec* Executor::take_locals()
+{
+  if ( spare_locals.empty() )
+    return new BObjectRefVec;
+  auto* locals = spare_locals.back().release();
+  spare_locals.pop_back();
+  return locals;
+}
+
+void Executor::recycle_locals( BObjectRefVec* locals )
+{
+  std::unique_ptr<BObjectRefVec> owned( locals );
+  if ( owned->capacity() <= MAX_SPARE_CAPACITY && spare_locals.size() < MAX_SPARE_LOCALS )
+  {
+    owned->clear();
+    spare_locals.push_back( std::move( owned ) );
+  }
+}
+
+size_t Executor::spare_locals_size()
+{
+  size_t size = Clib::memsize( spare_locals );
+  for ( const auto& locals : spare_locals )
+    size += Clib::memsize( *locals );
+  return size;
+}
+
 Executor::Executor()
     : done( 0 ),
       error_( false ),
@@ -2961,7 +2992,7 @@ void Executor::ins_makelocal( const Instruction& /*ins*/ )
 {
   if ( Locals2 )
     upperLocals2.push_back( Locals2 );
-  Locals2 = new BObjectRefVec;
+  Locals2 = take_locals();
 }
 
 void Executor::ins_check_mro( const Instruction& ins )
@@ -3299,7 +3330,7 @@ void Executor::ins_gosub( const Instruction& ins )
   ControlStack.push_back( rc );
   if ( Locals2 )
     upperLocals2.push_back( Locals2 );
-  Locals2 = new BObjectRefVec;
+  Locals2 = take_locals();
 
   PC = (unsigned)ins.token.lval;
 }
@@ -3326,10 +3357,7 @@ void Executor::ins_return( const Instruction& /*ins*/ )
   }
 
   if ( Locals2 )
-  {
-    delete Locals2;
-    Locals2 = nullptr;
-  }
+    recycle_locals( std::exchange( Locals2, nullptr ) );
   if ( !upperLocals2.empty() )
   {
     Locals2 = upperLocals2.back();
