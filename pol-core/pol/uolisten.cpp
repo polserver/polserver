@@ -160,14 +160,14 @@ void UoClientListener::run()
     for ( const auto& login_client : login_clients )
     {
       auto* client = login_client->client;
-      if ( client == nullptr || !client->isReallyConnected() )
+      const auto target = client != nullptr ? client->session()->poll_target() : std::nullopt;
+      if ( !target )
       {
         // no socket to wait on; the walk below drops it
         client_slots.push_back( no_slot );
         continue;
       }
-      client_slots.push_back(
-          poller.add( client->session()->csocket, client->session()->have_queued_data() ) );
+      client_slots.push_back( poller.add( target->socket, target->queued_data ) );
     }
 
     // Only bounds how often the timeout bookkeeping below runs: the wait ends
