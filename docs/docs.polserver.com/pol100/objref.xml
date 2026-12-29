@@ -26,7 +26,7 @@
 <header>Class Hierarchy</header>
 <!-- objref.svg will be inserted here -->
 <!-- todo automate updating this? -->
-<datemodified>12/20/2026</datemodified>
+<datemodified>12/29/2026</datemodified>
 </fileheader>
 
 
@@ -238,7 +238,7 @@
 <member mname="attached" type="Script" access="r/o">Script reference for attached script</member>
 <member mname="reportables" type="Array" access="r/o">(reputation system) Array of Structs: { serial, killer, gameclock }, serial = killer's serial, killer = 'offline mobile reference' to the killer, gameclock = game time when the death occurred</member>
 <member mname="clientversion" type="String" access="r/o">UO Client version string</member>
-<member mname="clientinfo" type="Struct" access="r/o">UO Client information struct (check out core-changes.txt for an example) (deprecated, will be removed in next release, use Client instead)</member>
+<member mname="clientinfo" type="Struct" access="r/o">UO Client information struct, see the clientinfo member of <a href="#Client">Client</a> (deprecated, will be removed in next release, use Client instead)</member>
 <member mname="clientver_detail" type="Struct" access="r/o">UO Client version string as Struct of Ints {major;minor;rev;patch} (deprecated, will be removed in next release, use Client instead)</member>
 <member mname="delay_mod" type="Integer" access="r/w">Weapon Delay modifier, milliseconds</member>
 <member mname="createdat" type="Integer" access="r/o">PolClock when character was created</member>
@@ -981,7 +981,11 @@ methods and properties in the Character and they will be removed in a future rel
 <member mname="ip" type="String" access="r/o">IP Address string</member>
 <member mname="port" type="Integer" access="r/o">connected listen port</member>
 <member mname="clientversion" type="String" access="r/o">UO Client version string</member>
-<member mname="clientinfo" type="Struct" access="r/o">UO Client information struct (check out core-changes.txt for an example)</member>
+<member mname="clientinfo" type="Struct" access="r/o">Hardware report of the UO client as a struct. If the client has not sent one, the numbers are 0 and the strings are empty.<br/>
+Integers: unknown1 (2 in a report), instance (unique id of the UO installation), os_major, os_minor, os_revision, cpu_manufacturer, cpu_family, cpu_model, cpu_clockspeed (MHz), cpu_quantity, memory (MB), screen_width, screen_height, screen_depth (bits), directx_major, directx_minor, video_vendor, video_device, video_memory (MB), distribution, clients_running, clients_installed, partial_installed.<br/>
+Strings: video_description, langcode.<br/>
+Array of 64 integers: unknown2.<br/>
+Example: <code>var info := chr.client.clientinfo; SysLog( $"{info.video_description}, {info.video_memory} MB, language {info.langcode}" );</code></member>
 <member mname="clientver_detail" type="Struct" access="r/o">UO Client version string as Struct of Ints {major;minor;rev;patch}</member>
 <member mname="uo_expansion_client" type="Integer" access="r/o">client send expansion info flag</member>
 <member mname="clienttype" type="Integer" access="r/o">clientversion type bitfield</member>
