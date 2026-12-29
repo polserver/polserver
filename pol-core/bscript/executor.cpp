@@ -4184,7 +4184,7 @@ const ReturnContext::External* Executor::own_context() const
   for ( const auto& frame : ControlStack )
   {
     if ( frame.ExternalContext.has_value() )
-      return &*frame.ExternalContext;
+      return &frame.ExternalContext.value();
   }
   return nullptr;
 }
