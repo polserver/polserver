@@ -210,13 +210,13 @@ class ResourceManager()
 
   function DestroyNpcResource( npc )
     dprint( $"cleanup npc {npc.name} 0x{npc.serial:x}" );
-    var x := npc.x, y := npc.y, z := npc.z, serial := npc.serial;
+    var x := npc.x, y := npc.y, z := npc.z, realm := npc.realm, serial := npc.serial;
     var res := npc.kill();
     if ( !res )
       return res;
     endif
 
-    var corpses := ListItemsNearLocationOfType( x, y, z, 0, 0x2006 );
+    var corpses := ListItemsNearLocationOfType( x, y, z, 0, 0x2006, realm );
     foreach corpse in corpses
       if ( serial == corpse.ownerserial )
         return DestroyItem( corpse );
