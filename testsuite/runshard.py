@@ -27,8 +27,11 @@ import sys
 
 
 def log(message):
-    sys.stderr.write(f"      runshard: {message}\n")
-    sys.stderr.flush()
+    try:
+        sys.stderr.write(f"      runshard: {message}\n")
+        sys.stderr.flush()
+    except OSError:
+        pass  # whoever read the output is gone, and the processes still have to be stopped
 
 
 def stop(proc, name):
