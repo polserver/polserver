@@ -173,12 +173,12 @@ function house_start( resmgn )
   house_x := HOUSE_X;
   house_y := HOUSE_Y;
 
-  // A case that failed with its design session still open leaves its house
-  // standing: the resource manager cannot take down a multi that is being
-  // edited. Two houses on the plot then both hold the character up, and
-  // SendHousingTool refuses the new one with "You must be inside the house to
-  // customize it." - which says nothing about the case that really failed. Clear
-  // the plot first so a failure is reported once instead of once per case.
+  // A house whose design session could not be ended is still standing: the
+  // resource manager cannot take down a multi that is being edited. Two
+  // houses on the plot then both hold the character up, and SendHousingTool
+  // refuses the new one with "You must be inside the house to customize it."
+  // - which says nothing about the case that really failed. Clear the plot
+  // first so a failure is reported once instead of once per case.
   foreach leftover in ( ListMultisInBox( HOUSE_X - 8, HOUSE_Y - 8, -100, HOUSE_X + 8, HOUSE_Y + 8,
                                          100 ) )
     if ( leftover.custom && leftover.house_editing )
@@ -192,6 +192,7 @@ function house_start( resmgn )
   if ( !house )
     return ret_error( $"Could not place the house: {house}" );
   endif
+  resmgn.AddCleanup( house, @end_design_session );
   house.setcustom( 1 );
 
   // the tool only opens for a character the house itself is holding up
@@ -201,6 +202,17 @@ function house_start( resmgn )
     return ret_error( "client 0 was not moved into the house" );
   endif
   return 1;
+endfunction
+
+// A house that is being edited cannot be destroyed, so a session left open by a
+// failed case has to end first.
+function end_design_session( multi )
+  if ( !multi.house_editing )
+    return 1;
+  endif
+  var res := multi.cancelediting( char, 1 );
+  drain_events();
+  return res;
 endfunction
 
 // Puts the account expansion back the way the rest of the run expects it.

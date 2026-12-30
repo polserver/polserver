@@ -132,6 +132,7 @@ exported function death_worn_items( resmngr )
   newbie.newbie := 1;
   stuck.movable := 0;
 
+  resmngr.AddCleanup( chr, @undo_death );
   var res := chr.kill();
   if ( !res )
     return ret_error( $"could not kill the character: {res}" );
@@ -169,13 +170,20 @@ exported function death_worn_items( resmngr )
     bad.append( $"the plain item is in 0x{plain.container.serial:x}, not the corpse" );
   endif
 
-  Resurrect( chr, RESURRECT_FORCELOCATION );
-  clear_remains( chr );
-
   if ( bad.size() )
     return ret_error( $"{bad}" );
   endif
   return 1;
+endfunction
+
+function undo_death( chr )
+  if ( chr.dead )
+    var res := Resurrect( chr, RESURRECT_FORCELOCATION );
+    if ( !res )
+      return res;
+    endif
+  endif
+  return clear_remains( chr );
 endfunction
 
 function find_corpse( chr )
