@@ -15,7 +15,6 @@ use polsys;
 
 include "testutil";
 include "communication";
-include "cfgedit";
 include "guildutil";
 include "speech";
 
@@ -219,14 +218,4 @@ function notoriety_of( id, chr, x, y )
     return CInt( ev.notoriety );
   endwhile
   return ret_error( $"client {id} never saw {chr.name} again" );
-endfunction
-
-// set_cfg_key() for servspecopt.cfg. Returns the original contents for
-// restore_ssopt().
-function set_ssopt( key, value )
-  return set_cfg_key( "::config/servspecopt.cfg", key, value );
-endfunction
-
-function restore_ssopt( original )
-  return restore_cfg( "::config/servspecopt.cfg", original );
 endfunction

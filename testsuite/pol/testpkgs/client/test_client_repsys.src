@@ -261,14 +261,13 @@ exported function repsys_noto_invulnerable( resmgn )
     return rep_fail( $"an invulnerable murderer was drawn in {color} at InvulTag 1" );
   endif
 
-  var original := set_ssopt( "InvulTag", 2 );
-  if ( !original )
-    return rep_fail( original.errortext );
+  res := resmgn.UpdateConfiguration( struct{ InvulTag := 2 } );
+  if ( !res )
+    return rep_fail( res.errortext );
   endif
 
   color := click_name_color( 0, char2 );
   var noto := noto_after( 0, char2, CHAR2_X, CHAR2_Y, @make_nothing );
-  restore_ssopt( original );
 
   if ( !color )
     return rep_fail( color.errortext );

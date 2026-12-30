@@ -217,20 +217,20 @@ endfunction
 // With CoreGuildMessages off the core routes neither channel and leaves both to
 // the scripts. servspecopt.cfg is re-read by ReloadConfiguration, so this is
 // the one party/guild setting a test can look at both sides of.
-exported function guild_chat_can_be_turned_off( unused resmgn )
+exported function guild_chat_can_be_turned_off( resmgn )
   var guild := guild_of( "silenced", { char, char2 } );
   if ( !guild )
     return guild;
   endif
 
-  var original := set_ssopt( "CoreGuildMessages", 0 );
-  if ( !original )
-    return guild_fail( original.errortext );
+  var res := resmgn.UpdateConfiguration( struct{ CoreGuildMessages := 0 } );
+  if ( !res )
+    return guild_fail( res.errortext );
   endif
 
   Clear_Event_Queue();
   say_guild( 0, "nobody is listening" );
-  var res := check_heard( "nobody is listening", { 0, 0 } );
+  res := check_heard( "nobody is listening", { 0, 0 } );
 
   if ( res )
     Clear_Event_Queue();
@@ -238,7 +238,7 @@ exported function guild_chat_can_be_turned_off( unused resmgn )
     res := check_heard( "nobody is listening either", { 0, 0 } );
   endif
 
-  restore_ssopt( original );
+  resmgn.Cleanup();
   if ( !res )
     return guild_fail( res.errortext );
   endif
