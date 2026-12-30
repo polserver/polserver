@@ -129,7 +129,8 @@ jobs:
         shell: bash
         run: |
           set -e
-          /opt/homebrew/bin/pip3 install --break-system-packages aiosmtpd
+          # into the setup-python interpreter: CMake runs the tests with that one, not Homebrew's
+          python -m pip install aiosmtpd
           brew bundle --file=bin-build/Brewfile
           # Update the Homebrew-installed shared library binaries with the other architecture (amd64) via `brew-universalize`.
           # disabled since it no longer works
