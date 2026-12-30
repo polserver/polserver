@@ -11,6 +11,7 @@ import os
 import sys
 import socket
 import collections
+import threading
 import traceback
 
 from pyuo import client
@@ -440,6 +441,16 @@ class TestBrain(brain.Brain):
             state = self.client.auto_delete_objs))
 
     return True
+
+def exit_with_launcher():
+  """Ends this process once runshard.py is gone, which closes the pipe on stdin.
+
+  os.read() rather than sys.stdin: a thread blocked in sys.stdin holds its lock, and Python
+  aborts when it cannot take that lock at exit.
+  """
+  while os.read(0, 1024):
+    pass
+  os._exit(0)
 
 async def main(lifecycle):
   '''! Runs the control server for as long as the shard wants one.
@@ -1157,5 +1168,6 @@ if __name__ == '__main__':
   atexit.register(lambda: lifecycle.info("LIFECYCLE process exiting"))
   lifecycle.info("LIFECYCLE process starting (pid %d)", os.getpid())
 
+  threading.Thread(target=exit_with_launcher, daemon=True).start()
   sys.exit(asyncio.run(main(lifecycle)))
 

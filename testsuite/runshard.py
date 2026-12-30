@@ -12,6 +12,9 @@ package needs them.
 POL gets stdin from the null device. Its console thread reads stdin, and an open pipe there
 would keep that thread blocked in read() through shutdown, past the 30 second watchdog.
 
+Each helper gets a stdin pipe that nothing is written to. It closes when this script dies,
+however that happens, and the helper then exits.
+
 Once POL exits, every helper still running is stopped. A helper that has already exited with
 an error is reported, but the exit code is POL's.
 """
@@ -63,7 +66,7 @@ def main():
     try:
         for script in scripts:
             proc = subprocess.Popen([sys.executable, os.path.join(args.testdir, script)],
-                                    stdin=subprocess.DEVNULL)
+                                    stdin=subprocess.PIPE)
             helpers.append((os.path.basename(script), proc))
         pol = subprocess.Popen([args.pol], stdin=subprocess.DEVNULL)
 

@@ -140,7 +140,19 @@ def handle(control):
         control.close()
 
 
+def exit_with_launcher():
+    """Ends this process once runshard.py is gone, which closes the pipe on stdin.
+
+    os.read() rather than sys.stdin: a thread blocked in sys.stdin holds its lock, and Python
+    aborts when it cannot take that lock at exit.
+    """
+    while os.read(0, 1024):
+        pass
+    os._exit(0)
+
+
 def main():
+    threading.Thread(target=exit_with_launcher, daemon=True).start()
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", CONTROL_PORT))
