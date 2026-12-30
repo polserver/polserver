@@ -92,7 +92,10 @@ def main():
         return code
     finally:
         # An exception or an interrupt here must not leave POL or a helper running: the next
-        # test would find their ports taken.
+        # test would find their ports taken. Nor must a second signal cut this short; stop() is
+        # bounded, so ignoring signals cannot hang it.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         for name, proc in helpers + ([("pol", pol)] if pol else []):
             stop(proc, name)
 
