@@ -101,11 +101,30 @@ do: identifiers (`SendSellWindow`, 0x9F, `Executor::jump()`) and domain terms (c
 CanInsert script, cmdlevel), not a paraphrase. If a sentence needs "which", "so" and a
 semicolon, split it.
 
-- User-visible changes need a changelog entry. Edit the source file `pol-core/doc/core-changes.txt`: put your entry at the top of the current `-- POLxxx --` version block. Then run `python doctools/buildcorechanges.py`, which regenerates `docs/docs.polserver.com/pol100/corechanges.xml`. **Never hand-edit `corechanges.xml`.** Commit both files.
+- User-visible changes need a changelog entry. There are two ways to add one. Use only one of them per PR, or the entry is added twice.
+  - **PR comment (preferred).** Leave `core-changes.txt` and `corechanges.xml` alone in the PR. A user with write access adds a `CHANGELOG` comment to the PR, and a workflow commits the entry to `master` after the merge. See **The CHANGELOG comment** below.
+  - **By hand.** Edit the source file `pol-core/doc/core-changes.txt`: put your entry at the top of the current `-- POLxxx --` version block. Then run `python doctools/buildcorechanges.py`, which regenerates `docs/docs.polserver.com/pol100/corechanges.xml`. Commit both files.
+- **Never hand-edit `corechanges.xml`.**
+
+### The CHANGELOG comment
+
+```
+CHANGELOG Author
+Added: a new thing
+Changed: a changed thing, on one line however long it is
+```
+
+- The first line is `CHANGELOG <author>`. The author is mandatory.
+- Each entry starts with one of the tags listed below. The date, tag alignment and wrapping are added automatically.
+- Put code in a fenced block to keep its line breaks and indentation. Code that is only indented deeper than its tag works too, unless its first line starts in the same column as the entry's text.
+- Apart from the tags, no line may start with `word: `, in text or in code. The docs generator would read it as a tag.
+- `changelog-preview.yml` replies on the PR with the resulting entry, or with what is wrong. Edit the comment to correct it. If there are several, the latest one by a user with write access counts.
+- For an entry forgotten at the merge, post the comment and re-run the PR's `Changelog` workflow run.
+- Put the proposed entry at the end of the PR description, under a `Changelog` heading, as a code block in this format. The workflows don't read the description: a user with write access reviews the entry and posts it as the comment.
 
 ### Writing a changelog entry
 
-`core-changes.txt` is read by shard admins, script writers and players. Keep it concise and about what they can see.
+`core-changes.txt` is read by shard admins, script writers and players. Keep it concise and about what they can see. The content rules apply to both ways. **Format** and **One block per PR** are for entries added by hand.
 
 - **Is an entry needed?** Only if a running shard behaves differently: script functions or members, config options, packets and client behaviour, log output, crashes. Refactors, internal fixes, tests, CI, and doc-only changes get no entry.
 - **Describe the effect, not the implementation.** Use names the reader knows: `uo::Distance()`, `chr.facing`, `servspecopt.cfg` `StartingGold`. Leave out C++ classes and functions, source files, the root cause, how the bug was found, and spec, issue or commit references.
@@ -114,7 +133,7 @@ semicolon, split it.
 - **One idea per tag line.** Use `Added:`, `Changed:`, `Fixed:`, `Removed:`, `Note:`, `Improved:`. Say each fact once; a second sentence must add something the admin needs.
 - **Format:** plain text. Nothing renders Markdown: backticks around code names show as literal backticks, which reads fine, but `**bold**`, lists and links show as raw syntax. Wrap at 100 columns. Right-align the tags so every colon is in column 10. Start the text at column 12 and indent continuation lines 11 spaces to line up with it. Pad the tag, not the text: `Improved:` gets 1 space in front, `Changed:` 2, `Fixed:` 4, `Note:` 5.
   ```
-  09-05-2026 Nando:
+  09-05-2026 Author:
       Added: a new thing
     Changed: a changed thing, whose description runs long enough that it wraps onto
              a second line
@@ -140,7 +159,8 @@ Before committing, check that the diff has no such references: `git diff | grep 
 
 The reader is a reviewer who knows the codebase but not your session. The changelog rules above
 are for `core-changes.txt` only: a PR says what the code did wrong and what it does now, in code
-terms. Don't repeat the changelog entry in the PR.
+terms. The proposed changelog entry goes in its own `Changelog` section at the end. Don't repeat it
+in the rest of the description.
 
 - **Title:** imperative, about the effect, short enough to read whole in the PR list.
 - **Open with a 1–3 sentence summary** that stands alone: what was wrong or missing, what changed.
@@ -156,6 +176,8 @@ terms. Don't repeat the changelog entry in the PR.
   of the diff, cut it.
 - **Format:** don't hard-wrap or indent a PR body. GitHub keeps single line breaks in PR text, so
   wrapped lines render ragged.
+- **Changelog:** for a user-visible change, end with the proposed `CHANGELOG` comment. Leave the
+  section out if no entry is needed or it was added by hand.
 - **Commit:** imperative subject of 72 characters or fewer; body wrapped at 72, same rules. A
   squash commit's body is the PR summary, not the whole description.
 
@@ -172,6 +194,11 @@ packet. Any player with a gump open could crash the server.
 Both counts are now checked by dividing the bytes left in the packet, which cannot overflow.
 
 Testing: `gump_reply_int_count_wraps` sends that reply and crashes the server without the fix.
+
+## Changelog
+
+    CHANGELOG Author
+    Fixed: a player with an open gump could crash the server with a malformed gump reply.
 ```
 
 ## Key External Dependencies

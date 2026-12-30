@@ -6,6 +6,11 @@ on:
     paths:
       - docs/docs.polserver.com/**
 
+# two uploads must not overlap
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   build:
     strategy:

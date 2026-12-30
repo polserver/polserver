@@ -330,15 +330,3 @@ jobs:
         with:
           status: success
           job: Building
-  notify_on_cancel:
-    needs: build
-    runs-on: "ubuntu-26.04"
-    if: cancelled()
-    steps:
-      - name: Discord notification cancelled
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        uses: turleypol/actions-status-discord@master
-        with:
-          status: cancelled
-          job: Building
