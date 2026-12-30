@@ -1,4 +1,7 @@
 -- POL100.3.0 --
+12-30-2026 AsYlum:
+    Fixed: when a boat moved or turned, NPCs and scripted items on it could get SYSEVENT_ENTEREDAREA
+           and SYSEVENT_LEFTAREA for others on the same boat, although nobody on board had walked.
 12-29-2026 AsYlum:
     Fixed: a script from LoadExportedScript() could get stuck answering "Executor is still running"
            after calls that ended with exit. A system hook or method script sometimes failed a call

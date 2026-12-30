@@ -2,9 +2,15 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-29-2026</datemodified>
+		<datemodified>12-30-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-30-2026</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">when a boat moved or turned, NPCs and scripted items on it could get SYSEVENT_ENTEREDAREA<br/>
+and SYSEVENT_LEFTAREA for others on the same boat, although nobody on board had walked.</change>
+		</entry>
 		<entry>
 			<date>12-29-2026</date>
 			<author>AsYlum:</author>
