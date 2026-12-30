@@ -1,0 +1,88 @@
+use os;
+use uo;
+
+include "testutil";
+
+// Calls into the method script of item 0x300001 that do not end with a plain return, or that start
+// while the script is already busy. One executor serves all of them, so a call that leaves
+// something behind shows in a later one.
+
+program test_item_method_calls()
+  return 1;
+endprogram
+
+function method_item( resmngr )
+  return resmngr.CreateItemAtLocation( 0, 0, 0, 0x300001 );
+endfunction
+
+function check_answers( item, what )
+  var res := item.Answers();
+  if ( res != "answer" )
+    return ret_error( $"the method returned {res} after {what}" );
+  endif
+  return 1;
+endfunction
+
+// More often than MaxCallDepth.
+exported function method_exits( resmngr )
+  var item := method_item( resmngr );
+  for i := 1 to 150
+    item.Leaves();
+    var res := check_answers( item, $"{i} exits" );
+    if ( !res )
+      return res;
+    endif
+  endfor
+  return 1;
+endfunction
+
+exported function method_nested_exit( resmngr )
+  var item := method_item( resmngr );
+  var res := item.OuterOfExit();
+  if ( res != "outer helper" )
+    return ret_error( $"the outer method returned {res}" );
+  endif
+  return check_answers( item, "an exit in a nested method" );
+endfunction
+
+function leave( unused item )
+  exit;
+endfunction
+
+exported function method_exit_in_callback( resmngr )
+  var item := method_item( resmngr );
+  item.Runs( @leave );
+  return check_answers( item, "an exit in a callback" );
+endfunction
+
+// The method script is busy with a function of this script when its next method is called.
+exported function method_from_callback( resmngr )
+  var item := method_item( resmngr );
+  var suffix := "!";
+  var res := item.Runs( @( it ) { return it.Answers() + suffix; } );
+  if ( res != "ran answer!" )
+    return ret_error( $"the method called from a callback led to {res}" );
+  endif
+  res := item.Runs( @( it ) { it.Leaves(); return "on" + suffix; } );
+  if ( res != "ran on!" )
+    return ret_error( $"the method that exits, called from a callback, led to {res}" );
+  endif
+  return check_answers( item, "a callback" );
+endfunction
+
+// Each nested call counts toward MaxCallDepth. Without that, this overflows the native stack.
+exported function method_endless( resmngr )
+  var item := method_item( resmngr );
+  var res := item.Endless();
+  if ( TypeOf( res ) != "Error" )
+    return ret_error( $"the endless recursion returned {res}" );
+  endif
+  res := check_answers( item, "an endless recursion" );
+  if ( !res )
+    return res;
+  endif
+
+  // The recursion ends every call, also the callback of this script it started from.
+  item.Runs( @( it ) { return it.Endless(); } );
+  return check_answers( item, "an endless recursion from a callback" );
+endfunction

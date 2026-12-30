@@ -16,3 +16,30 @@ exported function Outer2( item )
   ++i;
   return i;
 endfunction
+
+exported function Leaves( unused item )
+  exit;
+endfunction
+
+exported function Answers( unused item )
+  return "answer";
+endfunction
+
+function call_leaves( item )
+  item.Leaves();
+  return "helper";
+endfunction
+
+exported function OuterOfExit( item )
+  var res := call_leaves( item );
+  return "outer " + res;
+endfunction
+
+exported function Runs( item, callback )
+  var res := callback( item );
+  return "ran " + res;
+endfunction
+
+exported function Endless( item )
+  return item.Endless();
+endfunction

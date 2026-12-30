@@ -103,11 +103,18 @@ struct ReturnContext
   std::optional<External> ExternalContext;
 };
 
+// The state of a call that is interrupted by another call into the same executor. The frames of the
+// interrupted call stay on the ControlStack, so that nested calls count toward the maximum depth.
 struct BackupStruct
 {
   std::unique_ptr<BObjectRefVec> Locals;
   ValueStackCont ValueStack;
-  unsigned PC;
+  // 0 if no call was interrupted.
+  unsigned PC = 0;
+  size_t ControlStackSize = 0;
+  size_t UpperLocalsSize = 0;
+  // Set if the interrupted call was running a function of another program.
+  std::optional<ReturnContext::External> ExternalContext;
 };
 
 enum class ExecutorType
@@ -213,6 +220,15 @@ public:
 
   friend class ExecutorModule;
   void setFunctionResult( BObjectImp* imp );
+
+private:
+  void set_context( ReturnContext::External context );
+  const ReturnContext::External* own_context() const;
+
+  friend class CallGuard;
+  // Interrupts the running call to make another one, which starts in the own program.
+  BackupStruct save_call();
+  void restore_call( BackupStruct&& backup );
 
 protected:
   int getParams( unsigned howMany );
@@ -536,6 +552,12 @@ public:
   bool exec();
   void reinitExec();
   void initForFnCall( unsigned in_PC );
+
+  // The program this executor was set up with, also while it runs a function of another one.
+  const EScriptProgram* own_prog() const;
+  // An `exit` or an error leaves the frames of the functions it ended. Drops all above the given
+  // sizes, and goes back to the program that ran below them.
+  void drop_calls( size_t control_stack_size, size_t upper_locals_size );
   void show_context( unsigned atPC );
   void show_context( std::string& os, unsigned atPC );
 
@@ -597,6 +619,21 @@ protected:
   };
 
   std::map<ClassMethodKey, unsigned /*function reference index*/> class_methods;
+};
+
+// Interrupts the running call of an executor, if there is one, and continues it at the end of the
+// scope. Read the result of the new call before that.
+class CallGuard
+{
+public:
+  explicit CallGuard( Executor& ex ) : ex_( ex ), backup_( ex.save_call() ) {}
+  ~CallGuard() { ex_.restore_call( std::move( backup_ ) ); }
+  CallGuard( const CallGuard& ) = delete;
+  CallGuard& operator=( const CallGuard& ) = delete;
+
+private:
+  Executor& ex_;
+  BackupStruct backup_;
 };
 
 inline const std::string& Executor::scriptname() const

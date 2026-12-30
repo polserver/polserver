@@ -148,3 +148,44 @@ exported function loadexported_simultaneous()
   endif
   return 1;
 endfunction
+
+// More often than MaxCallDepth, so that a call that leaves something behind adds up.
+function call_after_exits( script )
+  for i := 1 to 150
+    script[1].call( "leaves" );
+    var res := script[1].call( "answers" );
+    if ( res != "answer" )
+      return ret_error( $"call {i} after an exit returned {res}" );
+    endif
+  endfor
+  return 1;
+endfunction
+
+exported function loadexported_exit()
+  return call_after_exits( LoadExportedScript( "exportedexit.ecl" ) );
+endfunction
+
+exported function loadexported_exit_critical()
+  set_critical( 1 );
+  var res := call_after_exits( LoadExportedScript( "exportedexit.ecl" ) );
+  set_critical( 0 );
+  return res;
+endfunction
+
+function leave()
+  exit;
+endfunction
+
+// The exit happens while the exported script runs a function of this one.
+exported function loadexported_exit_in_callback()
+  var script := LoadExportedScript( "exportedexit.ecl" );
+  script[1].call( "runs", { @leave } );
+  if ( len( script[1].exported_functions ) != 3 )
+    return ret_error( $"the script exports {script[1].exported_functions}" );
+  endif
+  var res := script[1].call( "answers" );
+  if ( res != "answer" )
+    return ret_error( $"the call after the exit returned {res}" );
+  endif
+  return 1;
+endfunction

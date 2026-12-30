@@ -15,12 +15,6 @@
 #include "pol/uoexec.h"
 
 
-namespace Pol::Bscript
-{
-struct BackupStruct;
-}  // namespace Pol::Bscript
-
-
 namespace Pol
 {
 namespace Plib
@@ -64,9 +58,6 @@ public:
   Bscript::BObject call_object( unsigned PC, Bscript::BObjectImp* p0, Bscript::BObjectImp* p1 );
   Bscript::BObject call_object( unsigned PC, Bscript::BObjectImp* p0, Bscript::BObjectImp* p1,
                                 Bscript::BObjectImp* p2 );
-
-  void SaveStack( Bscript::BackupStruct& backup );
-  void LoadStack( Bscript::BackupStruct& backup );
 
   size_t estimateSize() const;
   friend class SystemHook;

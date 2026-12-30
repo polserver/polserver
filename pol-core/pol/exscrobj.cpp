@@ -377,7 +377,7 @@ Bscript::BObjectImp* ExportScriptObjImp::call_polmethod_id( const int id, Core::
       if ( !ex.getObjArrayParam( 1, arr ) )
         return new BError( "Invalid argument type" );
     }
-    const EScriptProgram* prog = uoexec->prog();
+    const EScriptProgram* prog = uoexec->own_prog();
     bool found_func = false;
     u32 func_call_pc = 0;
     for ( const auto& func : prog->exported_functions )
@@ -394,7 +394,8 @@ Bscript::BObjectImp* ExportScriptObjImp::call_polmethod_id( const int id, Core::
     if ( !uoexec->done )
       return new BError( "Executor is still running" );
 
-    // The previous call may have left the script in the middle of one.
+    // The previous call may have ended with an exit in the middle of a function or a benchmark.
+    uoexec->drop_calls( 0, 0 );
     uoexec->abandon_benchmarks();
     uoexec->initForFnCall( func_call_pc );
     if ( arr != nullptr )
@@ -451,7 +452,7 @@ Bscript::BObjectRef ExportScriptObjImp::get_member_id( const int id )
   case MBR_EXPORTED_FUNCTIONS:
   {
     auto array = std::make_unique<Bscript::ObjArray>();
-    const EScriptProgram* prog = uoexec->prog();
+    const EScriptProgram* prog = uoexec->own_prog();
     for ( const auto& func : prog->exported_functions )
       array->addElement( new String( func.name ) );
     return BObjectRef( array.release() );
