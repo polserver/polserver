@@ -9,9 +9,9 @@
 #include <stdexcept>
 #include <string>
 
+#include "bscript/StoredToken.h"
 #include "bscript/eprog.h"
 #include "bscript/filefmt.h"
-#include "bscript/storedtoken.h"
 #include "bscript/symcont.h"
 #include "clib/refptr.h"
 #include "pol/testing/testenv.h"
