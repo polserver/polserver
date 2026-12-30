@@ -1,5 +1,8 @@
 -- POL100.3.0 --
 12-30-2026 AsYlum:
+    Fixed: a corrupt .ecl file with an empty code or symbol section, or one that was cut off before
+           its symbol section, could crash the server while it was loaded.
+12-30-2026 AsYlum:
     Fixed: when a boat moved or turned, NPCs and scripted items on it could get SYSEVENT_ENTEREDAREA
            and SYSEVENT_LEFTAREA for others on the same boat, although nobody on board had walked.
 12-29-2026 AsYlum:

@@ -8,6 +8,12 @@
 		<entry>
 			<date>12-30-2026</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">a corrupt .ecl file with an empty code or symbol section, or one that was cut off before<br/>
+its symbol section, could crash the server while it was loaded.</change>
+		</entry>
+		<entry>
+			<date>12-30-2026</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">when a boat moved or turned, NPCs and scripted items on it could get SYSEVENT_ENTEREDAREA<br/>
 and SYSEVENT_LEFTAREA for others on the same boat, although nobody on board had walked.</change>
 		</entry>
