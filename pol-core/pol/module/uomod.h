@@ -124,6 +124,7 @@ public:
   [[nodiscard]] Bscript::BObjectImp* mf_PlayMovingEffectXYZ();
   [[nodiscard]] Bscript::BObjectImp* mf_GetEquipmentByLayer();
   [[nodiscard]] Bscript::BObjectImp* mf_GetObjtypeByName();
+  [[nodiscard]] Bscript::BObjectImp* mf_GetNameByObjtype();
 
   [[nodiscard]] Bscript::BObjectImp* mf_ListHostiles();
   [[nodiscard]] Bscript::BObjectImp* mf_DisconnectClient();

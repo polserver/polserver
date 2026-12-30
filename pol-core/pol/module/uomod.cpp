@@ -4134,6 +4134,20 @@ BObjectImp* UOExecutorModule::mf_GetObjtypeByName()
   return new BError( "Invalid parameter" );
 }
 
+BObjectImp* UOExecutorModule::mf_GetNameByObjtype()
+{
+  unsigned int objtype;
+  if ( getObjtypeParam( 0, objtype ) )
+  {
+    const std::string& name = find_itemdesc( objtype ).objtypename;
+    if ( !name.empty() )
+      return new String( name );
+    return new BError( "No name for that objtype" );
+  }
+
+  return new BError( "Invalid parameter" );
+}
+
 BObjectImp* UOExecutorModule::mf_SendEvent()
 {
   Character* chr;
