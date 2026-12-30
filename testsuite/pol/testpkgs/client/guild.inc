@@ -209,7 +209,7 @@ function notoriety_of( id, chr, x, y )
 
   var deadline := ReadMillisecondClock() + 10000;
   while ( ReadMillisecondClock() < deadline )
-    ev := Wait_For_Event( 1 );
+    ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_NEW_MOBILE or CInt( ev.id ) != id or CInt( ev.serial ) != chr.serial )
       continue;
     endif

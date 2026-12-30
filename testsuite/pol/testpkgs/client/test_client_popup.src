@@ -171,7 +171,7 @@ exported function popup_replaces_pending( resmgr )
 
   var deadline := ReadMillisecondClock() + 10000;
   while ( ReadMillisecondClock() < deadline )
-    ev := Wait_For_Event( 1 );
+    ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     endif

@@ -110,7 +110,7 @@ endfunction
 function wait_for_party( id, partycmd, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_PARTY or CInt( ev.id ) != id or CInt( ev.partycmd ) != partycmd )
       continue;
     endif
@@ -126,7 +126,7 @@ function wait_for_parties( partycmd, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
 
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_PARTY or CInt( ev.partycmd ) != partycmd )
       continue;
     endif
@@ -225,7 +225,7 @@ function collect_events( wanted, timeout := 10 )
 
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( missing and ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     endif

@@ -56,7 +56,7 @@ function collect_animations( serial, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   var seen := array{ 0, 0 };
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_ANIMATION or CInt( ev.serial ) != serial )
       continue;
     endif

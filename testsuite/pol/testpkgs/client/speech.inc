@@ -49,7 +49,7 @@ function wait_for_speeches( text, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
 
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or ev.msg != text )
       continue;
     endif
@@ -75,7 +75,7 @@ endfunction
 function wait_for_speech_like( id, prefix, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or CInt( ev.id ) != id or ev.msg.find( prefix ) != 1 )
       continue;
     endif
@@ -90,7 +90,7 @@ function wait_for_speeches_like( prefix, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
 
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or ev.msg.find( prefix ) != 1 )
       continue;
     endif
@@ -114,7 +114,7 @@ endfunction
 function wait_for_cliloc( id, num, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_CLILOC or CInt( ev.id ) != id or CInt( ev.cliloc ) != num )
       continue;
     endif
@@ -128,7 +128,7 @@ function wait_for_clilocs( num, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
 
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_CLILOC or CInt( ev.cliloc ) != num )
       continue;
     endif

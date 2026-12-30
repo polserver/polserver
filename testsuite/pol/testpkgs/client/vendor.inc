@@ -62,7 +62,7 @@ function wait_for_report( ack, timeout := 10, what := "merchant_bought" )
   var report := 0;
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ( !acked or !report ) and ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     elseif ( ev.type == what )

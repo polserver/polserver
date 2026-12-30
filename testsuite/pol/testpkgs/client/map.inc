@@ -203,7 +203,7 @@ function pin_stream( mp, id := 0, timeout := 5 )
   var text := "";
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( ev and ev.type == EVT_SYNC and ev.token == token )
       return text;
     endif

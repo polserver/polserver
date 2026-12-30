@@ -209,7 +209,7 @@ function walk_step( dir, own := "" )
   var got := own ? 0 : 1;
   var deadline := ReadMillisecondClock() + 10000;
   while ( ( !moved or !got ) and ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     elseif ( own and ev.type == own )
@@ -235,7 +235,7 @@ function step_and_health_bar( id, timeout := 10 )
   var moved := 0, bar := 0;
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ( !moved or !bar ) and ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     elseif ( ev.type == EVT_MOVED and CInt( ev.id ) == 0 )

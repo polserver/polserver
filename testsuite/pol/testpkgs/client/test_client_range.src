@@ -174,7 +174,7 @@ exported function multi_update_range( resmngr )
     var synced := 0;
     var deadline := ReadMillisecondClock() + 10000;
     while ( !synced && ReadMillisecondClock() < deadline )
-      var ev := Wait_For_Event( 1 );
+      var ev := Wait_For_Event( EVENT_WAIT_SECS );
       if ( !ev )
         continue;
       endif

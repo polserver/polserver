@@ -567,7 +567,7 @@ endfunction
 function wait_for_swing( serial, timeout := 10000 )
   var start := ReadMillisecondClock();
   while ( ReadMillisecondClock() - start < timeout )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev || ev.id != 0 || ev.type != EVT_FIGHT_OCCURING )
       continue;
     endif
@@ -585,7 +585,7 @@ function check_attack_stopped( timeout := 10000 )
   var start := ReadMillisecondClock();
   var unhighlighted := 0;
   while ( ReadMillisecondClock() - start < timeout )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev || ev.id != 0 || ev.type != EVT_ATTACK )
       continue;
     endif
@@ -633,7 +633,7 @@ function set_client_warmode( war, timeout := 15000 )
       sent := ReadMillisecondClock();
     endif
 
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( ev && ev.id == 0 && ev.type == EVT_WAR_MODE && CInt( ev.war ) == CInt( war ) )
       return 1;
     endif
@@ -681,7 +681,7 @@ endfunction
 function wait_for_control_event( evtype, timeout := 10000 )
   var start := ReadMillisecondClock();
   while ( ReadMillisecondClock() - start < timeout )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( ev && ev.type == evtype )
       return ev;
     endif

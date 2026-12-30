@@ -403,7 +403,7 @@ endfunction
 function wait_for_swing( serial, timeout := 10000 )
   var start := ReadMillisecondClock();
   while ( ReadMillisecondClock() - start < timeout )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev || ev.id != 0 || ev.type != EVT_FIGHT_OCCURING )
       continue;
     endif
@@ -437,7 +437,7 @@ function check_attack_stopped( timeout := 10000 )
   var start := ReadMillisecondClock();
   var unhighlighted := 0;
   while ( ReadMillisecondClock() - start < timeout )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev || ev.id != 0 || ev.type != EVT_ATTACK )
       continue;
     endif
