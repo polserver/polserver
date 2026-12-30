@@ -135,8 +135,8 @@ public:
   void inform_criminal( Character* thecriminal ) override;
   void inform_leftarea( Character* wholeft ) override;
   void inform_enteredarea( Character* whoentered ) override;
-  void inform_moved( Character* moved ) override;
-  void inform_imoved( Character* chr ) override;
+  void inform_moved( Character* moved, const Multi::UBoat* boat ) override;
+  void inform_imoved( Character* chr, const Multi::UBoat* boat ) override;
   double armor_absorb_damage( double damage ) override;
   void get_hitscript_params( double damage, Items::UArmor** parmor,
                              unsigned short* rawdamage ) override;

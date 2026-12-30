@@ -17,6 +17,7 @@
 #include "plib/staticserver.h"
 
 #include "pol/mobile/charactr.h"
+#include "pol/multi/boat.h"
 #include "pol/realms/WorldChangeReasons.h"
 #include "pol/ufunc.h"
 #include "pol/uworld.h"
@@ -133,7 +134,7 @@ const std::string Realm::name() const
   return _descriptor.name;
 }
 
-void Realm::notify_moved( Mobile::Character& whomoved )
+void Realm::notify_moved( Mobile::Character& whomoved, const Multi::UBoat* boat )
 {
   // When the movement is larger than 32 tiles, notify mobiles and items in the old location
   // TODO Pos magic 32 everywhere?
@@ -142,20 +143,21 @@ void Realm::notify_moved( Mobile::Character& whomoved )
   {
     Core::WorldIterator<Core::MobileFilter>::InRange(
         whomoved.lastpos, 32,
-        [&]( Mobile::Character* chr ) { Mobile::NpcPropagateMove( chr, &whomoved ); } );
+        [&]( Mobile::Character* chr ) { Mobile::NpcPropagateMove( chr, &whomoved, boat ); } );
 
     Core::WorldIterator<Core::ItemFilter>::InRange(
-        whomoved.lastpos, 32, [&]( Items::Item* item ) { item->inform_moved( &whomoved ); } );
+        whomoved.lastpos, 32,
+        [&]( Items::Item* item ) { item->inform_moved( &whomoved, boat ); } );
   }
 
   // Inform nearby mobiles that a movement has been made.
   Core::WorldIterator<Core::MobileFilter>::InRange(
       &whomoved, 33,
-      [&]( Mobile::Character* chr ) { Mobile::NpcPropagateMove( chr, &whomoved ); } );
+      [&]( Mobile::Character* chr ) { Mobile::NpcPropagateMove( chr, &whomoved, boat ); } );
 
   // the same for top-level items
   Core::WorldIterator<Core::ItemFilter>::InRange(
-      &whomoved, 33, [&]( Items::Item* item ) { item->inform_moved( &whomoved ); } );
+      &whomoved, 33, [&]( Items::Item* item ) { item->inform_moved( &whomoved, boat ); } );
 }
 
 // The unhid character was already in the area and must have seen the other mobiles. So only notify
@@ -194,14 +196,23 @@ void Realm::notify_entered( Mobile::Character& whoentered )
 }
 
 // Must be used right before a mobile leaves (before updating x and y)
-void Realm::notify_left( Mobile::Character& wholeft )
+void Realm::notify_left( Mobile::Character& wholeft, const Multi::UBoat* boat )
 {
   Core::WorldIterator<Core::MobileFilter>::InRange(
       &wholeft, 32,
-      [&]( Mobile::Character* chr ) { Mobile::NpcPropagateLeftArea( chr, &wholeft ); } );
+      [&]( Mobile::Character* chr )
+      {
+        if ( !boat || !boat->carries( chr ) )
+          Mobile::NpcPropagateLeftArea( chr, &wholeft );
+      } );
 
   Core::WorldIterator<Core::ItemFilter>::InRange(
-      &wholeft, 32, [&]( Items::Item* item ) { item->inform_leftarea( &wholeft ); } );
+      &wholeft, 32,
+      [&]( Items::Item* item )
+      {
+        if ( !boat || !boat->carries( item ) )
+          item->inform_leftarea( &wholeft );
+      } );
 }
 
 // This function will be called whenever:

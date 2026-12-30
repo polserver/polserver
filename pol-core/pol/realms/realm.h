@@ -45,6 +45,7 @@ class Item;
 }
 namespace Multi
 {
+class UBoat;
 class UMulti;
 }
 namespace Plib
@@ -86,11 +87,12 @@ public:
   const std::string name() const;
 
   // functions to broadcast entered- and leftarea events to items and npcs in the realm
-  void notify_moved( Mobile::Character& whomoved );
+  // boat: the boat that moved the mobile. Nothing else it carries gets an area event.
+  void notify_moved( Mobile::Character& whomoved, const Multi::UBoat* boat = nullptr );
   void notify_unhid( Mobile::Character& whounhid );
   void notify_resurrected( Mobile::Character& whoressed );
   void notify_entered( Mobile::Character& whoentered );
-  void notify_left( Mobile::Character& wholeft );
+  void notify_left( Mobile::Character& wholeft, const Multi::UBoat* boat = nullptr );
 
   void add_mobile( const Mobile::Character& chr, WorldChangeReason reason );
   void remove_mobile( const Mobile::Character& chr, WorldChangeReason reason );

@@ -1,0 +1,28 @@
+use os;
+use uo;
+
+include "sysevent";
+
+const WATCH_RANGE := 1;
+
+// Control script for the NPC and the item test_boat_area_events.src watches with. It forwards the
+// area events to the test process, and answers "sync" so that the test knows none is still queued.
+program area_watcher( unused who )
+  var test_pid := 0;
+  EnableEvents( SYSEVENT_ENTEREDAREA | SYSEVENT_LEFTAREA, WATCH_RANGE );
+
+  while ( true )
+    var ev := Wait_For_Event( 10 );
+    if ( ev )
+      if ( ev.type == "sync" )
+        test_pid := ev.pid;
+        ev := struct{ type := "synced" };
+      endif
+      if ( test_pid )
+        GetProcess( test_pid ).SendEvent( ev );
+      endif
+    elseif ( test_pid && !GetProcess( test_pid ) )
+      return;
+    endif
+  endwhile
+endprogram

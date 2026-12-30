@@ -3095,11 +3095,11 @@ void Character::inform_enteredarea( Character* /*whoentered*/ )
   // virtual that does nothing at character level, but fires event for NPCs
 }
 
-void Character::inform_moved( Character* /*moved*/ )
+void Character::inform_moved( Character* /*moved*/, const Multi::UBoat* /*boat*/ )
 {
   // consider moving PropagateMove here!
 }
-void Character::inform_imoved( Character* /*chr*/ ) {}
+void Character::inform_imoved( Character* /*chr*/, const Multi::UBoat* /*boat*/ ) {}
 
 void Character::set_opponent( Attackable new_opponent, bool inform_old_opponent )
 {
@@ -4138,14 +4138,14 @@ bool Character::CheckPushthrough()
   return true;
 }
 
-void Character::tellmove()
+void Character::tellmove( const Multi::UBoat* boat )
 {
   check_region_changes();
   PropagateMove( this );
 
   // notify npcs and items (maybe the PropagateMove should also go there eventually? - Nando
   // 2018-06-16)
-  stored_realm()->notify_moved( *this );
+  stored_realm()->notify_moved( *this, boat );
 
   check_attack_after_move( true );
 

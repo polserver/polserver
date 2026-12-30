@@ -813,7 +813,7 @@ void UBoat::move_boat_mobile( Mobile::Character* chr, const Core::Pos4d& newpos 
   // TODO from core.cpp more refactoring... can move_character_to() be used here?
   if ( oldpos.realm() != newpos.realm() )
   {
-    oldpos.realm()->notify_left( *chr );
+    oldpos.realm()->notify_left( *chr, this );
     send_remove_character_to_nearby( chr );
     if ( chr->client != nullptr )
       Core::remove_objects_inrange( chr->client );
@@ -1062,12 +1062,12 @@ void UBoat::do_tellmoves()
     auto* chr = static_cast<Mobile::Character*>( obj );
     if ( chr->isa( Core::UOBJ_CLASS::CLASS_NPC ) )
     {
-      chr->tellmove();
+      chr->tellmove( this );
       continue;
     }
     if ( !chr->has_active_client() )
       continue;
-    chr->tellmove();
+    chr->tellmove( this );
     auto* client = chr->client;
     // with smooth movement the position of travellers is known when the displayboat pkt is send,
     // new objects have to be send afterwards
@@ -1293,6 +1293,15 @@ bool UBoat::is_component( const UObject* obj ) const
     return false;
   return std::any_of( Components.begin(), Components.end(),
                       [obj]( const Component& c ) { return c.get() == obj; } );
+}
+
+bool UBoat::carries( const UObject* obj ) const
+{
+  if ( obj == nullptr )
+    return false;
+  return std::any_of( travellers_.begin(), travellers_.end(),
+                      [obj]( const Traveller& t ) { return t.get() == obj; } ) ||
+         is_component( obj );
 }
 
 void UBoat::register_object( UObject* obj )

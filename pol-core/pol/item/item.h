@@ -64,6 +64,7 @@ class Character;
 }
 namespace Multi
 {
+class UBoat;
 class UHouse;
 class UMulti;
 }  // namespace Multi
@@ -98,7 +99,7 @@ public:
   bool is_visible_to_me( const Mobile::Character* chr ) const;
   virtual void inform_leftarea( Mobile::Character* wholeft );
   virtual void inform_enteredarea( Mobile::Character* whoentered );
-  virtual void inform_moved( Mobile::Character* moved );
+  virtual void inform_moved( Mobile::Character* moved, const Multi::UBoat* boat );
 
   const ItemDesc& itemdesc() const;
 
