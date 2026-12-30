@@ -76,7 +76,7 @@ function take_over( is_gump_end )
   var gump_end := 0;
   var deadline := ReadMillisecondClock() + 20000;
   while ( ReadMillisecondClock() < deadline && !( arrived && gump_end ) )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     endif
@@ -169,7 +169,7 @@ function drop_client( id, is_gump_end, byref deadline )
   SetObjProperty( chr, "#LogoffDelay", LOGOFF_DELAY );
   clientcon.sendevent( struct{ todo := "disconnect", id := id } );
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev || !is_gump_end( ev ) )
       continue;
     endif

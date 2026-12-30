@@ -273,10 +273,14 @@ function set_warmode( id, war )
   while ( who.warmode != war and ReadMillisecondClock() < deadline )
     Clear_Event_Queue();
     clientcon.sendevent( struct{ todo := "war_mode", arg := war, id := id } );
-    var ev := waitForClient( id, { EVT_WAR_MODE }, QUIET_SECS );
-    if ( ev and CInt( ev.war ) != war )
-      return ret_error( $"client {id} answered war mode {ev.war}, expected {war}" );
-    endif
+    // A late answer to an earlier request can arrive here, so other modes are passed over.
+    var sent := ReadMillisecondClock();
+    while ( ReadMillisecondClock() - sent < QUIET_SECS * 1000 )
+      var ev := waitForClient( id, { EVT_WAR_MODE }, QUIET_SECS );
+      if ( ev and CInt( ev.war ) == war )
+        break;
+      endif
+    endwhile
     // Sleep only before asking again: the flag is usually already set.
     if ( who.warmode == war )
       break;

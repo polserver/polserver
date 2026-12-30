@@ -26,7 +26,7 @@ endfunction
 function wait_sysmsg( prefix, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or CInt( ev.id ) != 0 or ev.msg.find( prefix ) != 1 )
       continue;
     endif
@@ -117,14 +117,8 @@ exported function bf_popup_request( resmgr )
   if ( !res )
     return res;
   endif
-  var deadline := ReadMillisecondClock() + QUIET_SECS * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_SPEECH and ev.msg.find( "popupmenu" ) == 1 )
-      return ret_error( $"a menu was offered for nobody: {ev.msg}" );
-    endif
-  endwhile
-  return 1;
+  return no_event_from_script( clientcon, 0, { EVT_SPEECH },
+      @( ev ) { return ( ev.msg.find( "popupmenu" ) == 1 ) ? $"was offered a menu for nobody: {ev.msg}" : 0; } );
 endfunction
 
 // One stat lock button: which stat, and which way it was clicked.
@@ -305,21 +299,16 @@ exported function bf_non_aos( resmgr )
     set_expansion( "testclient0", was );
     return res;
   endif
-  res := client_alive( "asked for a tooltip without aos" );
+  // before client_alive(), which throws away what it does not wait for
+  res := no_event_before_sync( clientcon, 0, { EVT_AOS_TOOLTIP },
+      @( ev ) { return ( CInt( ev.serial ) == it.serial ) ? "was sent a tooltip without the expansion" : 0; } );
+  if ( res )
+    res := client_alive( "asked for a tooltip without aos" );
+  endif
   if ( !res )
     set_expansion( "testclient0", was );
     return res;
   endif
-
-  var deadline := ReadMillisecondClock() + QUIET_SECS * 1000;
-  var described := 0;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_AOS_TOOLTIP and CInt( ev.serial ) == it.serial )
-      described := 1;
-      break;
-    endif
-  endwhile
 
   // the same for a house design, which the same expansion check guards
   res := client_sends( design_request( 0x7FFFFFF0 ) );
@@ -330,9 +319,6 @@ exported function bf_non_aos( resmgr )
   if ( !res )
     return res;
   endif
-  if ( described )
-    return ret_error( "a tooltip was sent to an account without the expansion" );
-  endif
 
   // and with the expansion back, the same request is answered
   drain_events();
@@ -340,9 +326,9 @@ exported function bf_non_aos( resmgr )
   if ( !res )
     return res;
   endif
-  deadline := ReadMillisecondClock() + 10000;
+  var deadline := ReadMillisecondClock() + 10000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( ev and ev.type == EVT_AOS_TOOLTIP and CInt( ev.serial ) == it.serial )
       return 1;
     endif

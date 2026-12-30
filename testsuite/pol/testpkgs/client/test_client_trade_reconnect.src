@@ -98,7 +98,7 @@ function log_in_again( id )
   var cancel := 0;
   var deadline := ReadMillisecondClock() + 20000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     endif

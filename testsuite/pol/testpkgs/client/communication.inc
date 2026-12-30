@@ -297,6 +297,11 @@ const CLILOC_SYSMESSAGE_MODEL := 0xFFFF;
 // second more than they were asked for.
 const POLL_INTERVAL := 0.02;
 
+// The longest a loop that waits for a particular event blocks before it checks its
+// deadline. The wait ends as soon as any event arrives, so this only adds to a wait
+// that is about to fail. A loop that ends at a set time uses POLL_INTERVAL instead.
+const EVENT_WAIT_SECS := 1;
+
 // The default window of the "nobody was told this" assertions. It has to stay
 // comfortably above a round trip to the test client - that is all a wrongly
 // sent message needs to show up - without being paid on every single call.
@@ -406,6 +411,18 @@ function client_sync( clientcon, id, timeout := 5 )
   return no_event_before_sync( clientcon, id, {}, 0, timeout );
 endfunction
 
+// The same for what a script started by a client's packet would send. The first barrier proves the
+// shard has read the packet, the window gives the script time to run, and the second barrier
+// brings in what it sent.
+function no_event_from_script( clientcon, id, types, matcher := 0 )
+  var res := no_event_before_sync( clientcon, id, types, matcher );
+  if ( !res )
+    return res;
+  endif
+  Sleepms( CInt( QUIET_SECS * 1000 ) );
+  return no_event_before_sync( clientcon, id, types, matcher );
+endfunction
+
 // Waits for an event of one of the given types from the given client. The timeout
 // bounds the whole call, so unrelated events cannot extend it.
 function waitForClient( id, types, timeout := 10 )
@@ -432,7 +449,7 @@ endfunction
 function wait_for_speech( id, text, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or CInt( ev.id ) != id or ev.msg != text )
       continue;
     endif
@@ -454,7 +471,7 @@ endfunction
 function wait_for_own_create( id, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_OWNCREATE or CInt( ev.id ) != id )
       continue;
     endif

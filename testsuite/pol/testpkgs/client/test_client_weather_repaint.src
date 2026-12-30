@@ -140,17 +140,10 @@ function wait_light( level, what, timeout := 10 )
   return ret_error( $"{what}: the client was never sent the light level again" );
 endfunction
 
-// Fails if the event turns up at all, for the cases whose fix is that a packet is
-// no longer sent. Polls, so a negative assertion costs what it was asked for.
-function no_event_for( type, what, timeout := QUIET_SECS )
-  var deadline := ReadMillisecondClock() + timeout * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == type and CInt( ev.id ) == CLIENT_ID )
-      return ret_error( $"{what}: the client was sent a {type} it should not have been" );
-    endif
-  endwhile
-  return 1;
+// Fails if the event turns up at all, for the cases that a packet must not be sent in.
+function no_event_for( type, what )
+  return no_event_before_sync( sync_con(), CLIENT_ID, { type },
+      @( ev ) { return $"was sent a {ev.type} it should not have been: {what}"; } );
 endfunction
 
 // Weather and light raise no event unless a test asks for them: before this

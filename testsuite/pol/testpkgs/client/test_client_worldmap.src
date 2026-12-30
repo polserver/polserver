@@ -50,14 +50,8 @@ function query_is_ignored( sub, locations := -1 )
   if ( !res )
     return res;
   endif
-  var deadline := ReadMillisecondClock() + QUIET_SECS * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_WORLDMAP )
-      return ret_error( $"subcommand {sub} was answered with {ev.members.size()} members" );
-    endif
-  endwhile
-  return 1;
+  return no_event_before_sync( clientcon, 0, { EVT_WORLDMAP },
+      @( ev ) { return $"was answered with {ev.members.size()} members for subcommand {sub}"; } );
 endfunction
 
 // Puts the second character where the first cannot see it, and back. A member that can be seen

@@ -480,9 +480,9 @@ exported function cast_hook_cancels( resmgn )
 
   cast_spell( 0, SPELL_CIRCLE );
 
-  res := no_cast_for();
+  res := no_speech_for( 0, MSG_UNKNOWN_SPELL );
   if ( !res )
     return res;
   endif
-  return no_speech_for( 0, MSG_UNKNOWN_SPELL );
+  return no_cast_for();
 endfunction

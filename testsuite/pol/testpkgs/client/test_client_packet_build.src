@@ -113,7 +113,7 @@ exported function packet_build_area_both( unused resmgn )
   var deadline := ReadMillisecondClock() + 10000;
   var found := { 0, 0 };
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or ev.msg != text )
       continue;
     endif

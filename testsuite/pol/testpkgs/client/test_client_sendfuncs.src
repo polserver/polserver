@@ -71,7 +71,7 @@ endprogram
 function wait_event( id, type, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != type or CInt( ev.id ) != id )
       continue;
     endif
@@ -153,7 +153,7 @@ exported function sendfuncs_overall_season()
   var deadline := ReadMillisecondClock() + 10000;
   var seen := array{ 0, 0 };
   while ( ReadMillisecondClock() < deadline and ( !seen[1] or !seen[2] ) )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SEASON )
       continue;
     endif
@@ -284,7 +284,7 @@ exported function sendfuncs_multi_placement()
   var deadline := ReadMillisecondClock() + 10000;
   var shown := 0, placed := 0;
   while ( ReadMillisecondClock() < deadline and ( !shown or !placed ) )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or CInt( ev.id ) != 0 )
       continue;
     endif
@@ -332,7 +332,7 @@ endfunction
 function wait_refresh( id, serial, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_REFRESH_OBJ or CInt( ev.id ) != id )
       continue;
     endif
@@ -405,7 +405,7 @@ exported function sendfuncs_single_click( resmgr )
   endif
   var deadline := ReadMillisecondClock() + 10000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or CInt( ev.id ) != 0 )
       continue;
     endif

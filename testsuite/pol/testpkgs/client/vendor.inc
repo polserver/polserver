@@ -62,7 +62,7 @@ function wait_for_report( ack, timeout := 10, what := "merchant_bought" )
   var report := 0;
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ( !acked or !report ) and ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     elseif ( ev.type == what )
@@ -79,14 +79,15 @@ function wait_for_report( ack, timeout := 10, what := "merchant_bought" )
   return report;
 endfunction
 
-// For an answer the core has to drop: the vendor must hear nothing, neither before the client's
-// ack nor for as long after it as a report would take to follow.
+// For an answer the core has to drop: the vendor must hear nothing, neither before a barrier that
+// proves the core has read the answer nor for as long after it as a report would take to follow.
 function sell_unheard( clientcon, vendor_serial, items, quiet := QUIET_SECS )
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := EVT_SELL_ITEMS,
                                arg := struct{ vendor_serial := vendor_serial, items := items },
                                id := 0 } );
-  var acked := 0;
+  var token := 0;
+  var synced := 0;
   var deadline := ReadMillisecondClock() + 10000;
   while ( ReadMillisecondClock() < deadline )
     var ev := Wait_For_Event( POLL_INTERVAL );
@@ -94,13 +95,17 @@ function sell_unheard( clientcon, vendor_serial, items, quiet := QUIET_SECS )
       continue;
     elseif ( ev.type == "merchant_bought" )
       return ret_error( $"the vendor was told of a sale: {ev}" );
-    elseif ( !acked and ev.type == EVT_SELL_ITEMS and ev.id == 0 )
-      acked := 1;
+    elseif ( !token and ev.type == EVT_SELL_ITEMS and ev.id == 0 )
+      token := sync_send( clientcon, 0 );
+    elseif ( token and !synced and ev.type == EVT_SYNC and ev.token == token )
+      synced := 1;
       deadline := ReadMillisecondClock() + quiet * 1000;
     endif
   endwhile
-  if ( !acked )
+  if ( !token )
     return ret_error( "client 0 did not send the answer" );
+  elseif ( !synced )
+    return ret_error( "client 0 never answered the barrier after its answer" );
   endif
   return 1;
 endfunction

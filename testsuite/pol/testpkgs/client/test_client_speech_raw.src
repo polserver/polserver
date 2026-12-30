@@ -42,7 +42,7 @@ endfunction
 function wait_heard_from( id, serial, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or CInt( ev.id ) != id or CInt( ev.serial ) != serial )
       continue;
     endif
@@ -52,15 +52,9 @@ function wait_heard_from( id, serial, timeout := 10 )
 endfunction
 
 // Asserts a client hears nothing at all from the given mobile.
-function nothing_heard_from( id, serial, timeout := QUIET_SECS )
-  var deadline := ReadMillisecondClock() + timeout * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_SPEECH and CInt( ev.id ) == id and CInt( ev.serial ) == serial )
-      return ret_error( $"client {id} heard \"{ev.msg}\"" );
-    endif
-  endwhile
-  return 1;
+function nothing_heard_from( id, serial )
+  return no_event_before_sync( sync_con(), id, { EVT_SPEECH },
+      @( ev ) { return ( CInt( ev.serial ) == serial ) ? $"heard \"{ev.msg}\"" : 0; } );
 endfunction
 
 // The waits above hand back the event they matched; a case has to answer 1, so these are what a
@@ -112,7 +106,7 @@ function collect_ghost_speech( timeout := 10 )
   var theirs := 0;
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or CInt( ev.serial ) != char.serial )
       continue;
     endif

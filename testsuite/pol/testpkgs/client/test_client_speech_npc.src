@@ -222,7 +222,7 @@ function remote( npc, cmd, args := 0 )
 
   var deadline := ReadMillisecondClock() + RESULT_TIMEOUT_SEC * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( ev and ev.type == "result" and ev.cmd == cmd )
       return ev;
     endif

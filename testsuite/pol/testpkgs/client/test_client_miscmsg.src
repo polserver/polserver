@@ -49,7 +49,7 @@ endfunction
 function wait_sysmsg( prefix, timeout := 10 )
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_SPEECH or CInt( ev.id ) != 0 or ev.msg.find( prefix ) != 1 )
       continue;
     endif
@@ -235,14 +235,8 @@ exported function miscmsg_allnames( resmgr )
   if ( !res )
     return res;
   endif
-  var deadline := ReadMillisecondClock() + QUIET_SECS * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_ALL_NAMES )
-      return ret_error( $"an item was named: 0x{ev.serial:x}" );
-    endif
-  endwhile
-  return 1;
+  return no_event_before_sync( clientcon, 0, { EVT_ALL_NAMES },
+      @( ev ) { return $"was told the name of an item: 0x{CInt( ev.serial ):x}"; } );
 endfunction
 
 exported function miscmsg_client_version()
@@ -355,7 +349,7 @@ exported function miscmsg_object_list( resmgr )
   var told_first := 0, told_second := 0;
   var deadline := ReadMillisecondClock() + 10000;
   while ( ( !told_first or !told_second ) and ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev or ev.type != EVT_AOS_TOOLTIP )
       continue;
     endif
@@ -379,13 +373,11 @@ exported function miscmsg_object_list( resmgr )
   if ( !res )
     return res;
   endif
-  var quiet := ReadMillisecondClock() + QUIET_SECS * 1000;
-  while ( ReadMillisecondClock() < quiet )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_AOS_TOOLTIP and CInt( ev.serial ) == first.serial )
-      return ret_error( "a half serial was read as one" );
-    endif
-  endwhile
+  res := no_event_before_sync( clientcon, 0, { EVT_AOS_TOOLTIP },
+      @( ev ) { return ( CInt( ev.serial ) == first.serial ) ? "was answered for a ragged object list" : 0; } );
+  if ( !res )
+    return res;
+  endif
   return client_alive( "survived a ragged object list" );
 endfunction
 
@@ -418,14 +410,8 @@ exported function miscmsg_char_profile()
   if ( !res )
     return res;
   endif
-  var deadline := ReadMillisecondClock() + QUIET_SECS * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_SPEECH and ev.msg.find( "charprofile" ) == 1 )
-      return ret_error( $"a profile was answered for nobody: {ev.msg}" );
-    endif
-  endwhile
-  return 1;
+  return no_event_from_script( clientcon, 0, { EVT_SPEECH },
+      @( ev ) { return ( ev.msg.find( "charprofile" ) == 1 ) ? $"was sent a profile for nobody: {ev.msg}" : 0; } );
 endfunction
 
 // The 0xD7 family, which carries the serial of whoever is sending it and a subcommand. The
@@ -471,12 +457,6 @@ exported function miscmsg_paperdoll_buttons()
   if ( !res )
     return res;
   endif
-  var deadline := ReadMillisecondClock() + QUIET_SECS * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_SPEECH and ev.msg == "guildbutton ran" )
-      return ret_error( "a spoofed packet was acted on" );
-    endif
-  endwhile
-  return 1;
+  return no_event_from_script( clientcon, 0, { EVT_SPEECH },
+      @( ev ) { return ( ev.msg == "guildbutton ran" ) ? "had a spoofed packet acted on" : 0; } );
 endfunction

@@ -255,9 +255,14 @@ function wait_for_cast( timeout := CAST_TIMEOUT )
   return ret_error( $"no spell script ran within {timeout}ms" );
 endfunction
 
-// That no spell ran, which only a quiet period can show. This is the whole cost
-// of a case that refuses a cast, so it is kept to the shared window.
+// That no spell ran. The barrier proves the core has read the request, and a
+// quiet period after it gives a scheduled spell time to run. The barrier takes
+// the events that are queued, so a case checks those first.
 function no_cast_for( ms := QUIET_SECS * 1000 )
+  var res := client_sync( sync_con(), 0 );
+  if ( !res )
+    return res;
+  endif
   var deadline := ReadMillisecondClock() + ms;
   while ( ReadMillisecondClock() < deadline )
     var cast := GetGlobalProperty( "#TestSpellCast" );

@@ -57,7 +57,7 @@ function start_target()
   var announced := 0;
   while ( ReadMillisecondClock() < deadline )
     if ( !announced )
-      var ev := Wait_For_Event( 1 );
+      var ev := Wait_For_Event( EVENT_WAIT_SECS );
       if ( ev and ev.type == "cursor_sent" )
         announced := 1;
       endif
@@ -93,7 +93,7 @@ function collect_refusal( prefix := "", timeout := 15 )
   var res := 0;
   var deadline := ReadMillisecondClock() + timeout * 1000;
   while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( 1 );
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
     if ( !ev )
       continue;
     endif
