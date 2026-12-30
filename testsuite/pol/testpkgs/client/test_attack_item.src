@@ -113,9 +113,10 @@ exported function test_client_attack_destroy_item( resources )
     return ret_error( $"Opponent reappeared after the item got destroyed: {char.opponent}" );
   endif
 
-  ev := waitForClient( 0, { EVT_FIGHT_OCCURING }, QUIET_SECS );
-  if ( ev )
-    return ret_error( $"Client still swings at 0x{ev.defender:x}" );
+  res := no_event_before_sync( clientcon, 0, { EVT_FIGHT_OCCURING },
+      @( ev ) { return $"still swings at 0x{CInt( ev.defender ):x}"; } );
+  if ( !res )
+    return res;
   endif
 
   // and the client is still able to attack another item
@@ -191,9 +192,10 @@ exported function test_client_attack_normal_item( resources )
 
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := "attack", arg := item.serial, id := 0 } );
-  var ev := waitForClient( 0, { EVT_ATTACK }, QUIET_SECS );
-  if ( ev )
-    return ret_error( $"Got a highlight of 0x{ev.serial:x} for a not attackable item" );
+  res := no_event_before_sync( clientcon, 0, { EVT_ATTACK },
+      @( ev ) { return $"got a highlight of 0x{CInt( ev.serial ):x} for a not attackable item"; } );
+  if ( !res )
+    return res;
   endif
 
   if ( char.opponent )
@@ -243,9 +245,10 @@ exported function test_client_attack_kill_item( resources )
     return ret_error( $"Opponent reappeared after the item got destroyed: {char.opponent}" );
   endif
 
-  ev := waitForClient( 0, { EVT_FIGHT_OCCURING }, QUIET_SECS );
-  if ( ev )
-    return ret_error( $"Client still swings at 0x{ev.defender:x}" );
+  res := no_event_before_sync( clientcon, 0, { EVT_FIGHT_OCCURING },
+      @( ev ) { return $"still swings at 0x{CInt( ev.defender ):x}"; } );
+  if ( !res )
+    return res;
   endif
 
   // and the client is still able to attack another item
@@ -389,16 +392,17 @@ exported function test_client_attack_item_dblclick( resources )
   // out of warmode a double click is no attack
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := "double_click", arg := item.serial, id := 0 } );
-  var ev := waitForClient( 0, { EVT_ATTACK }, QUIET_SECS );
-  if ( ev )
-    return ret_error( $"double click attacked outside of warmode: 0x{ev.serial:x}" );
+  var res := no_event_before_sync( clientcon, 0, { EVT_ATTACK },
+      @( ev ) { return $"attacked 0x{CInt( ev.serial ):x} by a double click outside of warmode"; } );
+  if ( !res )
+    return res;
   endif
   if ( char.opponent )
     return ret_error( $"Opponent was selected: {char.opponent}" );
   endif
 
   // in warmode it selects the item
-  var res := set_client_warmode( 1 );
+  res := set_client_warmode( 1 );
   if ( !res )
     return res;
   endif
@@ -406,7 +410,7 @@ exported function test_client_attack_item_dblclick( resources )
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := "double_click", arg := item.serial, id := 0 } );
   while ( 1 )
-    ev := waitForClient( 0, { EVT_ATTACK } );
+    var ev := waitForClient( 0, { EVT_ATTACK } );
     if ( !ev )
       return ret_error( $"double click did not attack the item: {ev}" );
     endif

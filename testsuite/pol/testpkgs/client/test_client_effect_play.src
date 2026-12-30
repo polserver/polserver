@@ -141,26 +141,20 @@ function collect_sounds( timeout := 10 )
   return ret_error( $"client {missing} never heard sound 0x{SOUND_ON_THE_WIRE:x}" );
 endfunction
 
-// Asserts a client is told nothing of this file's making. The whole window is always paid, so it
-// is kept to the round trip a wrongly sent packet would need.
-function nothing_played( id, timeout := QUIET_SECS )
-  var deadline := ReadMillisecondClock() + timeout * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( !ev or CInt( ev.id ) != id )
-      continue;
-    endif
+// Asserts a client is told nothing of this file's making.
+function nothing_played( id )
+  return no_event_before_sync( sync_con(), id, { EVT_EFFECT, EVT_SOUND, EVT_MUSIC }, @( ev ) {
     if ( ev.type == EVT_EFFECT and CInt( ev.graphic ) == EFFECT_GRAPHIC )
-      return ret_error( $"client {id} was told effect 0x{EFFECT_GRAPHIC:x}" );
+      return $"was told effect 0x{EFFECT_GRAPHIC:x}";
     endif
     if ( ev.type == EVT_SOUND and CInt( ev.sound ) == SOUND_ON_THE_WIRE )
-      return ret_error( $"client {id} heard sound 0x{SOUND_ON_THE_WIRE:x}" );
+      return $"heard sound 0x{SOUND_ON_THE_WIRE:x}";
     endif
     if ( ev.type == EVT_MUSIC )
-      return ret_error( $"client {id} was told music {ev.music}" );
+      return $"was told music {ev.music}";
     endif
-  endwhile
-  return 1;
+    return 0;
+  } );
 endfunction
 
 // The two endpoints of an effect, as the client was given them.

@@ -406,6 +406,18 @@ function client_sync( clientcon, id, timeout := 5 )
   return no_event_before_sync( clientcon, id, {}, 0, timeout );
 endfunction
 
+// The same for what a script started by a client's packet would send. The first barrier proves the
+// shard has read the packet, the window gives the script time to run, and the second barrier
+// brings in what it sent.
+function no_event_from_script( clientcon, id, types, matcher := 0 )
+  var res := no_event_before_sync( clientcon, id, types, matcher );
+  if ( !res )
+    return res;
+  endif
+  Sleepms( CInt( QUIET_SECS * 1000 ) );
+  return no_event_before_sync( clientcon, id, types, matcher );
+endfunction
+
 // Waits for an event of one of the given types from the given client. The timeout
 // bounds the whole call, so unrelated events cannot extend it.
 function waitForClient( id, types, timeout := 10 )

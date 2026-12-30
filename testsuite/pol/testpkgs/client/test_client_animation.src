@@ -101,21 +101,11 @@ exported function animation_out_of_range()
   drain_events();
   PerformAction( char, ACTION_BOW );
 
-  var deadline := ReadMillisecondClock() + QUIET_SECS * 1000;
-  var told := 0;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( ev and ev.type == EVT_ANIMATION and CInt( ev.id ) == 1 )
-      told := 1;
-      break;
-    endif
-  endwhile
+  var res := no_event_before_sync( sync_con(), 1, { EVT_ANIMATION },
+      @( ev ) { return $"was told animation {ev.anim} out of range"; } );
 
   MoveObjectToLocation( char2, HOME_X + 1, HOME_Y, 0, flags := MOVEOBJECT_FORCELOCATION );
   wait_for_own_create( 1 );
   drain_events();
-  if ( told )
-    return ret_error( "a client out of range was told the animation" );
-  endif
-  return 1;
+  return res;
 endfunction

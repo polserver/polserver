@@ -374,19 +374,11 @@ function wait_for_design( id, timeout := 10 )
   return ev;
 endfunction
 
-// Asserts that a client is sent no design at all. The whole cost of a case that
-// wants this is the wait, so it is kept short - see the wait cost model in
-// communication.inc.
-function wait_for_no_design( id, timeout := QUIET_SECS )
-  var deadline := ReadMillisecondClock() + timeout * 1000;
-  while ( ReadMillisecondClock() < deadline )
-    var ev := Wait_For_Event( POLL_INTERVAL );
-    if ( !ev or ev.type != EVT_HOUSE_DESIGN or CInt( ev.id ) != id )
-      continue;
-    endif
-    return ret_error( $"client {id} was sent a design at revision {ev.revision}" );
-  endwhile
-  return 1;
+// Asserts that a client is sent no design at all. Uses the barrier; see
+// no_event_before_sync() in communication.inc.
+function wait_for_no_design( id )
+  return no_event_before_sync( sync_con(), id, { EVT_HOUSE_DESIGN },
+      @( ev ) { return $"was sent a design at revision {ev.revision}"; } );
 endfunction
 
 // Asks for the working design and waits for it, which is how a case knows the
