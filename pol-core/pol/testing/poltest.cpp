@@ -81,6 +81,7 @@ bool run_pol_tests()
   RUNTEST( equip_colors_test )
   RUNTEST( uop_test )
   RUNTEST( tokens_test )
+  RUNTEST( symcont_test )
   RUNTEST( dynthreadpool_test )
   //  RUNTEST( dummy )
 

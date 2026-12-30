@@ -132,6 +132,7 @@ void cfgfile_test();
 void equip_colors_test();
 void uop_test();
 void tokens_test();
+void symcont_test();
 void dynthreadpool_test();
 }  // namespace Testing
 }  // namespace Pol

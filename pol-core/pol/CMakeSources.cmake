@@ -440,6 +440,7 @@ set (pol_sources  # sorted !
   testing/testskill.cpp
   testing/testsaveparallel.cpp
   testing/testslots.cpp
+  testing/testsymcont.cpp
   testing/testthreadpool.cpp
   testing/testtokens.cpp
   testing/testvalues.cpp

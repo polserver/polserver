@@ -136,6 +136,8 @@ int EScriptProgram::read( const char* fname )
       }
     }
     fclose( fp );
+    // create_instructions() can throw, and the handlers below close fp when it is set
+    fp = nullptr;
 
     return create_instructions();
   }
@@ -222,6 +224,9 @@ int EScriptProgram::_readToken( Token& token, unsigned position ) const
   token.type = static_cast<BTokenType>( st.type );
   token.lval = st.offset;
 
+  // StoredToken is packed, and Clib::tostring() takes a reference that needs an aligned address
+  const unsigned short offset = st.offset;
+
   token.nulStr();
 
   // FIXME: USED to set lval to 0 for TYP_FUNC.  Not sure if needed anymore.
@@ -232,7 +237,7 @@ int EScriptProgram::_readToken( Token& token, unsigned position ) const
     if ( st.offset >= symbols.length() )
     {
       throw std::runtime_error(
-          "Symbol offset of " + Clib::tostring( st.offset ) + " exceeds symbol store length of " +
+          "Symbol offset of " + Clib::tostring( offset ) + " exceeds symbol store length of " +
           Clib::tostring( symbols.length() ) + " at PC=" + Clib::tostring( position ) );
     }
     token.dataptr = reinterpret_cast<const unsigned char*>( symbols.array() + st.offset );
@@ -241,7 +246,7 @@ int EScriptProgram::_readToken( Token& token, unsigned position ) const
     if ( st.offset >= symbols.length() )
     {
       throw std::runtime_error(
-          "Symbol offset of " + Clib::tostring( st.offset ) + " exceeds symbol store length of " +
+          "Symbol offset of " + Clib::tostring( offset ) + " exceeds symbol store length of " +
           Clib::tostring( symbols.length() ) + " at PC=" + Clib::tostring( position ) );
     }
     std::memcpy( &token.lval, symbols.array() + st.offset, sizeof( int ) );
@@ -250,7 +255,7 @@ int EScriptProgram::_readToken( Token& token, unsigned position ) const
     if ( st.offset >= symbols.length() )
     {
       throw std::runtime_error(
-          "Symbol offset of " + Clib::tostring( st.offset ) + " exceeds symbol store length of " +
+          "Symbol offset of " + Clib::tostring( offset ) + " exceeds symbol store length of " +
           Clib::tostring( symbols.length() ) + " at PC=" + Clib::tostring( position ) );
     }
     std::memcpy( &token.dval, symbols.array() + st.offset, sizeof( double ) );
@@ -262,7 +267,7 @@ int EScriptProgram::_readToken( Token& token, unsigned position ) const
       if ( st.offset >= symbols.length() )
       {
         throw std::runtime_error(
-            "Symbol offset of " + Clib::tostring( st.offset ) + " exceeds symbol store length of " +
+            "Symbol offset of " + Clib::tostring( offset ) + " exceeds symbol store length of " +
             Clib::tostring( symbols.length() ) + " at PC=" + Clib::tostring( position ) );
       }
       DebugToken* dt = (DebugToken*)( symbols.array() + st.offset );
@@ -336,7 +341,7 @@ int EScriptProgram::_readToken( Token& token, unsigned position ) const
       if ( st.offset >= symbols.length() )
       {
         throw std::runtime_error(
-            "Symbol offset of " + Clib::tostring( st.offset ) + " exceeds symbol store length of " +
+            "Symbol offset of " + Clib::tostring( offset ) + " exceeds symbol store length of " +
             Clib::tostring( symbols.length() ) + " at PC=" + Clib::tostring( position ) );
       }
       token.setStr( symbols.array() + st.offset );
@@ -359,7 +364,7 @@ int EScriptProgram::_readToken( Token& token, unsigned position ) const
       if ( st.offset >= symbols.length() )
       {
         throw std::runtime_error(
-            "Symbol offset of " + Clib::tostring( st.offset ) + " exceeds symbol store length of " +
+            "Symbol offset of " + Clib::tostring( offset ) + " exceeds symbol store length of " +
             Clib::tostring( symbols.length() ) + " at PC=" + Clib::tostring( position ) );
       }
       token.setStr( symbols.array() + st.offset );
