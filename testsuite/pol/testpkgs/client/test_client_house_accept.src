@@ -679,13 +679,12 @@ exported function tool_on_a_mobile_with_no_client( resmgn )
   if ( !started )
     return started;
   endif
-  var npc := CreateNpcFromTemplate( ":testclient:test_snooping", house_x, house_y, 0 );
+  var npc := resmgn.CreateNPCFromTemplate( ":testclient:test_snooping", house_x, house_y, 0 );
   if ( !npc )
     return ret_error( $"could not make the npc: {npc}" );
   endif
 
   var res := SendHousingTool( npc, house );
-  npc.Kill();
   if ( res )
     return ret_error( "the tool opened for a mobile with no client" );
   endif
@@ -703,13 +702,12 @@ exported function cancel_by_a_mobile_no_client( resmgn )
   if ( !ev )
     return ev;
   endif
-  var npc := CreateNpcFromTemplate( ":testclient:test_snooping", house_x, house_y, 0 );
+  var npc := resmgn.CreateNPCFromTemplate( ":testclient:test_snooping", house_x, house_y, 0 );
   if ( !npc )
     return ret_error( $"could not make the npc: {npc}" );
   endif
 
   var res := house.cancelediting( npc, 1 );
-  npc.Kill();
   if ( res )
     return ret_error( "a mobile with no client cancelled the session" );
   endif

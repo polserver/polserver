@@ -6,8 +6,6 @@ include "communication";
 
 var char;
 var char2;
-var npc;
-var corpse;
 
 var clientcon := getClientConnection();
 
@@ -24,60 +22,48 @@ program chartests()
   endif
 endprogram
 
-function cleanup()
-  if ( npc )
-    npc.kill();
-    npc := 0;
-  endif
-  if ( corpse )
-    DestroyItem( corpse );
-    corpse := 0;
-  endif
+function destroy_item( item )
+  return DestroyItem( item );
 endfunction
 
-function cleanup_ret_error( err )
-  cleanup();
-  return ret_error( err );
-endfunction
-
-exported function test_corpse_equipment()
-  var res, corpse_equipment, corpse_content, goldcoin;
+exported function test_corpse_equipment( resources )
+  var res, npc, corpse, corpse_equipment, corpse_content, goldcoin;
 
   // Clean up old, leftover corpses from other tests
-  foreach corpse in ListItemsNearLocationOfType( 100, 100, 0, 15, 0x2006 )
-    DestroyItem( corpse );
+  foreach old in ListItemsNearLocationOfType( 100, 100, 0, 15, 0x2006 )
+    DestroyItem( old );
   endforeach
 
   if ( !( res := MoveObjectToLocation( char, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION ) ) )
-    return cleanup_ret_error( $"Could not move player: {res}" );
+    return ret_error( $"Could not move player: {res}" );
   endif
 
-  if ( !( npc := CreateNPCFromTemplate( ":testnpc:probe_npc", 100, 100, 0 ) ) )
-    return cleanup_ret_error( $"Could not create npc: {npc}" );
+  if ( !( npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", 100, 100, 0 ) ) )
+    return ret_error( $"Could not create npc: {npc}" );
   endif
 
   if ( !( res := EquipFromTemplate( npc, "StartingEquipment" ) ) )
-    return cleanup_ret_error( $"Could not equip template: {res}" );
+    return ret_error( $"Could not equip template: {res}" );
   endif
 
-  if ( !( goldcoin := CreateItemInContainer( npc.backpack, "goldcoin", 1000 ) ) )
-    return cleanup_ret_error( $"Could not create goldcoin in backpack: {goldcoin}" );
+  if ( !( goldcoin := resources.CreateItemInContainer( npc.backpack, "goldcoin", 1000 ) ) )
+    return ret_error( $"Could not create goldcoin in backpack: {goldcoin}" );
   endif
 
   npc.kill();
-  npc := 0;
   Sleep( 1 );
 
   if ( !( corpse := ListItemsNearLocationOfType( 100, 100, 0, 1, 0x2006 )[1] ) )
-    return cleanup_ret_error( $"Could not find corpse" );
+    return ret_error( $"Could not find corpse" );
   endif
+  resources.AddCleanup( corpse, @destroy_item );
 
   //
   // The corpse_content should only contain the equipped items (and not the goldcoin),
   // as the container has not been opened.
   //
   if ( !( corpse_equipment := list_client_equipment( clientcon, 0, corpse.serial ) ) )
-    return cleanup_ret_error( $"Could not list corpse equipment: {corpse_equipment}" );
+    return ret_error( $"Could not list corpse equipment: {corpse_equipment}" );
   endif
 
   var corpse_equipment_serials := array{};
@@ -91,21 +77,21 @@ exported function test_corpse_equipment()
   if ( corpse_equipment_serials.size() )
     res := client_finds_obj( clientcon, 0, corpse_equipment_serials[1], corpse.serial );
     if ( !res )
-      return cleanup_ret_error( $"Client never saw the corpse equipment: {res}" );
+      return ret_error( $"Client never saw the corpse equipment: {res}" );
     endif
   endif
 
   if ( !( corpse_content := list_client_objs( clientcon, 0, corpse.serial ) ) )
-    return cleanup_ret_error( $"Could not get first corpse content: {corpse_content}" );
+    return ret_error( $"Could not get first corpse content: {corpse_content}" );
   endif
 
   if ( Len( corpse_content.objs ) != Len( corpse_equipment.objs ) )
-    return cleanup_ret_error( $"corpse_content and corpse_equipment not equal: {corpse_content.objs} != {corpse_equipment.objs}" );
+    return ret_error( $"corpse_content and corpse_equipment not equal: {corpse_content.objs} != {corpse_equipment.objs}" );
   endif
 
   foreach content in ( corpse_content.objs )
     if ( !( content.serial in corpse_equipment_serials ) )
-      return cleanup_ret_error( $"Content {content.serial:x} not in corpse equipment" );
+      return ret_error( $"Content {content.serial:x} not in corpse equipment" );
     endif
   endforeach
 
@@ -115,7 +101,7 @@ exported function test_corpse_equipment()
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := "double_click", arg := corpse.serial, id := 0 } );
   if ( !( res := waitForClient( 0, { EVT_DOUBLE_CLICK } ) ) )
-    return cleanup_ret_error( $"Could not double-click corpse: {res}" );
+    return ret_error( $"Could not double-click corpse: {res}" );
   endif
 
   res := client_finds_obj( clientcon, 0, goldcoin.serial, corpse.serial );
@@ -123,6 +109,5 @@ exported function test_corpse_equipment()
     res := 1;
   endif
 
-  cleanup();
   return res;
 endfunction

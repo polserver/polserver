@@ -399,8 +399,8 @@ exported function boat_update_range( resmgn )
   return 1;
 endfunction
 
-exported function boat_nondefault_control_script()
-  var boat2 := CreateMultiAtLocation( 20, 30, -4, 0x11002, CRMULTI_FACING_EAST );
+exported function boat_nondefault_control_script( resources )
+  var boat2 := resources.CreateMultiAtLocation( 20, 30, -4, 0x11002, CRMULTI_FACING_EAST );
   if ( !boat2 )
     return ret_error( $"Failed to create boat: {boat2}" );
   endif
@@ -409,24 +409,20 @@ exported function boat_nondefault_control_script()
   var actual := boat2.process.name;
 
   if ( actual != expected )
-    DestroyMulti( boat2 );
     return ret_error( $"Boat 0x11002 control script mismatch, expected '{expected}' != actual '{actual}'" );
   endif
 
-  DestroyMulti( boat2 );
   return 1;
 endfunction
 
-exported function boat_bad_control_script_no_crash()
-  var boat2 := CreateMultiAtLocation( 20, 30, -4, 0x11003, CRMULTI_FACING_EAST );
+exported function boat_bad_control_script_no_crash( resources )
+  var boat2 := resources.CreateMultiAtLocation( 20, 30, -4, 0x11003, CRMULTI_FACING_EAST );
   if ( !boat2 )
     return ret_error( $"Failed to create boat: {boat2}" );
   elseif ( boat2.process )
-    DestroyMulti( boat2 );
     return ret_error( $"Boat has an unexpected control script: {boat.process.name}" );
   endif
 
-  DestroyMulti( boat2 );
   return 1;
 endfunction
 
@@ -612,14 +608,14 @@ endfunction
 // 0xF7 boat packet is the one reader with no such check, so a registration that outlives the item's
 // departure shows up there -- as an item announced to everyone near the boat, wherever in the world
 // it has actually gone.
-exported function boat_forgets_moved_item()
+exported function boat_forgets_moved_item( resources )
   MoveBoatXY( boat, 10, 50 );
   var h := getstandingheight( 11, 50, boat.z, boat.realm );
   MoveObjectToLocation( char, 11, 50, h.z );
   while ( !waitForClient( 0, { EVT_OWNCREATE } ) )
   endwhile
 
-  var item := CreateItemAtLocation( 11, 50, h.z, 0x3e3f, 1, boat.realm );
+  var item := resources.CreateItemAtLocation( 11, 50, h.z, 0x3e3f, 1, boat.realm );
   if ( !item )
     return ret_error( "Failed to create item {}".format( item ) );
   endif
@@ -628,7 +624,6 @@ exported function boat_forgets_moved_item()
   // move itself tells the client to forget it.
   var moveres := MoveObjectToLocation( item, 100, 100, 0, flags := MOVEITEM_IGNOREMOVABLE );
   if ( !moveres )
-    DestroyItem( item );
     return ret_error( "Failed to move the item off the boat: {}".format( moveres ) );
   endif
   Clear_Event_Queue();
@@ -646,7 +641,6 @@ exported function boat_forgets_moved_item()
   while ( 1 )
     var ev := waitForClient( 0, { EVT_LIST_OBJS, EVT_OUT_OF_RANGE_OBJ } );
     if ( !ev )
-      DestroyItem( item );
       return ev;
     endif
     if ( ev.type == EVT_LIST_OBJS )
@@ -657,7 +651,6 @@ exported function boat_forgets_moved_item()
     endif
   endwhile
 
-  DestroyItem( item );
   MoveObjectToLocation( char, 1, 1, 1, flags := MOVEOBJECT_FORCELOCATION );
   while ( !waitForClient( 0, { EVT_OWNCREATE } ) )
   endwhile

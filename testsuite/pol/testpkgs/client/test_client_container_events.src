@@ -28,13 +28,17 @@ program test_item_move()
   return 1;
 endprogram
 
-exported function test_container_events()
+function destroy_item( item )
+  return DestroyItem( item );
+endfunction
+
+exported function test_container_events( resources )
   var ret, container, item, remaining_item;
   do
     var evs, expected_caninsert_args, expected_oninsert_args, expected_canremove_args,
         expected_onremove_args;
 
-    container := CreateItemAtLocation( char.x, char.y, char.z, "container_events" );
+    container := resources.CreateItemAtLocation( char.x, char.y, char.z, "container_events" );
     if ( !container )
       ret := ret_error( $"Could not create container: {container}" );
       break;
@@ -45,7 +49,7 @@ exported function test_container_events()
     // ----------
     // Create 750 coins on ground.
     // ----------
-    item := CreateItemAtLocation( char.x, char.y, char.z, "goldcoin", amount := 750 );
+    item := resources.CreateItemAtLocation( char.x, char.y, char.z, "goldcoin", 750 );
     if ( !item )
       ret := ret_error( $"Could not create item: {item}" );
       break;
@@ -106,6 +110,7 @@ exported function test_container_events()
       ret := ret_error( "Could not find remaining gold coin on ground." );
       break;
     endif
+    resources.AddCleanup( remaining_item, @destroy_item );
 
     if ( !( evs := lift_item( ret, remaining_item.serial, 250, {}, { EVT_LIFT_ITEM } ) ) )
       break;
@@ -162,6 +167,7 @@ exported function test_container_events()
       ret := ret_error( "Could not find remaining gold coin on ground." );
       break;
     endif
+    resources.AddCleanup( remaining_item, @destroy_item );
 
     expected_onremove_args := { char, container, item, 250, MOVETYPE_PLAYER,
                                 remaining_item /* split_from */ };
@@ -178,18 +184,6 @@ exported function test_container_events()
 
     ret := 1;
   dowhile ( false );
-
-  if ( container )
-    DestroyItem( container );
-  endif
-
-  if ( item )
-    DestroyItem( item );
-  endif
-
-  if ( remaining_item )
-    DestroyItem( remaining_item );
-  endif
 
   return ret;
 endfunction

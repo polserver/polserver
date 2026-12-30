@@ -122,13 +122,13 @@ exported function cursor_refuses_the_leader( unused resmgn )
   return party_finish( 1 );
 endfunction
 
-exported function cursor_ignores_a_stranger( unused resmgn )
+exported function cursor_ignores_a_stranger( resmgn )
   // Somebody who is not in the party is not removed from it, and nothing is said about it.
   var res := build_party();
   if ( !res )
     return res;
   endif
-  var npc := CreateNpcFromTemplate( ":testnpc:probe_npc", char.x, char.y + 2, char.z );
+  var npc := resmgn.CreateNPCFromTemplate( ":testnpc:probe_npc", char.x, char.y + 2, char.z );
   if ( !npc )
     return party_fail( $"could not create the probe npc: {npc}" );
   endif
@@ -137,12 +137,10 @@ exported function cursor_ignores_a_stranger( unused resmgn )
   send_party_remove( 0, 0x7FFFFFF0 );
   res := collect_events( { want_cliloc( 0, CLP_WHO_TO_REMOVE ) } );
   if ( !res )
-    npc.destroy();
     return party_fail( $"the leader was not asked who to remove: {res}" );
   endif
 
   res := answer_cursor( 0, npc.serial );
-  npc.destroy();
   if ( !res )
     return party_fail( res.errortext );
   endif

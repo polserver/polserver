@@ -61,12 +61,11 @@ xooo
 ox-o
 ooxo
 */
-exported function path_blocking_diagonal()
-  var wall := CreateItemAtLocation( 102, 101, 0, 0x6 );
+exported function path_blocking_diagonal( resources )
+  var wall := resources.CreateItemAtLocation( 102, 101, 0, 0x6 );
   var res := FindPath( 100, 100, 0, 102, 102, 0, realm := _DEFAULT_REALM, flags := FP_IGNORE_MOBILES,
                        searchskirt := 5 );
   var expected := { struct{ x := 101, y := 101, z := 0 }, struct{ x := 102, y := 102, z := 0 } };
-  DestroyItem( wall );
   var comp := compare_path( res, expected );
   if ( !comp )
     return comp;
@@ -87,17 +86,15 @@ oo-x
 o-xo
 oooo
 */
-exported function path_blocking_diagonal2()
-  var wall := CreateItemAtLocation( 102, 101, 0, 0x6 );
-  var wall2 := CreateItemAtLocation( 101, 102, 0, 0x6 );
+exported function path_blocking_diagonal2( resources )
+  var wall := resources.CreateItemAtLocation( 102, 101, 0, 0x6 );
+  var wall2 := resources.CreateItemAtLocation( 101, 102, 0, 0x6 );
   var res := FindPath( 100, 100, 0, 102, 102, 0, realm := _DEFAULT_REALM, flags := FP_IGNORE_MOBILES,
                        searchskirt := 5 );
   var expected := { struct{ x := 101, y := 100, z := 0 },
                     struct{ x := 102, y := 100, z := 0 },
                     struct{ x := 103, y := 101, z := 0 },
                     struct{ x := 102, y := 102, z := 0 } };
-  DestroyItem( wall );
-  DestroyItem( wall2 );
   var comp := compare_path( res, expected );
   if ( !comp )
     return comp;
@@ -110,13 +107,11 @@ OOOO
 OX-o
 O-Xo
 */
-exported function path_water_blocking2()
-  var wall := CreateItemAtLocation( 29, 28, 0, 0x6 );
-  var wall2 := CreateItemAtLocation( 28, 29, 0, 0x6 );
+exported function path_water_blocking2( resources )
+  var wall := resources.CreateItemAtLocation( 29, 28, 0, 0x6 );
+  var wall2 := resources.CreateItemAtLocation( 28, 29, 0, 0x6 );
   var res := FindPath( 28, 28, 0, 29, 29, 0, realm := _DEFAULT_REALM, flags := FP_IGNORE_MOBILES,
                        searchskirt := 5 );
-  DestroyItem( wall );
-  DestroyItem( wall2 );
   if ( res.errortext != "Failed to find a path." )
     return ret_error( $"expected failed to find path, got: {res}" );
   endif
@@ -136,9 +131,9 @@ OX-X
 O-o
 Ooo
 */
-exported function path_water_blocking2_ls()
-  var wall := CreateItemAtLocation( 29, 28, 0, 0x6 );
-  var wall2 := CreateItemAtLocation( 28, 29, 0, 0x6 );
+exported function path_water_blocking2_ls( resources )
+  var wall := resources.CreateItemAtLocation( 29, 28, 0, 0x6 );
+  var wall2 := resources.CreateItemAtLocation( 28, 29, 0, 0x6 );
   var res := FindPath( 28, 28, 0, 29, 29, 0, realm := _DEFAULT_REALM, flags := FP_IGNORE_MOBILES,
                        searchskirt := 5, movemode := "LS" );
   var expected := { struct{ x := 27, y := 29, z := -5 },
@@ -149,8 +144,6 @@ exported function path_water_blocking2_ls()
                      struct{ x := 30, y := 28, z := -5 },
                      struct{ x := 29, y := 29, z := 0 } };
 
-  DestroyItem( wall );
-  DestroyItem( wall2 );
   var comp := compare_path( res, expected );
   if ( !comp )
     comp := compare_path( res, expected2 );
@@ -171,13 +164,11 @@ exported function path_wrongmovemode()
 endfunction
 
 // end of map with blocking walls
-exported function path_failure_end_of_map()
-  var wall := CreateItemAtLocation( 191, 190, 0, 0x6 );
-  var wall2 := CreateItemAtLocation( 190, 191, 0, 0x6 );
+exported function path_failure_end_of_map( resources )
+  var wall := resources.CreateItemAtLocation( 191, 190, 0, 0x6 );
+  var wall2 := resources.CreateItemAtLocation( 190, 191, 0, 0x6 );
   var res := FindPath( 191, 191, 0, 190, 190, 0, realm := _DEFAULT_REALM, flags := FP_IGNORE_MOBILES,
                        searchskirt := 5, movemode := "LS" );
-  DestroyItem( wall );
-  DestroyItem( wall2 );
   if ( res.errortext != "Failed to find a path." )
     return ret_error( $"expected failed to find path, got: {res}" );
   endif
@@ -185,13 +176,11 @@ exported function path_failure_end_of_map()
 endfunction
 
 // end of map with blocking walls
-exported function path_failure_end_of_map2()
-  var wall := CreateItemAtLocation( 1, 0, 0, 0x6 );
-  var wall2 := CreateItemAtLocation( 0, 1, 0, 0x6 );
+exported function path_failure_end_of_map2( resources )
+  var wall := resources.CreateItemAtLocation( 1, 0, 0, 0x6 );
+  var wall2 := resources.CreateItemAtLocation( 0, 1, 0, 0x6 );
   var res := FindPath( 0, 0, 0, 1, 1, 0, realm := _DEFAULT_REALM, flags := FP_IGNORE_MOBILES,
                        searchskirt := 5, movemode := "LS" );
-  DestroyItem( wall );
-  DestroyItem( wall2 );
   if ( res.errortext != "Failed to find a path." )
     return ret_error( $"expected failed to find path, got: {res}" );
   endif

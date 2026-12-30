@@ -7,8 +7,8 @@ program npc_ai()
   return 1;
 endprogram
 
-exported function npc_ai_movement()
-  var npc := CreateNPCFromTemplate( ":testnpc:test_movement", 100, 100, 0 );
+exported function npc_ai_movement( resources )
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:test_movement", 100, 100, 0 );
   if ( !npc )
     return ret_error( "Could not create NPC: " + npc );
   endif
@@ -39,24 +39,24 @@ function wait_for_prop( npc, propname, max_try := 50 )
   return ret_error( "Timeout waiting for {} on serial {}".format( propname, npc.serial ) );
 endfunction
 
-exported function npc_enteredarea()
-  return npc_test_areaevents( ":testnpc:test_enteredarea", 1 );
+exported function npc_enteredarea( resources )
+  return npc_test_areaevents( resources, ":testnpc:test_enteredarea", 1 );
 endfunction
 
-exported function npc_enteredarea_npconly()
-  return npc_test_areaevents( ":testnpc:test_enteredarea_onlynpc", 1 );
+exported function npc_enteredarea_npconly( resources )
+  return npc_test_areaevents( resources, ":testnpc:test_enteredarea_onlynpc", 1 );
 endfunction
 
-exported function npc_enteredarea_pconly()
-  return npc_test_areaevents( ":testnpc:test_enteredarea_onlypc", 0 );
+exported function npc_enteredarea_pconly( resources )
+  return npc_test_areaevents( resources, ":testnpc:test_enteredarea_onlypc", 0 );
 endfunction
 
-function npc_test_areaevents( template, expected_to_see )
+function npc_test_areaevents( resources, template, expected_to_see )
   var x := 100;
   var y := 100;
   var range := 10; // defined in ai_enteredarea.src
 
-  var npc := CreateNPCFromTemplate( template, x, y, 0 );
+  var npc := resources.CreateNPCFromTemplate( template, x, y, 0 );
   if ( !npc )
     return ret_error( "Could not create NPC: " + npc );
   endif
@@ -67,24 +67,29 @@ function npc_test_areaevents( template, expected_to_see )
   endif
 
   // test if it can see npcs created at the four borders of the event range
-  var probe_npc1 := CreateNPCFromTemplate( ":testnpc:probe_npc", x + range, y + range, 0 );
-  var probe_npc2 := CreateNPCFromTemplate( ":testnpc:probe_npc", x - range, y - range, 0 );
-  var probe_npc3 := CreateNPCFromTemplate( ":testnpc:probe_npc", x - range, y + range, 0 );
-  var probe_npc4 := CreateNPCFromTemplate( ":testnpc:probe_npc", x + range, y - range, 0 );
+  var probe_npc1 := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x + range, y + range,
+                                                     0 );
+  var probe_npc2 := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x - range, y - range,
+                                                     0 );
+  var probe_npc3 := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x - range, y + range,
+                                                     0 );
+  var probe_npc4 := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x + range, y - range,
+                                                     0 );
 
   // test if it CANT see npcs created right outside the border of the event range
-  var probe_npc1_notseen := CreateNPCFromTemplate( ":testnpc:probe_npc", x + range, y + range + 1,
-                                                   0 );
-  var probe_npc2_notseen := CreateNPCFromTemplate( ":testnpc:probe_npc", x - range, y - range - 1,
-                                                   0 );
-  var probe_npc3_notseen := CreateNPCFromTemplate( ":testnpc:probe_npc", x - range - 1, y + range,
-                                                   0 );
-  var probe_npc4_notseen := CreateNPCFromTemplate( ":testnpc:probe_npc", x + range + 1, y - range,
-                                                   0 );
+  var probe_npc1_notseen := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x + range,
+                                                             y + range + 1, 0 );
+  var probe_npc2_notseen := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x - range,
+                                                             y - range - 1, 0 );
+  var probe_npc3_notseen := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x - range - 1,
+                                                             y + range, 0 );
+  var probe_npc4_notseen := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", x + range + 1,
+                                                             y - range, 0 );
 
   // test if it can see an npc created outside, then moved in
-  var probe_npc_outside_then_in := CreateNPCFromTemplate( ":testnpc:probe_npc", x + range + 10,
-                                                          y - range - 10, 0 );
+  var probe_npc_outside_then_in := resources.CreateNPCFromTemplate( ":testnpc:probe_npc",
+                                                                    x + range + 10, y - range - 10,
+                                                                    0 );
   MoveObjectToLocation( probe_npc_outside_then_in, x + range - 2, y + range - 2, 0 );
 
   // the order matters
@@ -176,20 +181,6 @@ function npc_test_areaevents( template, expected_to_see )
     endforeach
   endif
 
-  npc.kill();
-
-  probe_npc1.kill();
-  probe_npc2.kill();
-  probe_npc3.kill();
-  probe_npc4.kill();
-
-  probe_npc1_notseen.kill();
-  probe_npc2_notseen.kill();
-  probe_npc3_notseen.kill();
-  probe_npc4_notseen.kill();
-
-  probe_npc_outside_then_in.kill();
-
   return 1;
 endfunction
 
@@ -224,36 +215,31 @@ exported function test_load_desc_props( resources )
   return 1;
 endfunction
 
-exported function test_npc_realm_move()
+exported function test_npc_realm_move( resources )
   // crashed by wrongly converting coordinates between realms
-  var npc := CreateNPCFromTemplate( ":testnpc:load_npc", 100, 100, 0 );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:load_npc", 100, 100, 0 );
   if ( !npc )
     return ret_error( "Could not create NPC: " + npc );
   endif
 
   MoveObjectToLocation( npc, 1000, 1000, 0, "britannia2", MOVEOBJECT_FORCELOCATION );
   if ( npc.x != 1000 || npc.y != 1000 || npc.realm != "britannia2" )
-    var res := $"Failed initial move: {npc.x},{npc.y},{npc.realm}";
-    npc.kill();
-    return ret_error( res );
+    return ret_error( $"Failed initial move: {npc.x},{npc.y},{npc.realm}" );
   endif
 
   MoveObjectToLocation( npc, 10, 10, 0, "britannia", MOVEOBJECT_FORCELOCATION );
   if ( npc.x != 10 || npc.y != 10 || npc.realm != "britannia" )
-    var res := $"Failed to move: {npc.x},{npc.y},{npc.realm}";
-    npc.kill();
-    return ret_error( res );
+    return ret_error( $"Failed to move: {npc.x},{npc.y},{npc.realm}" );
   endif
 
-  npc.kill();
   return 1;
 endfunction
 
 /*
  Test that with WarmodeInhibitsRegen=3 (NPCs Only), an _NPC_ in war mode _will not_ regenerate health.
 */
-exported function npc_warmodeinhibitsregen()
-  var npc := CreateNPCFromTemplate( ":testnpc:load_npc", 100, 100, 0 );
+exported function npc_warmodeinhibitsregen( resources )
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:load_npc", 100, 100, 0 );
   if ( !npc )
     return ret_error( "Could not create NPC: " + npc );
   endif
@@ -263,7 +249,6 @@ exported function npc_warmodeinhibitsregen()
   var damaged_health := GetVital( npc, "Life" );
   Sleep( 6 );
   var waited_health := GetVital( npc, "Life" );
-  npc.kill();
 
   if ( damaged_health != waited_health )
     return ret_error( $"NPC health changed between sleeping: {damaged_health} -> {waited_health}" );

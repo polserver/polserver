@@ -3,12 +3,16 @@ use uo;
 
 include "testutil";
 
+function destroy_item( item )
+  return DestroyItem( item );
+endfunction
+
 //
 // Death splits a backpack in two: newbie, no-drop and insured items stay behind, everything else
 // goes onto the corpse. The items that stay are never taken out of the pack at all, so they keep
 // their cell and the order they were already in.
 //
-exported function death_keeps_pack_items()
+exported function death_keeps_pack_items( resources )
   var a := FindAccount( "testdeathpack" );
   var char := a.getcharacter( 1 );
   if ( !char )
@@ -28,10 +32,10 @@ exported function death_keeps_pack_items()
 
   // Interleaved on purpose: the survivors have to keep their order even though the items sitting
   // between them are taken away.
-  var keep_first := CreateItemInContainer( bp, 0x1F03 );
-  var taken_first := CreateItemInContainer( bp, 0x1F03 );
-  var keep_second := CreateItemInContainer( bp, 0x1F03 );
-  var taken_second := CreateItemInContainer( bp, 0x1F03 );
+  var keep_first := resources.CreateItemInContainer( bp, 0x1F03 );
+  var taken_first := resources.CreateItemInContainer( bp, 0x1F03 );
+  var keep_second := resources.CreateItemInContainer( bp, 0x1F03 );
+  var taken_second := resources.CreateItemInContainer( bp, 0x1F03 );
   if ( !keep_first or !taken_first or !keep_second or !taken_second )
     return ret_error( "Could not fill the backpack" );
   endif
@@ -57,6 +61,7 @@ exported function death_keeps_pack_items()
   if ( !corpse )
     return ret_error( "Could not find the corpse" );
   endif
+  resources.AddCleanup( corpse, @destroy_item );
 
   // By index rather than by count: the equipment loop puts the character's own newbie clothing
   // into the pack afterwards, and how much of that there is belongs to the shard's config.
@@ -84,6 +89,5 @@ exported function death_keeps_pack_items()
     res := ret_error( "The corpse did not take the items death was allowed to take" );
   endif
 
-  DestroyItem( corpse );
   return res;
 endfunction
