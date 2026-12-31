@@ -68,7 +68,15 @@ endfunction
 
 // Logs the character in again with the old client attached. Collects the new client's arrival and
 // the end of the gump in one loop, since either can come first. Returns the event that ended it.
-function take_over( is_gump_end )
+function take_over( old_id, is_gump_end )
+  // the sync makes sure the old client has taken the todo before the takeover drops it
+  clientcon.sendevent( struct{ todo := "expect_disconnect", id := old_id } );
+  var synced := client_sync( clientcon, old_id );
+  if ( !synced )
+    log_out( old_id );
+    return synced;
+  endif
+
   var id := next_id;
   next_id += 1;
   send_connect( id );
@@ -117,7 +125,7 @@ exported function reconnect_ends_event_gump( unused resmgr )
     return ret_error( $"the gump never opened: {res}" );
   endif
 
-  var ev := take_over( @( ev ) {
+  var ev := take_over( id, @( ev ) {
     return ev.type == SYSEVENT_GUMP_RESPONSE;
   } );
   if ( !ev )
@@ -145,7 +153,7 @@ exported function reconnect_ends_blocking_gump( resmgr )
     return ret_error( $"the gump never opened: {waiter}" );
   endif
 
-  var ev := take_over( @( ev ) {
+  var ev := take_over( id, @( ev ) {
     return ev.?closed;
   } );
   if ( !ev )

@@ -56,6 +56,14 @@ exported function reattach_cancels_the_trade( resmgn )
   endif
   var cont2 := char2.tradewindow.serial;
 
+  // the sync makes sure the old client has taken the todo before the new login drops it
+  clientcon.sendevent( struct{ todo := "expect_disconnect", id := TRADER_OLD_ID } );
+  res := client_sync( clientcon, TRADER_OLD_ID );
+  if ( !res )
+    log_out( TRADER_OLD_ID );
+    return res;
+  endif
+
   // the same account and character again, with the old client still attached
   Clear_Event_Queue();
   var cancel := log_in_again( TRADER_NEW_ID );
