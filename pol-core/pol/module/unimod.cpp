@@ -13,6 +13,7 @@
 #include "bscript/bstring.h"
 #include "clib/clib_endian.h"
 #include "clib/logfacility.h"
+#include "clib/strutil.h"
 #include "pol/accounts/account.h"
 #include "pol/item/item.h"
 #include "pol/mobile/charactr.h"
@@ -70,15 +71,12 @@ void handle_unicode_prompt( Client* client, Core::PKTBI_C2* msg )
     valstack = new BObject( new BError( "Malformed return-packet from client" ) );
   }*/
 
-  char lang[4];
-  memcpy( lang, msg->lang, 4 );
-
   // String::fromUTF16 performs all the error checks
   // "Invalid unicode" will be returned if completly broken, but do we really need to take care?
   if ( uniemod != nullptr && uniemod->prompt_chr != nullptr )
   {
     std::unique_ptr<Bscript::BStruct> retval( new Bscript::BStruct() );
-    retval->addMember( "lang", new Bscript::String( lang ) );
+    retval->addMember( "lang", new Bscript::String( Clib::fixed_width_string( msg->lang ) ) );
     retval->addMember( "text",
                        new Bscript::String( Bscript::String::fromUTF16( msg->wtext, textlen ) ) );
     uniemod->exec.ValueStack.back().set( new Bscript::BObject( retval.release() ) );

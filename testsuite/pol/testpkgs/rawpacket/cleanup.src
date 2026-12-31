@@ -1,7 +1,9 @@
 use uo;
 
-// the account test_rawpacket_proxy.src logs in to
-var a := FindAccount( "rawproxy" );
-if ( a )
-  a.delete();
-endif
+// the accounts test_rawpacket_proxy.src and test_rawpacket_login.src log in to
+foreach name in ( { "rawproxy", "rawlogin_account_of_30_letters" } )
+  var a := FindAccount( name );
+  if ( a )
+    a.delete();
+  endif
+endforeach

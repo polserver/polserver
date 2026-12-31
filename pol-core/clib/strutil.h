@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <fmt/compile.h>
 #include <fmt/format.h>
+#include <string.h>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -46,6 +47,13 @@ std::string tostring( const T& value )
   requires std::is_enum<T>::value
 {
   return fmt::to_string( fmt::underlying( value ) );
+}
+
+/// The text of a fixed-width field, which has a terminator only when the text is shorter than it.
+template <size_t N>
+std::string fixed_width_string( const char ( &field )[N] )
+{
+  return std::string( field, strnlen( field, N ) );
 }
 
 /// Writes into the caller's strings, so a line-by-line reader can reuse the same two forever.

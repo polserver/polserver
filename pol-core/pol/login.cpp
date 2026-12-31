@@ -27,6 +27,7 @@
 #include "clib/clib_endian.h"
 #include "clib/logfacility.h"
 #include "clib/rawtypes.h"
+#include "clib/strutil.h"
 #include "plib/systemstate.h"
 #include "plib/uoexpansion.h"
 #include "pol/accounts/account.h"
@@ -127,7 +128,7 @@ void loginserver_login( Network::Client* client, PKTIN_80* msg )
     return;
   }
 
-  Accounts::Account* acct = Accounts::find_account( msg->name );
+  Accounts::Account* acct = Accounts::find_account( Clib::fixed_width_string( msg->name ).c_str() );
   if ( !acct )
   {
     send_login_error( client, LOGIN_ERROR_NO_ACCOUNT );
@@ -143,7 +144,7 @@ void loginserver_login( Network::Client* client, PKTIN_80* msg )
 
   bool correct_password = false;
 
-  std::string msgpass = msg->password;
+  std::string msgpass = Clib::fixed_width_string( msg->password );
   std::string acctname = acct->name();
   std::string temp;
   Clib::MD5_Encrypt( acctname + msgpass, temp );  // MD5
@@ -382,7 +383,7 @@ void login2( Network::Client* client, PKTIN_91* msg )  // Gameserver login and c
   /* Hmm, might have to re-search for account.
      For now, we already have the account in client->acct.
      Might work different if real loginservers were used. */
-  Accounts::Account* acct = Accounts::find_account( msg->name );
+  Accounts::Account* acct = Accounts::find_account( Clib::fixed_width_string( msg->name ).c_str() );
   if ( acct == nullptr )
   {
     send_login_error( client, LOGIN_ERROR_NO_ACCOUNT );
@@ -394,7 +395,7 @@ void login2( Network::Client* client, PKTIN_91* msg )  // Gameserver login and c
   bool correct_password = false;
 
   // dave changed 6/5/3, always authenticate with hashed user+pass
-  std::string msgpass = msg->password;
+  std::string msgpass = Clib::fixed_width_string( msg->password );
   std::string acctname = acct->name();
   std::string temp;
   Clib::MD5_Encrypt( acctname + msgpass, temp );  // MD5
