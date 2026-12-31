@@ -1317,12 +1317,14 @@ BObjectImp* OSExecutorModule::mf_LoadExportedScript()
       ERROR_PRINTLN( "Error reading script {}", sd.name() );
       return new Bscript::BError( "Unable to read script" );
     }
-    Core::UOExecutor* uoexec = Core::create_script_executor();
-    uoexec->keep_alive( true );
-    Core::add_common_exmods( *uoexec );
-    uoexec->addModule( new Module::UOExecutorModule( *uoexec ) );
+    std::unique_ptr<Core::UOExecutor> new_uoexec( Core::create_script_executor() );
+    new_uoexec->keep_alive( true );
+    Core::add_common_exmods( *new_uoexec );
+    new_uoexec->addModule( new Module::UOExecutorModule( *new_uoexec ) );
 
-    uoexec->setProgram( program.get() );
+    if ( !new_uoexec->setProgram( program.get() ) )
+      return new BError( "Unable to run script" );
+    Core::UOExecutor* uoexec = new_uoexec.release();
     if ( program->haveProgram )
     {
       for ( int i = (int)( arr->ref_arr.size() ) - 1; i >= 0; --i )

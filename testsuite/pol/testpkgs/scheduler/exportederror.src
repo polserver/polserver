@@ -1,0 +1,38 @@
+use os;
+use uo;
+
+// Exported functions that end with a runtime error or are killed.
+program exportederror()
+  return 1;
+endprogram
+
+function throw_error()
+  PolCore().internal( 9 );
+endfunction
+
+exported function throws()
+  throw_error();
+  return "not reached";
+endfunction
+
+exported function runs( callback )
+  return callback();
+endfunction
+
+exported function answers()
+  return "answer";
+endfunction
+
+exported function killed_with_child()
+  start_script( "exportederror_helper", { "kill", GetProcess() } );
+  return Run_Script( "exportederror_helper", { "sleep" } );
+endfunction
+
+exported function runs_child()
+  return Run_Script( "exportederror_helper", { "answer" } );
+endfunction
+
+exported function starts_second_caller( script )
+  start_script( "exportederror_helper", { "call", script } );
+  return "first";
+endfunction
