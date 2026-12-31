@@ -15,8 +15,9 @@ would keep that thread blocked in read() through shutdown, past the 30 second wa
 Each helper gets a stdin pipe that nothing is written to. It closes when this script dies,
 however that happens, and the helper then exits.
 
-Once POL exits, every helper still running is stopped. A helper that has already exited with
-an error is reported, but the exit code is POL's.
+Once POL exits, every helper still running is stopped. The exit code is POL's, or 1 when POL
+exits with 0 but a helper had already exited with an error. testclient.py does that when a test
+client crashed, even if every test passed.
 """
 
 import argparse
@@ -89,6 +90,7 @@ def main():
                 stop(proc, name)
             elif proc.returncode:
                 log(f"{name} exited with {proc.returncode}")
+                code = code or 1
         return code
     finally:
         # An exception or an interrupt here must not leave POL or a helper running: the next
