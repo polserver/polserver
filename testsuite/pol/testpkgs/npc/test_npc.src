@@ -277,14 +277,53 @@ exported function test_logged_in( resources )
 endfunction
 
 exported function test_npc_resist_cap_refresh( resources )
-  // Refreshing an intrinsic-AR NPC must restore each property from its
+  return check_refresh_keeps_template( resources, 50 );
+endfunction
+
+// Without AR the armor rating comes from the worn items, as for a player, but the other
+// template values still have to survive the refresh.
+exported function test_npc_refresh_without_ar( resources )
+  return check_refresh_keeps_template( resources, 0 );
+endfunction
+
+exported function test_npc_worn_item_adds( resources )
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:load_npc", 100, 100, 0,
+                                              struct{ Luck := 24, SwingSpeedIncrease := 25 } );
+  if ( !npc )
+    return ret_error( $"Could not create NPC: {npc}" );
+  endif
+  var shirt := resources.CreateItemAtLocation( 100, 100, 0, "npc_bonus_shirt" );
+  if ( !shirt )
+    return ret_error( $"Could not create shirt: {shirt}" );
+  endif
+
+  var res := EquipItem( npc, shirt );
+  if ( !res )
+    return ret_error( $"Could not equip shirt: {res}" );
+  endif
+  if ( npc.luck != 34 or npc.swing_speed_increase != 30 )
+    return ret_error( $"worn: luck {npc.luck}, expected 34, swing speed {npc.swing_speed_increase}, expected 30" );
+  endif
+
+  res := MoveObjectToLocation( shirt, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION );
+  if ( !res )
+    return ret_error( $"Could not take the shirt off: {res}" );
+  endif
+  if ( npc.luck != 24 or npc.swing_speed_increase != 25 )
+    return ret_error( $"taken off: luck {npc.luck}, expected 24, swing speed {npc.swing_speed_increase}, expected 25" );
+  endif
+  return 1;
+endfunction
+
+function check_refresh_keeps_template( resources, ar )
+  // Refreshing an NPC must restore each property from its
   // OWN orig_*; a copy-paste once wired cold_resist_cap to
   // orig_energy_resist_cap. Distinct values 1..27 catch any such swap.
   // Each cap must stay strictly greater than the resist/value it caps —
   // resist_* and defence_increase reads clamp to min(value, cap), which
   // would mask a swap if a value ever exceeded its cap.
   var override := struct{
-    AR := 50,
+    AR := ar,
     FireResist := 1,
     ColdResist := 2,
     EnergyResist := 3,

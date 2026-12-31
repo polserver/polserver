@@ -328,11 +328,11 @@ void NPC::printProperties( Clib::StreamWriter& sw ) const
     sw.add<"PoisonResistCap">( orig_poison_resist_cap() );
   if ( has_orig_luck() )
     sw.add<"Luck">( orig_luck() );
-  if ( has_swing_speed_increase() )
+  if ( has_orig_swing_speed_increase() )
     sw.add<"SwingSpeedIncrease">( orig_swing_speed_increase() );
-  if ( has_min_attack_range_increase() )
+  if ( has_orig_min_attack_range_increase() )
     sw.add<"MinAttackRangeIncrease">( orig_min_attack_range_increase() );
-  if ( has_max_attack_range_increase() )
+  if ( has_orig_max_attack_range_increase() )
     sw.add<"MaxAttackRangeIncrease">( orig_max_attack_range_increase() );
   if ( has_orig_damage_increase() )
     sw.add<"DamageIncrease">( orig_damage_increase() );
@@ -1030,7 +1030,7 @@ void NPC::refresh_ar()
     for ( unsigned zone = 0; zone < Core::gamestate.armorzones.size(); ++zone )
       armor_[zone] = nullptr;
     ar_ = 0;
-    resetEquipablePropertiesNPC();
+    resetEquipableProperties();
   }
   else
   {
@@ -1038,7 +1038,7 @@ void NPC::refresh_ar()
   }
 }
 
-void NPC::resetEquipablePropertiesNPC()
+void NPC::resetEquipableProperties()
 {
   if ( has_fire_resist() || has_orig_fire_resist() )
     fire_resist( fire_resist().setAsValue( orig_fire_resist() ) );
