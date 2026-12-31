@@ -1,3 +1,4 @@
+// Only checks that the class syntax compiles. The doc-sample tests check the values.
 
 class Animal()
   function Animal( this, name )

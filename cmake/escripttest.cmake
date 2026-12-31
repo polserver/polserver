@@ -1,4 +1,9 @@
 #EScript test suite
+#
+# Every .src needs a file with its expected result next to it: .out for the output of
+# the script, or .err for a part of the compiler error. An .out can be empty.
+# {name}.optimized.out replaces {name}.out in the shortcircuit pass.
+# CMakeLists.txt adds no test for a directory whose name starts with an underscore.
 
 if(NOT DEFINED testdir)
   message(FATAL_ERROR "testdir not defined")
@@ -85,6 +90,28 @@ function (checkprocfailure output errorfile result)
   endif()
 endfunction()
 
+# A script without an expected result would never run, so fail instead of skipping it.
+function (checkorphans)
+  file(GLOB files RELATIVE ${testdir} ${testdir}/${subtest}/*)
+  foreach(file ${files})
+    # left behind by an interrupted run or by keepfailedformats
+    if ("${file}" MATCHES "\\.(un)?formatted\\.src$")
+      continue()
+    endif()
+    if ("${file}" MATCHES "^(.+)\\.src$")
+      set (name "${CMAKE_MATCH_1}")
+      if (NOT EXISTS "${testdir}/${name}.out" AND NOT EXISTS "${testdir}/${name}.err")
+        message(SEND_ERROR "${file} has no .out or .err")
+      endif()
+    elseif ("${file}" MATCHES "^(.+)\\.(out|err)$")
+      string(REGEX REPLACE "\\.optimized$" "" name "${CMAKE_MATCH_1}")
+      if (NOT EXISTS "${testdir}/${name}.src")
+        message(SEND_ERROR "${file} has no .src")
+      endif()
+    endif()
+  endforeach()
+endfunction()
+
 # start of test
 function (testwithcompiler)
   set (options FORMAT SHORTCIRCUIT)
@@ -160,27 +187,14 @@ function (testwithcompiler)
           OUTPUT_FILE "${scriptname}.tst"
           RESULT_VARIABLE runecl_res
           ERROR_VARIABLE runecl_out)
-        if (EXISTS "${testdir}/${scriptname}.exr")
-          if(NOT "${runecl_res}" STREQUAL "0")
-            checkprocfailure("${runecl_out}" "${testdir}/${scriptname}.exr" success)
-            if (NOT ${success})
-              cleanup(${scriptname})
-              message(SEND_ERROR "${scriptname}.ecl failed with different error")
-            endif()
-          else()
-            cleanup(${scriptname})
-            message(SEND_ERROR "${scriptname}.ecl should have failed")
-          endif()
+        if(NOT "${runecl_res}" STREQUAL "0")
+          file(READ "${scriptname}.tst" contents)
+          message("${runecl_out} ${contents}")
+          cleanup(${scriptname})
+          message(SEND_ERROR "${scriptname}.ecl did not run")
         else()
-          if(NOT "${runecl_res}" STREQUAL "0")
-            file(READ "${scriptname}.tst" contents)
-            message("${runecl_out} ${contents}")
-            cleanup(${scriptname})
-            message(SEND_ERROR "${scriptname}.ecl did not run")
-          else()
-            compareresult(${scriptname} success ${test_SHORTCIRCUIT})
-            # no message needed compare prints
-          endif()
+          compareresult(${scriptname} success ${test_SHORTCIRCUIT})
+          # no message needed compare prints
         endif()
       endif()
       cleanup(${scriptname})
@@ -188,6 +202,7 @@ function (testwithcompiler)
   endforeach()
 endfunction()
 
+checkorphans()
 testwithcompiler()
 testwithcompiler(SHORTCIRCUIT)
 testwithcompiler(FORMAT)

@@ -1,4 +1,3 @@
-
-// This file contains invalid UTF8 characters and should fail to compile// but its valid ISO8859 -> fallback should work
-// var i:=" àòùç";
+// Non-ASCII characters in a comment and in a string: àòùç
 var i := " àòùç";
+print( i );

@@ -1,3 +1,4 @@
+// Only checks that the spread syntax compiles and runs. print-spreads checks the values.
 var foo := { 3 };
 
 function bar( a, b, c, d, unused args ... )

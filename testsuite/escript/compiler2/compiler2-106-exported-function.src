@@ -1,3 +1,4 @@
+// Only checks that this compiles: runecl runs the program, not the exported function.
 program Install()
   return 1;
 endprogram
