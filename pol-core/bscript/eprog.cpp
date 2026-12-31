@@ -12,6 +12,7 @@
 
 #include "clib/refptr.h"
 #include "clib/stlutil.h"
+#include "clib/strutil.h"
 #include "bscript/escriptv.h"
 #include "bscript/fmodule.h"
 
@@ -172,10 +173,28 @@ void EScriptProgram::dump_casejmp( std::ostream& os, const Token& token )
       os << "\tdefault: @" << offset << std::endl;
       break;
     }
+    else if ( type == CASE_TYPE_UNINIT )
+    {
+      os << "\t<uninit>: @" << offset << std::endl;
+    }
+    else if ( type == CASE_TYPE_BOOL )
+    {
+      os << "\t" << ( *dataptr ? "true" : "false" ) << ": @" << offset << std::endl;
+      dataptr += 1;
+    }
+    else if ( type == CASE_TYPE_STRING )
+    {
+      const unsigned char len = *dataptr;
+      dataptr += 1;
+      const std::string label( reinterpret_cast<const char*>( dataptr ), len );
+      os << "\t" << Clib::getencodedquotedstring( label ) << ": @" << offset << std::endl;
+      dataptr += len;
+    }
     else
-    {  // type is the length of the string, otherwise
-      os << "\t\"" << std::string( (const char*)dataptr, type ) << "\": @" << offset << std::endl;
-      dataptr += type;
+    {
+      // Its size is unknown, so the entries after it can not be found.
+      os << "\tunknown label type " << static_cast<int>( type ) << ": @" << offset << std::endl;
+      break;
     }
   }
 }

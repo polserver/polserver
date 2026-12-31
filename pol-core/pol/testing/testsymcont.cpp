@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -145,6 +146,57 @@ void test_program_without_symbols()
       },
       -1, "a program without its symbol section fails to load" );
 }
+
+void put_case( std::string& out, unsigned short address, unsigned char type,
+               const std::string& label )
+{
+  put_struct( out, address );
+  put_struct( out, type );
+  out += label;
+}
+
+// The table ends at its default entry, so a label whose length is misread sends the listing past
+// the end of the symbols.
+void test_casejmp_listing()
+{
+  std::string code;
+  put_struct( code, StoredToken( 0, INS_CASEJMP, TYP_RESERVED, 0 ) );
+
+  std::string symbols;
+  std::string number;
+  put_struct( number, 42 );
+  put_case( symbols, 1, CASE_TYPE_LONG, number );
+  put_case( symbols, 2, CASE_TYPE_STRING, "\x05ready" );
+  put_case( symbols, 3, CASE_TYPE_BOOL, "\x01" );
+  put_case( symbols, 4, CASE_TYPE_UNINIT, "" );
+  put_case( symbols, 5, CASE_TYPE_DEFAULT, "" );
+  // so that a listing that misses the end shows it instead of crashing
+  for ( int i = 0; i < 100; ++i )
+    put_case( symbols, 6, CASE_TYPE_DEFAULT, "" );
+
+  std::string bytes;
+  put_struct( bytes,
+              BSCRIPT_FILE_HDR{
+                  { BSCRIPT_FILE_MAGIC0, BSCRIPT_FILE_MAGIC1 }, ESCRIPT_FILE_VER_CURRENT, 0 } );
+  put_struct( bytes, BSCRIPT_SECTION_HDR{ BSCRIPT_SECTION_CODE, 0 } );
+  put_section( bytes, static_cast<unsigned>( code.size() ), code );
+  put_struct( bytes, BSCRIPT_SECTION_HDR{ BSCRIPT_SECTION_SYMBOLS, 0 } );
+  put_section( bytes, static_cast<unsigned>( symbols.size() ), symbols );
+  const std::string path = write_file( "casejmp.ecl", bytes );
+  UnitTest(
+      [&]()
+      {
+        ref_ptr<EScriptProgram> prog( new EScriptProgram );
+        if ( prog->read( path.c_str() ) != 0 )
+          return std::string( "could not read" );
+        std::ostringstream os;
+        prog->dump( os );
+        return os.str();
+      },
+      std::string( "0: casejmp\n\t42: @1\n\t\"ready\": @2\n\ttrue: @3\n\t<uninit>: @4\n"
+                   "\tdefault: @5\n" ),
+      "the listing of a case block shows every kind of label" );
+}
 }  // namespace
 
 void symcont_test()
@@ -154,5 +206,6 @@ void symcont_test()
   test_zero_length();
   test_length_past_end();
   test_program_without_symbols();
+  test_casejmp_listing();
 }
 }  // namespace Pol::Testing
