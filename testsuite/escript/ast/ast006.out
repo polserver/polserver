@@ -1,0 +1,14 @@
+- top-level-statements
+  - var-statement(x)
+  - var-statement(y)
+  - var-statement(r)
+    - conditional-expression
+      - conditional-expression
+        - identifier(x)
+        - integer-value(1)
+        - identifier(y)
+      - integer-value(2)
+      - integer-value(3)
+  - value-consumer
+    - function-call(print_astfile)
+      - string-value("ast006")

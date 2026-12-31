@@ -1,0 +1,8 @@
+// A `/` after the `function` member name or after an interpolated string is a division, not the
+// start of a regular expression literal. The code never runs; it only has to compile.
+var obj;
+if ( 0 )
+  print( obj.function / 2 / 2 );
+  print( $"{obj}" / 2 / 2 );
+endif
+print( "compiled" );

@@ -56,6 +56,8 @@ public:
 
       int interpolatedStringLevel = 0;
       std::stack<int> curlyLevels;
+      // Per interpolated string part: '?' seen at its top brace level whose ':' is still to come.
+      std::stack<int> pendingConditionals;
       bool lastToken = false;
       size_t lastTokenType = 0;
 
@@ -70,6 +72,12 @@ public:
               lastTokenType = next->getType();
           }
 
+          if ( next->getType() == QUESTION && interpolatedStringLevel > 0 && !curlyLevels.empty() &&
+               curlyLevels.top() == 1 )
+          {
+              ++pendingConditionals.top();
+          }
+
           return next;
       }
 
@@ -79,6 +87,7 @@ public:
           lastTokenType = 0;
           interpolatedStringLevel = 0;
           curlyLevels = std::stack<int>();
+          pendingConditionals = std::stack<int>();
           Lexer::reset();
       }
 
@@ -103,7 +112,11 @@ public:
               case EscriptLexer::DECIMAL_LITERAL:
               case EscriptLexer::FLOAT_LITERAL:
               case EscriptLexer::HEX_LITERAL:
+              case EscriptLexer::BINARY_LITERAL:
+              case EscriptLexer::HEX_FLOAT_LITERAL:
               case EscriptLexer::STRING_LITERAL:
+              case EscriptLexer::DOUBLE_QUOTE_INSIDE:
+              case EscriptLexer::FUNCTION:
               case EscriptLexer::INC:
               case EscriptLexer::DEC:
                   // After any of the tokens above, no regex literal can follow.

@@ -1,0 +1,8 @@
+// A `:` inside braces nested in an interpolated string part, such as a case label or a
+// conditional in a function expression's body, does not start a format spec.
+function apply( g, x )
+  return g( x );
+endfunction
+
+print( $"{apply( @( x ) { case ( x ) 1: return "one"; endcase return "other"; }, 1 )}" );
+print( $"{apply( @( x ) { return x ? 255 : 0; }, 1 ):x}" );

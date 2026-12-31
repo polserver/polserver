@@ -1,0 +1,6 @@
+// `if ( x ) then` is accepted, but `elseif` takes no `then`.
+if ( 0 )
+  print( "if" );
+elseif ( 1 ) then
+  print( "elseif" );
+endif

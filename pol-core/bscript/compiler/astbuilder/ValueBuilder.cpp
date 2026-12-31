@@ -271,7 +271,9 @@ int ValueBuilder::to_int( EscriptParser::IntegerLiteralContext* ctx )
     }
     if ( auto binary_literal = ctx->BINARY_LITERAL() )
     {
-      return std::stoi( binary_literal->getSymbol()->getText(), nullptr, 2 );
+      // Unlike base 16 for "0x", std::stoul in base 2 does not skip a "0b" prefix.
+      return static_cast<int>(
+          std::stoul( binary_literal->getSymbol()->getText().substr( 2 ), nullptr, 2 ) );
     }
   }
   catch ( std::invalid_argument& )

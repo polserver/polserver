@@ -5,6 +5,8 @@ channels { COMMENTS }
 {
     int interpolatedStringLevel = 0;
     std::stack<int> curlyLevels;
+    // Per interpolated string part: '?' seen at its top brace level whose ':' is still to come.
+    std::stack<int> pendingConditionals;
     bool lastToken = false;
     size_t lastTokenType = 0;
 
@@ -19,6 +21,12 @@ channels { COMMENTS }
             lastTokenType = next->getType();
         }
 
+        if ( next->getType() == QUESTION && interpolatedStringLevel > 0 && !curlyLevels.empty() &&
+             curlyLevels.top() == 1 )
+        {
+            ++pendingConditionals.top();
+        }
+
         return next;
     }
 
@@ -28,6 +36,7 @@ channels { COMMENTS }
         lastTokenType = 0;
         interpolatedStringLevel = 0;
         curlyLevels = std::stack<int>();
+        pendingConditionals = std::stack<int>();
         Lexer::reset();
     }
 
@@ -52,7 +61,11 @@ channels { COMMENTS }
             case EscriptLexer::DECIMAL_LITERAL:
             case EscriptLexer::FLOAT_LITERAL:
             case EscriptLexer::HEX_LITERAL:
+            case EscriptLexer::BINARY_LITERAL:
+            case EscriptLexer::HEX_FLOAT_LITERAL:
             case EscriptLexer::STRING_LITERAL:
+            case EscriptLexer::DOUBLE_QUOTE_INSIDE:
+            case EscriptLexer::FUNCTION:
             case EscriptLexer::INC:
             case EscriptLexer::DEC:
                 // After any of the tokens above, no regex literal can follow.
@@ -194,6 +207,7 @@ RBRACE:             '}'
         if ( curlyLevels.top() == 0 )
         {
           curlyLevels.pop();
+          pendingConditionals.pop();
           skip();
           popMode();
         }
@@ -240,24 +254,14 @@ AT:                 '@';
 COLONCOLON:         '::';
 COLON:              ':'
 {
-        if (interpolatedStringLevel > 0)
+        // At the top brace level of an interpolated string part, a ':' that does not close a
+        // '?' starts the format spec. Deeper ':' belong to the code inside the braces.
+        if ( interpolatedStringLevel > 0 && curlyLevels.top() == 1 )
         {
-            int ind = 1;
-            bool switchToFormatString = true;
-
-            while ( _input->LA( ind ) != '}' && _input->LA( ind ) != CharStream::EOF )
-            {
-                if (_input->LA(ind) == ':' || _input->LA(ind) == ')')
-                {
-                    switchToFormatString = false;
-                    break;
-                }
-                ind++;
-            }
-            if (switchToFormatString)
-            {
+            if ( pendingConditionals.top() > 0 )
+                --pendingConditionals.top();
+            else
                 setMode( INTERPOLATION_FORMAT );
-            }
         }
 };
 INC:                '++';
@@ -330,7 +334,7 @@ fragment RegularExpressionBackslashSequence: '\\' ~[\r\n\u2028\u2029];
 
 mode INTERPOLATION_STRING;
 DOUBLE_LBRACE_INSIDE:           '{{';
-LBRACE_INSIDE:                  '{' { curlyLevels.push(1); } -> pushMode(DEFAULT_MODE);
+LBRACE_INSIDE:                  '{' { curlyLevels.push(1); pendingConditionals.push(0); } -> pushMode(DEFAULT_MODE);
 REGULAR_CHAR_INSIDE:            EscapeSequence;
 DOUBLE_QUOTE_INSIDE:            '"' { interpolatedStringLevel--; } -> popMode;
 DOUBLE_RBRACE:                  '}}';
@@ -338,5 +342,5 @@ STRING_LITERAL_INSIDE:          ~('{' | '}' | '\\' | '"')+;
 
 mode INTERPOLATION_FORMAT;
 DOUBLE_RBRACE_INSIDE:           '}}' -> type(FORMAT_STRING);
-CLOSE_RBRACE_INSIDE:            '}' { curlyLevels.pop(); }   -> skip, popMode;
+CLOSE_RBRACE_INSIDE:            '}' { curlyLevels.pop(); pendingConditionals.pop(); }   -> skip, popMode;
 FORMAT_STRING:                  ~'}'+;

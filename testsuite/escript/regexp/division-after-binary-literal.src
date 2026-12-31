@@ -1,0 +1,6 @@
+// A `/` after a binary literal is a division. With two of them on one line, the text between them
+// must not be read as a regular expression literal.
+print( 0b1000 / 2 / 2 );
+print( 0b1000 / 2 / 2 / 2 );
+var x := 0b1000 / 4 / 2;
+print( x );

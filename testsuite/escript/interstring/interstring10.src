@@ -1,0 +1,13 @@
+// A conditional `?:` inside an interpolated string part needs no parentheses. Its `:` does not
+// start a format spec, and a later `:` still does.
+var s := struct{ a := 1 };
+print( $"{1 ? "a" : "b"}" );
+print( $"{0 ? "a" : "b"}" );
+print( $"{1 ? 255 : 0:x}" );
+print( $"{1 ? "a:b" : "c"}" );
+print( $"{1 ? 1 : 0 ? 2 : 3}" ); // left-associative, as outside a string
+print( $"{( s.?a ) ? "has" : "lacks"}" ); // `.?` binds looser than `?:`
+print( $"{0 ?: 1 ? "y" : "n"}" );
+print( $"{1 ? "x" : "y"}-{0 ? "x" : "y"}" );
+print( $"{1 ? $"<{0 ? 1 : 2}>" : "none"}" );
+print( $"{CStr( 1 ? 2 : 3 )}" );

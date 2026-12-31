@@ -1,0 +1,4 @@
+// A C-style `for` needs all three parts. `for ( ;; )` does not compile.
+for ( ;; )
+  break;
+endfor

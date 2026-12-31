@@ -1,0 +1,8 @@
+// `.?` (and `.+`, `.-`) bind looser than `&&` and `||`, and associate to the right. So
+// `s.?a && s.?b` is `s .? ( ( a && s ) .? b )`, not `( s.?a ) && ( s.?b )`.
+include "astfile";
+
+var s, a, b;
+var r := s.?a && s.?b;
+var q := ( s.?a ) && ( s.?b );
+print_astfile( "ast005" );
