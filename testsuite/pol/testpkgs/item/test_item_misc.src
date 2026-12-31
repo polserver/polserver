@@ -11,6 +11,12 @@ const BASE_Y := 100;
 // 0x200001 is the "loadtest" container from itemdesc.cfg
 const CONTAINER := 0x200001;
 const COIN := 0x0EED;
+// entries of itemdesc.cfg with two names and with none
+const TWO_NAMES := 0x200043;
+const NO_NAME := 0x200044;
+// not in any itemdesc.cfg: a tile graphic, and an objtype above the tiles
+const TILE_WITHOUT_ENTRY := 0x1517;
+const UNDEFINED_OBJTYPE := 0x2fffff;
 
 const USESCRIPT := ":TestItems:usescript";
 // must match the const of the same name in usescript.src
@@ -89,6 +95,67 @@ exported function objtype_by_name( resmngr )
   res := GetObjtypeByName( 0 );
   if ( res )
     return ret_error( $"a non-string gave an objtype: {res}" );
+  elseif ( res.errortext != "Invalid parameter" )
+    return ret_error( $"wrong error: '{res.errortext}'" );
+  endif
+
+  return 1;
+endfunction
+
+// and the other way around: the objtype of an entry, back to its itemdesc Name
+exported function name_by_objtype( unused resmngr )
+  foreach name in ( { "goldcoin", "loadtest" } )
+    var objtype := GetObjtypeByName( name );
+    var res := GetNameByObjtype( objtype );
+    if ( res != name || TypeOf( res ) != "String" )
+      return ret_error( $"wrong name for {Hex( objtype )}: {res}, expected {name}" );
+    endif
+  endforeach
+
+  // an entry can have more than one name, the first one counts
+  if ( GetObjtypeByName( "two_names_second" ) != TWO_NAMES )
+    return ret_error( $"wrong objtype for the second name: {GetObjtypeByName( "two_names_second" )}" );
+  endif
+  var res := GetNameByObjtype( TWO_NAMES );
+  if ( res != "two_names_first" )
+    return ret_error( $"wrong name for an entry with two names: {res}" );
+  endif
+
+  // like every objtype parameter it takes a name or a number in a string, too
+  foreach param in ( { "GoldCoin", "0x0EED" } )
+    res := GetNameByObjtype( param );
+    if ( res != "goldcoin" )
+      return ret_error( $"wrong name for the string {param}: {res}" );
+    endif
+  endforeach
+
+  // an entry without a name, and a tile that has no entry at all
+  foreach objtype in ( { NO_NAME, TILE_WITHOUT_ENTRY } )
+    res := GetNameByObjtype( objtype );
+    if ( res )
+      return ret_error( $"{Hex( objtype )} has a name: {res}" );
+    elseif ( res.errortext != "No name for that objtype" )
+      return ret_error( $"wrong error for {Hex( objtype )}: '{res.errortext}'" );
+    endif
+  endforeach
+
+  res := GetNameByObjtype( UNDEFINED_OBJTYPE );
+  if ( res )
+    return ret_error( $"an undefined objtype has a name: {res}" );
+  elseif ( res.errortext != "Objtype 0x2fffff is not defined." )
+    return ret_error( $"wrong error: '{res.errortext}'" );
+  endif
+
+  res := GetNameByObjtype( "no_such_itemdesc_name" );
+  if ( res )
+    return ret_error( $"an unknown name has an itemdesc name: {res}" );
+  elseif ( res.errortext != "Objtype not defined: no_such_itemdesc_name" )
+    return ret_error( $"wrong error: '{res.errortext}'" );
+  endif
+
+  res := GetNameByObjtype( array{} );
+  if ( res )
+    return ret_error( $"an array has a name: {res}" );
   elseif ( res.errortext != "Invalid parameter" )
     return ret_error( $"wrong error: '{res.errortext}'" );
   endif

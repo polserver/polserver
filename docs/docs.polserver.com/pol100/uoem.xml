@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="UO.em">
     <filedesc>Functions that interact with and alter UO game world data, including server-client messages.</filedesc>
-    <datemodified>12/23/2026</datemodified>
+    <datemodified>12/31/2026</datemodified>
 
 <constant>// CreateMulti flags</constant>
 <constant>// only for house creation:</constant>
@@ -341,6 +341,23 @@ CProp value.</explain>
   <error>"Invalid parameter type"</error>
   <related>UObject</related>
   <related>Array</related>
+</function>
+
+<function name="GetNameByObjtype">
+  <prototype>GetNameByObjtype( objtype )</prototype>
+  <parameter name="objtype" value="Integer objtype, OR String ObjtypeName" />
+  <explain>Returns the itemdesc.cfg property "Name" of an objtype. This is the reverse of GetObjtypeByName(). The name
+shown to players is the property "Desc", see GetItemDescriptor() in polsys.em.</explain>
+  <explain>If the itemdesc.cfg entry has more than one "Name", the first one is returned.</explain>
+  <explain>Note: if several entries share a "Name", GetObjtypeByName() returns only the objtype of the entry that was loaded
+first. config/itemdesc.cfg is loaded before the packages, and the packages in the order of their names.</explain>
+  <return>String or Error</return>
+  <error>"No name for that objtype"</error>
+  <error>"Objtype [objtype] is not defined."</error>
+  <error>"Objtype not defined: [name]"</error>
+  <error>"Objtype is out of range ( acceptable: 0 - [MaxObjtype] )"</error>
+  <error>"Invalid parameter"</error>
+  <relatedcfg>itemdesc.cfg</relatedcfg>
 </function>
 
 <function name="GetObjTypeByName">

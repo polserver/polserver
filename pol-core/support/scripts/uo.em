@@ -310,6 +310,7 @@ GetHarvestDifficulty( resource, x, y, tiletype, realm := _DEFAULT_REALM );
 GetMapInfo( x, y, realm := _DEFAULT_REALM );
 GetMenuObjTypes( menuname );
 GetMultiDimensions( multiid );
+GetNameByObjtype( objtype );
 GetObjProperty( object, property_name );
 GetObjPropertyNames( object );
 GetObjType( object );
