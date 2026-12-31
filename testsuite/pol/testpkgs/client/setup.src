@@ -5,10 +5,6 @@ include "testutil";
 include "communication";
 
 program setup()
-  if ( !clientTestActive() )
-    syslog( "NO CLIENT TESTS", 0 );
-    return IGNORE_TEST;
-  endif
   // create two accounts with one char
   var char := createAccountWithChar( "testclient0", "pass" );
   var char2 := createAccountWithChar( "testclient1", "pass" );

@@ -308,14 +308,6 @@ const EVENT_WAIT_SECS := 1;
 // sent message needs to show up - without being paid on every single call.
 const QUIET_SECS := 0.25;
 
-function clientTestActive()
-  var testclient := GetEnvironmentVariable( "POLCORE_TESTCLIENT" ) == "TRUE";
-  if ( !testclient )
-    return 0;
-  endif
-  return 1;
-endfunction
-
 // get client connection auxiliary scriptref and transfers ownership, meaning client events get send to the calling script
 function getClientConnection()
   Set_Event_Queue_Size( 1000 ); // increase queue size to be sure we dont miss events
