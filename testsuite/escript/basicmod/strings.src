@@ -9,14 +9,29 @@ print( StrReplace( "banana", "an", 5 ) );
 print( StrReplace( "", "an", "-" ) );
 print( StrReplace( "banana", "", "-" ) );
 
-// a length of 0 is worked out from the replacement
+// without a length, or with a length of 0, everything from start to the end is replaced
 print( SubStrReplace( "abcdef", "XY", 2 ) );
-// a start of 0 never reaches the code that reads it as 1 - it is out of range first
+print( SubStrReplace( "abcdef", "X", 3 ) );
+print( SubStrReplace( "abcdef", "UVWXYZ", 2, 0 ) );
+// a start of 0 is read as 1
 print( SubStrReplace( "abcdef", "XY", 0 ) );
+print( SubStrReplace( "abcdef", "XY", 0, 2 ) );
 print( SubStrReplace( "abcdef", "XY", 3, 2 ) );
+// the longest length that fits includes the last character
+print( SubStrReplace( "abcdef", "X", 1, 6 ) );
+print( SubStrReplace( "abcdef", "X", 6, 1 ) );
+print( SubStrReplace( "abcdef", "X", 6 ) );
+// positions count characters, not bytes
+print( SubStrReplace( "bè└└☺", "X", 3 ) );
+print( SubStrReplace( "bè└└☺", "X", 3, 3 ) );
+print( SubStrReplace( "bè└└☺", "X", 3, 4 ) );
 print( SubStrReplace( "abcdef", 5, 1 ) );
 print( SubStrReplace( "abcdef", "X", -1 ) );
 print( SubStrReplace( "abcdef", "X", 99 ) );
+// just past the end, with and without a length
+print( SubStrReplace( "abcdef", "X", 7 ) );
+print( SubStrReplace( "abcdef", "X", 7, 99 ) );
+print( SubStrReplace( "", "X", 1 ) );
+print( SubStrReplace( "abcdef", "X", 1, 7 ) );
 print( SubStrReplace( "abcdef", "X", 1, 99 ) );
-// a negative length is out of range before it is negative, so it answers the range error
 print( SubStrReplace( "abcdef", "X", 1, -1 ) );

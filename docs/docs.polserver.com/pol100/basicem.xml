@@ -4,7 +4,7 @@
 <ESCRIPT>  
   <fileheader fname="Basic.em">
     <filedesc>Functions for converting and manipulating number, character, and string values.</filedesc>
-    <datemodified>11/15/2025</datemodified>
+    <datemodified>12/31/2026</datemodified>
 <constant>const TRIM_LEFT  := 0x1; // Trim whitespace from Left of string.</constant>
 <constant>const TRIM_RIGHT := 0x2; // Trim whitespace from Right of string.</constant>
 <constant>const TRIM_BOTH  := 0x3; // Trim whitespace from Left and Right of string.</constant>
@@ -309,11 +309,12 @@ const TRIM_BOTH  := 0x3; // Trim whitespace from Left and Right of string.</code
   <function name="SubStrReplace">
     <prototype>SubStrReplace(str, replace_with, start, length:=0)</prototype>
     <parameter name="str" value="The string to modify" />
-    <parameter name="replace_with" value="The string to replace" />
-    <parameter name="start" value="Integer start index" />
-    <parameter name="length" value="Integer length" />
+    <parameter name="replace_with" value="The string to put in its place" />
+    <parameter name="start" value="Integer index of the first character to replace. The first character is 1, and 0 is read as 1." />
+    <parameter name="length" value="Integer number of characters to replace. 0 replaces everything up to the end of the string." />
     <explain>Replace portion of string using replace_with, beginning at start for length.</explain>
     <return>A String</return>
+    <error>"Invalid parameter type"</error>
     <error>"Index must not be negative"</error>
     <error>"Index out of range"</error>
     <error>"Length out of range"</error>

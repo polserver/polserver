@@ -93,6 +93,7 @@ Trim( str, type := TRIM_BOTH, to_trim := " " );
 // StrReplace(): Replace instance of to_replace with replace_with in str.
 StrReplace( str, to_replace, replace_with );
 // SubStrReplace(): Replace portion of string using replace_with, beginning at start for length.
+// A length of 0 replaces everything up to the end of str.
 SubStrReplace( str, replace_with, start, length := 0 );
 
 // Pack and Unpack: convert an object to a storable string form
