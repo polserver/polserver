@@ -8,7 +8,7 @@ while a Packet handed to `transmit()` is stringified as ASCII hex
 string -- which is also how the issue's dumps are written -- and this process turns
 them back into bytes.
 
-Started alongside the shard by cmake/core_tests_start.cmake, like deafclient.py.
+Started before the shard by testsuite/runshard.py, like deafclient.py.
 
 Control protocol (line based, spoken by testpkgs/rawpacket/rawctl.src):
 
@@ -46,7 +46,6 @@ import time
 # not show up as a startup error -- it shows up as slowreader failing to get a listener.
 CONTROL_PORT = 5013
 GAME_PORT = 5003  # testsuite/pol/config/servers.cfg, and testclient.cfg
-HARD_DEADLINE_SECS = 540  # backstop for a shard that never appears, see main()
 
 # How long to wait for the shard to drop the connection before calling it OPEN.
 # Generous: the verdict is about whether it *ever* closes, not how fast.
@@ -61,50 +60,6 @@ START = time.monotonic()
 
 def log(message):
     logfile.write(f"[{time.monotonic() - START:7.2f}s] {message}\n")
-
-
-def release_stdout():
-    """Let POL's stdin reach EOF immediately -- see deafclient.py for the full why."""
-    devnull = os.open(os.devnull, os.O_WRONLY)
-    os.dup2(devnull, 1)
-    os.close(devnull)
-
-
-def pol_exited():
-    """True once POL has exited: testsuite/runpol.py writes pol.exited when it does.
-
-    The marker holds the pid of the cmake process running the pipeline, which is this
-    process's parent too; one naming another parent is left over from an earlier run. This is
-    what ends the wait for a shard that stopped before it ever listened on a port.
-    """
-    try:
-        with open("pol.exited", encoding="utf-8") as marker:
-            return int(marker.read().strip() or 0) == os.getppid()
-    except (OSError, ValueError):
-        return False
-
-
-def game_port_free():
-    """True once nothing is listening on the game port, i.e. the shard is gone.
-
-    The bind must use the wildcard address, not 127.0.0.1: POL's game listener binds
-    INADDR_ANY (clib/network/wnsckt.cpp, listen() with loopback_only false), and Windows
-    lets a socket bind a specific address while another holds the wildcard on the same
-    port. A loopback probe therefore succeeds every time, the shard is never seen, and
-    this process runs to its hard deadline instead of exiting with the shard -- which
-    pins shard_test_1 at 540s no matter what POLCORE_TEST_FILTER selects. The webserver
-    probe in deafclient.py is loopback-bound on both ends, so it does not have this
-    problem. Binding rather than connecting is still deliberate: a connection to the game
-    port would make POL build a client for it once a second.
-    """
-    probe = socket.socket()
-    try:
-        probe.bind(("0.0.0.0", GAME_PORT))
-        return True
-    except OSError:
-        return False
-    finally:
-        probe.close()
 
 
 def read_line(sock):
@@ -198,38 +153,27 @@ def handle(control):
         control.close()
 
 
+def exit_with_launcher():
+    """Ends this process once runshard.py is gone, which closes the pipe on stdin.
+
+    os.read() rather than sys.stdin: a thread blocked in sys.stdin holds its lock, and Python
+    aborts when it cannot take that lock at exit.
+    """
+    while os.read(0, 1024):
+        pass
+    os._exit(0)
+
+
 def main():
-    release_stdout()
+    threading.Thread(target=exit_with_launcher, daemon=True).start()
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", CONTROL_PORT))
     listener.listen(4)
-    listener.settimeout(1.0)
     log(f"raw peer helper listening on 127.0.0.1:{CONTROL_PORT}")
-
-    started = time.monotonic()
-    shard_seen = False
+    # Serves until testsuite/runshard.py stops it, once POL has exited.
     while True:
-        try:
-            control, _ = listener.accept()
-        except socket.timeout:
-            if not game_port_free():
-                shard_seen = True
-            elif shard_seen and threading.active_count() == 1:
-                log("shard gone, exiting")
-                return
-            # The deadline only ends a wait for a shard that never turned up. Once one has
-            # been seen this helper waits for it to go, however long the run takes: a
-            # deadline that also applies then takes the helper away part way through, and
-            # every test that needs it afterwards fails to connect. The run itself is
-            # bounded by ctest.
-            if not shard_seen and time.monotonic() - started >= HARD_DEADLINE_SECS:
-                log("hard deadline reached without a shard, exiting")
-                return
-            if not shard_seen and pol_exited():
-                log("pol exited without a shard, exiting")
-                return
-            continue
+        control, _ = listener.accept()
         threading.Thread(target=handle, args=(control,), daemon=True).start()
 
 

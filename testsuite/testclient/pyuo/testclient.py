@@ -11,6 +11,7 @@ import os
 import sys
 import socket
 import collections
+import threading
 import traceback
 
 from pyuo import client
@@ -441,25 +442,22 @@ class TestBrain(brain.Brain):
 
     return True
 
-class ShardGone(Exception):
-  '''The shard ran and stopped without ever asking for a client.'''
+def exit_with_launcher():
+  """Ends this process once runshard.py is gone, which closes the pipe on stdin.
 
-
-# Backstop if the shard never appears at all; ctest allows 600s.
-HARD_DEADLINE_SECS = 540
-
+  os.read() rather than sys.stdin: a thread blocked in sys.stdin holds its lock, and Python
+  aborts when it cannot take that lock at exit.
+  """
+  while os.read(0, 1024):
+    pass
+  os._exit(0)
 
 async def main(lifecycle):
   '''! Runs the control server for as long as the shard wants one.
   @return int: the process exit code
   '''
   serv = PolServer()
-  try:
-    await serv.start()
-  except ShardGone as ex:
-    # Not a failure: nothing asked for a client. Exit quietly so the pipeline ends with POL.
-    lifecycle.info("LIFECYCLE %s", ex)
-    return 0
+  await serv.start()
 
   try:
     await serv.run()
@@ -469,37 +467,6 @@ async def main(lifecycle):
     await serv.close_control()
     lifecycle.info("LIFECYCLE control connection closed")
   return 1 if serv.failed else 0
-
-
-def pol_exited():
-  '''True once POL has exited: testsuite/runpol.py writes pol.exited when it does.
-
-  The marker holds the pid of the cmake process running the pipeline, which is this
-  process's parent too; one naming another parent is left over from an earlier run.
-  '''
-  try:
-    with open('pol.exited', encoding='utf-8') as marker:
-      return int(marker.read().strip() or 0) == os.getppid()
-  except (OSError, ValueError):
-    return False
-
-
-def game_port_free(port):
-  '''True once nothing is listening on the game port, i.e. the shard is gone.
-
-  The bind has to use the wildcard address: POL's game listener binds INADDR_ANY, and
-  Windows lets a socket take a specific address while another holds the wildcard on the
-  same port, so a 127.0.0.1 probe reports "free" the whole time the shard is up. Bind
-  rather than connect, so the probe never makes the core build a client for it.
-  '''
-  probe = socket.socket()
-  try:
-    probe.bind(('0.0.0.0', port))
-    return True
-  except OSError:
-    return False
-  finally:
-    probe.close()
 
 
 class PolServer:
@@ -536,9 +503,14 @@ class PolServer:
     self._accepted = asyncio.Event()
 
   async def start(self):
-    ''' Takes the control port and waits for the shard to dial in '''
+    '''! Takes the control port and waits for the shard to dial in.
+
+    Unbounded: the shard dials in from the client test package's setup, which can be minutes
+    into a run, and not at all when POL exits before it. testsuite/runshard.py stops this
+    process once POL exits.
+    '''
     self.server = await self._listen(self.CONTROL_PORT)
-    await self._accept(self.lconf.getint('port'))
+    await self._accepted.wait()
 
   async def _listen(self, port):
     # Retry, and log the reason: a bare bind failure left no trace. 127.0.0.1 with
@@ -570,36 +542,6 @@ class PolServer:
       sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     self.reader, self.writer = reader, writer
     self._accepted.set()
-
-  async def _accept(self, gameport):
-    '''! Waits for the shard to dial in, or decides that it never will.
-
-    Checked once a second rather than waited out in one go: no test package here
-    connects until the shard runs the one that drives this client, which can be
-    minutes into a full run, so the wait cannot be bounded by a constant. What ends
-    it is the shard going away -- the same condition deafclient.py and rawpeer.py
-    stop on. Without that check a run which selects no client test
-    (POLCORE_TEST_FILTER) pays the whole deadline, because cmake's execute_process
-    waits on every stage of the pipeline and not just POL.
-
-    Bounded all the same, unlike the waits in deafclient.py and rawpeer.py: those
-    serve requests that all run long and must outlive nothing but the shard, while
-    this one is the pipeline's first stage and holds the whole run open.
-    '''
-    started = time.monotonic()
-    shard_seen = False
-    while time.monotonic() - started < HARD_DEADLINE_SECS:
-      try:
-        await asyncio.wait_for(self._accepted.wait(), 1.0)
-        return
-      except asyncio.TimeoutError:
-        if not game_port_free(gameport):
-          shard_seen = True
-        elif shard_seen:
-          raise ShardGone('shard stopped without connecting a test client')
-        elif pol_exited():
-          raise ShardGone('pol exited before the shard came up')
-    raise ShardGone('shard never appeared within {}s'.format(HARD_DEADLINE_SECS))
 
   async def run(self):
     while True:
@@ -657,9 +599,9 @@ class PolServer:
         t.add_done_callback(self._clientDone)
         self.tasks.append(t)
       elif todo=="exit":
-        # Logged per step: this process is one stage of cmake's execute_process pipeline, so if a
-        # client never ends, the join below holds up the whole job and the only symptom is a
-        # 600s timeout with nothing said. The lines below name which client that was.
+        # Logged per step: if a client never ends, the join below holds up the client tests and
+        # the only symptom is a timeout with nothing said. The lines below name which client
+        # that was.
         self.log.info("LIFECYCLE exit requested, telling %d brains to disconnect",
                       len(self.brains))
         for b in self.brains:
@@ -675,7 +617,7 @@ class PolServer:
             await asyncio.wait_for(asyncio.shield(t), timeout=30)
           except asyncio.TimeoutError:
             # Bounded on purpose: a client that cannot finish is worth a loud line in the job
-            # output, not a silent timeout on the whole pipeline. Cancelled rather than left
+            # output, not a silent timeout of the whole run. Cancelled rather than left
             # behind: a task still pending when the loop closes is a warning and a socket
             # nobody closed.
             self.log.error("LIFECYCLE client task %d/%d (%s) did not end within 30s, "
@@ -729,8 +671,14 @@ class PolServer:
     else:
       await c.createCharacter(charname, charidx, **create)
     b = TestBrain(c,self)
-    await client.supervise(self.log, c.start(b),
-                           asyncio.create_task(b.run(), name="brain{}".format(id)))
+    try:
+      await client.supervise(self.log, c.start(b),
+                             asyncio.create_task(b.run(), name="brain{}".format(id)))
+    except client.LoginDeniedError as ex:
+      # The game server's 0x82 answer to a character request it refused, such as a slot or a
+      # starting location that does not exist. Reported like a refused login.
+      self.log.info("character request for %s denied with reason %d", user, ex.code)
+      self.sendEvent(brain.Event(brain.Event.EVT_LOGIN_DENIED, clientid=id, reason=ex.code))
 
   async def holdcharlist(self, user, psw, id):
     ''' Logs in and stays on the character list, with no brain, until a disconnect todo '''
@@ -1211,8 +1159,8 @@ if __name__ == '__main__':
           stream=sys.stderr,
           format="      %(name)s:%(message)s")
 
-  # Whatever else happens, say when this process actually goes. It is one stage of a pipeline that
-  # cmake waits on in full, so a stage that never exits looks exactly like a hung shard.
+  # Whatever else happens, say when this process actually goes: a client process that never
+  # exits looks exactly like a hung shard.
   # LIFECYCLE lines are the only trace of a dead client, so they always log.
   logging.getLogger('testclient').setLevel(logging.INFO)
   logging.getLogger('server').setLevel(logging.INFO)
@@ -1220,5 +1168,6 @@ if __name__ == '__main__':
   atexit.register(lambda: lifecycle.info("LIFECYCLE process exiting"))
   lifecycle.info("LIFECYCLE process starting (pid %d)", os.getpid())
 
+  threading.Thread(target=exit_with_launcher, daemon=True).start()
   sys.exit(asyncio.run(main(lifecycle)))
 

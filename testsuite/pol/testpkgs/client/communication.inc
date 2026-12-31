@@ -169,7 +169,8 @@ const EVT_RACE_CHANGER := "race_changer";
 const EVT_BOOK := "book";
 // The answer to a harness ping. See client_sync().
 const EVT_SYNC := "sync";
-// The login server refused the account; "reason" is the 0x82 code (LOGIN_DENIED_*).
+// The server refused the account, or a character request; "reason" is the 0x82 code
+// (LOGIN_DENIED_*).
 const EVT_LOGIN_DENIED := "login_denied";
 const LOGIN_DENIED_NO_ACCOUNT := 0;
 const LOGIN_DENIED_BLOCKED := 2;

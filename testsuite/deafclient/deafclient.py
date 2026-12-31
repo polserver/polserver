@@ -2,7 +2,7 @@
 
 The test needs a peer that requests a page and then stops reading; an eScript client
 cannot do it, because POL's aux reader thread always drains its socket. Started
-alongside the shard by cmake/core_tests_start.cmake, like testsuite/smtpd/smtpd.py.
+before the shard by testsuite/runshard.py, like testsuite/smtpd/smtpd.py.
 
 Control protocol (line based, spoken by testpkgs/slowreader/deafctl.src):
 
@@ -18,10 +18,6 @@ this side advertises, and `chunks` -- a body written in one large send is accept
 by the OS and never stalls, which would leave the test passing either way. A small window
 is necessary but not sufficient: the sender's own socket buffer (2.5 MB on Linux loopback)
 also has to fill, which is why the peers here are fed far more than they can hold.
-
-To notice the shard is gone it binds the webserver port instead of connecting to it: a
-connection resets the listener's idle timer, which stops config/www.cfg from being
-hot-reloaded and breaks test_www_config.
 """
 import atexit
 import os
@@ -33,7 +29,6 @@ import time
 CONTROL_PORT = 5011
 WEB_PORT = 5006
 WEB_AUTH = "Basic cG9sY29yZTp0ZXN0"  # polcore:test, matches pol.cfg WebServerPassword
-HARD_DEADLINE_SECS = 540  # backstop for a shard that never appears, see main()
 
 logfile = open("deafclient.log", "w", encoding="utf-8", buffering=1)
 
@@ -44,53 +39,9 @@ START = time.monotonic()
 def log(message):
     line = f"[{time.monotonic() - START:7.2f}s] {message}\n"
     logfile.write(line)
-    # Also to stderr: deafclient.log stays in the working directory, which a CI job does not
-    # collect, and this process is a stage of the pipeline cmake waits on -- when it is the one
-    # that will not exit, the reason has to be visible in the job output.
+    # Also to stderr, so it shows up in the test output next to POL's own log.
     sys.stderr.write("      deafclient:" + line)
     sys.stderr.flush()
-
-
-def release_stdout():
-    """Let POL's stdin reach EOF immediately.
-
-    cmake's execute_process chains its COMMANDs into a pipeline, so this process's
-    stdout is POL's stdin -- and POL's console thread calls read() on stdin once a
-    second (the VMIN/VTIME its keyboard hook sets do not apply to a pipe, so the read
-    blocks). Anything still holding the write end keeps that thread inside read()
-    through shutdown, which drags the shard past the 30 second "no clock movement"
-    watchdog. testclient.py and smtpd.py get away with holding it because they exit
-    mid-run; this helper deliberately outlives the shard, so it hands the fd back.
-    """
-    devnull = os.open(os.devnull, os.O_WRONLY)
-    os.dup2(devnull, 1)
-    os.close(devnull)
-
-
-def pol_exited():
-    """True once POL has exited: testsuite/runpol.py writes pol.exited when it does.
-
-    The marker holds the pid of the cmake process running the pipeline, which is this
-    process's parent too; one naming another parent is left over from an earlier run. This is
-    what ends the wait for a shard that stopped before it ever listened on a port.
-    """
-    try:
-        with open("pol.exited", encoding="utf-8") as marker:
-            return int(marker.read().strip() or 0) == os.getppid()
-    except (OSError, ValueError):
-        return False
-
-
-def webserver_port_free():
-    """True once nothing is listening on the webserver port, i.e. the shard is gone."""
-    probe = socket.socket()  # bind, never connect -- see module docstring
-    try:
-        probe.bind(("127.0.0.1", WEB_PORT))
-        return True
-    except OSError:
-        return False
-    finally:
-        probe.close()
 
 
 def read_line(sock):
@@ -189,45 +140,27 @@ def handle(control):
         control.close()
 
 
+def exit_with_launcher():
+    """Ends this process once runshard.py is gone, which closes the pipe on stdin.
+
+    os.read() rather than sys.stdin: a thread blocked in sys.stdin holds its lock, and Python
+    aborts when it cannot take that lock at exit.
+    """
+    while os.read(0, 1024):
+        pass
+    os._exit(0)
+
+
 def main():
-    release_stdout()
+    threading.Thread(target=exit_with_launcher, daemon=True).start()
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(("127.0.0.1", CONTROL_PORT))
     listener.listen(4)
-    listener.settimeout(1.0)
     log(f"deaf client helper listening on 127.0.0.1:{CONTROL_PORT}")
-
-    started = time.monotonic()
-    shard_seen = False
+    # Serves until testsuite/runshard.py stops it, once POL has exited.
     while True:
-        try:
-            control, _ = listener.accept()
-        except socket.timeout:
-            if not webserver_port_free():
-                shard_seen = True
-            elif shard_seen and threading.active_count() == 1:  # no stall in progress
-                log("shard gone, exiting")
-                return
-            waited = time.monotonic() - started
-            # The deadline only ends a wait for a shard that never turned up. Once one has been
-            # seen this helper waits for it to go, however long the run takes: a deadline that
-            # also applies then takes the helper away part way through, and every test that needs
-            # it afterwards fails to connect to it. The run itself is bounded by ctest.
-            if not shard_seen and waited >= HARD_DEADLINE_SECS:
-                log("hard deadline reached without a shard, exiting")
-                return
-            if not shard_seen and pol_exited():
-                log("pol exited without a shard, exiting")
-                return
-            # Which of the three conditions is holding this process open, once a minute. Without
-            # it a stuck deafclient is indistinguishable from a stuck shard: both end as one
-            # timeout with no explanation.
-            if int(waited) % 60 < 2:
-                log(f"still waiting: shard_seen={shard_seen} "
-                    f"webserver_port_free={webserver_port_free()} "
-                    f"threads={threading.active_count()}")
-            continue
+        control, _ = listener.accept()
         threading.Thread(target=handle, args=(control,), daemon=True).start()
 
 
