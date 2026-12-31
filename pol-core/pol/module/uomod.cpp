@@ -1590,13 +1590,15 @@ BObjectImp* UOExecutorModule::mf_SelectMenuItem2()
   Character* chr;
   Menu* menu;
 
-  if ( !getCharacterParam( 0, chr ) || !getStaticOrDynamicMenuParam( 1, menu ) ||
-       ( chr->client->gd->menu_selection_uoemod != nullptr ) )
-  {
+  if ( !getCharacterParam( 0, chr ) || !getStaticOrDynamicMenuParam( 1, menu ) )
     return new BError( "Invalid parameter" );
-  }
 
-  if ( menu == nullptr || !chr->has_active_client() || menu->menuitems_.empty() )
+  // An NPC has no client, so this comes before anything that reads chr->client.
+  if ( !chr->has_active_client() )
+    return new BError( "No client attached" );
+
+  if ( menu == nullptr || chr->client->gd->menu_selection_uoemod != nullptr ||
+       menu->menuitems_.empty() )
   {
     return new BError( "Client is busy, or menu is empty" );
   }
