@@ -194,8 +194,8 @@ BObjectRef BDictionary::set_member( const char* membername, BObjectImp* value, b
   BObject key( new String( membername ) );
   BObjectImp* target = copy ? value->copy() : value;
 
-  auto itr = contents_.find( key );
-  if ( itr != contents_.end() )
+  auto itr = contents_.lower_bound( key );
+  if ( itr != contents_.end() && !contents_.key_comp()( key, itr->first ) )
   {
     BObjectRef& oref = ( *itr ).second;
     oref->setimp( target );
@@ -203,7 +203,7 @@ BObjectRef BDictionary::set_member( const char* membername, BObjectImp* value, b
   }
 
   BObjectRef ref( new BObject( target ) );
-  contents_[key] = ref;
+  contents_.emplace_hint( itr, key, ref );
   return ref;
 }
 
@@ -245,15 +245,15 @@ BObjectImp* BDictionary::array_assign( BObjectImp* idx, BObjectImp* target, bool
     BObjectImp* new_target = copy ? target->copy() : target;
 
     BObject obj( idx );
-    auto itr = contents_.find( obj );
-    if ( itr != contents_.end() )
+    auto itr = contents_.lower_bound( obj );
+    if ( itr != contents_.end() && !contents_.key_comp()( obj, itr->first ) )
     {
       BObjectRef& oref = ( *itr ).second;
       oref->setimp( new_target );
       return new_target;
     }
 
-    contents_[BObject( obj->copy() )].set( new BObject( new_target ) );
+    contents_.emplace_hint( itr, BObject( obj->copy() ), BObjectRef( new BObject( new_target ) ) );
     return new_target;
   }
 
