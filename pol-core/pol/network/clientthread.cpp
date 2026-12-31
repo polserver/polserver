@@ -56,14 +56,26 @@ constexpr auto polling_timeout = 2000ms;
 
 namespace
 {
+// Needs the PolLock: a takeover clears acct under it.
+std::string account_name( const Network::ThreadedClient* session )
+{
+  return session->myClient.acct != nullptr ? session->myClient.acct->name() : "None";
+}
+
+std::string account_name_locked( const Network::ThreadedClient* session )
+{
+  PolLock lck;
+  return account_name( session );
+}
+
 // Something to consider: this could become Client::report_weird_packet(char* buffer, int
 // bytes_received, const std::string& why)
-void report_weird_packet( Network::ThreadedClient* session, const std::string& why )
+void report_weird_packet( Network::ThreadedClient* session, const std::string& why,
+                          const std::string& account )
 {
-  std::string tmp = fmt::format(
-      "Client#{}: {} type {:#x}, {} bytes (IP: {}, Account: {})\n", session->myClient.instance_,
-      why, (int)session->buffer[0], session->bytes_received, session->ipaddrAsString(),
-      ( session->myClient.acct != nullptr ) ? session->myClient.acct->name() : "None" );
+  std::string tmp = fmt::format( "Client#{}: {} type {:#x}, {} bytes (IP: {}, Account: {})\n",
+                                 session->myClient.instance_, why, (int)session->buffer[0],
+                                 session->bytes_received, session->ipaddrAsString(), account );
 
   if ( session->bytes_received <= 64 )
   {
@@ -387,8 +399,7 @@ bool valid_message_length( Network::ThreadedClient* session, unsigned int length
   }
   if ( length < 3 )
   {
-    PolLock lck;
-    report_weird_packet( session, "Too-short message" );
+    report_weird_packet( session, "Too-short message", account_name_locked( session ) );
     return false;
   }
   return true;
@@ -767,11 +778,11 @@ bool check_inactivity( Network::ThreadedClient* session )
 }
 
 // Called when a packet size is registered but the
-// packet has no handler in the core
+// packet has no handler in the core. The caller holds the PolLock.
 void handle_unknown_packet( Network::ThreadedClient* session )
 {
   if ( Plib::systemstate.config.display_unknown_packets )
-    report_weird_packet( session, "Unknown packet" );
+    report_weird_packet( session, "Unknown packet", account_name( session ) );
 }
 
 // Called when POL receives an undefined packet.
@@ -784,8 +795,7 @@ void handle_undefined_packet( Network::ThreadedClient* session )
   // Tries to read as much of it out as possible
   session->recv_remaining( sizeof session->buffer / 2 );
 
-  PolLock lck;
-  report_weird_packet( session, "Unexpected message" );
+  report_weird_packet( session, "Unexpected message", account_name_locked( session ) );
 }
 
 // Handles variable-sized packets whose declared size is much larger than
@@ -799,8 +809,8 @@ void handle_humongous_packet( Network::ThreadedClient* session, unsigned int rep
   // be useful for debugging)
   session->recv_remaining( sizeof session->buffer / 2 );
 
-  PolLock lck;
-  report_weird_packet( session, fmt::format( "Humongous packet (length {})", reported_size ) );
+  report_weird_packet( session, fmt::format( "Humongous packet (length {})", reported_size ),
+                       account_name_locked( session ) );
 }
 }  // namespace Pol::Core
 
