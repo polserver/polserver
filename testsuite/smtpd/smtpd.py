@@ -18,7 +18,9 @@ context.load_cert_chain('cert.pem', 'key.pem')
 
 class ControllerStarttls(Controller):
     def factory(self):
-        return SMTP(self.handler, require_starttls=False, tls_context=context, authenticator=authenticator_func, auth_required=True)
+        # Without a hostname SMTP calls socket.getfqdn(). On macOS that can take longer than the
+        # 5 seconds controller.start() waits for the first session.
+        return SMTP(self.handler, hostname='localhost', require_starttls=False, tls_context=context, authenticator=authenticator_func, auth_required=True)
 
 def exit_with_launcher():
     """Ends this process once runshard.py is gone, which closes the pipe on stdin.
