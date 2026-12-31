@@ -2732,6 +2732,14 @@ bool Character::check_skill( Core::USKILLID skillid, int difficulty, unsigned sh
     return res;
   }
 
+  static bool reported = false;
+  if ( !in_here && !reported )
+  {
+    reported = true;
+    POLLOG_ERRORLN(
+        "CheckSkill() was called, but no syshook.cfg defines the CheckSkill hook. Every skill "
+        "check fails." );
+  }
   return false;
 }
 
