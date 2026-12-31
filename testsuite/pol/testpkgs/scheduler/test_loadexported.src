@@ -193,7 +193,7 @@ endfunction
 // More often than MaxCallDepth, so that a call that leaves something behind adds up.
 function call_after_errors( script )
   for i := 1 to 150
-    var res := script[1].call( "throws" );
+    var res := script[1].call( "fails" );
     if ( res != 0 )
       return ret_error( $"call {i} with an error returned {res}" );
     endif
@@ -220,7 +220,8 @@ function throw_error()
   PolCore().internal( 9 );
 endfunction
 
-// The error happens while the exported script runs a function of this one.
+// The error happens while the exported script runs a function of this one. This is the only real
+// exception here, because logging one can take over 10 seconds.
 exported function loadexported_error_callback()
   var script := LoadExportedScript( "exportederror.ecl" );
   script[1].call( "runs", { @throw_error } );

@@ -6,12 +6,14 @@ program exportederror()
   return 1;
 endprogram
 
-function throw_error()
-  PolCore().internal( 9 );
+// Ends the call the way a runtime error does, in the middle of a function. An exception would be
+// logged with a native stack, and resolving that takes over 10 seconds in some Linux builds.
+function kill_self()
+  GetProcess().kill();
 endfunction
 
-exported function throws()
-  throw_error();
+exported function fails()
+  kill_self();
   return "not reached";
 endfunction
 
