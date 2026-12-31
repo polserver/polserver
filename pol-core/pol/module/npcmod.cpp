@@ -614,7 +614,7 @@ BObjectImp* NPCExecutorModule::mf_Say()
     msg->WriteFlipped<u16>( npc.speech_color() );
     msg->WriteFlipped<u16>( npc.speech_font() );
     msg->Write( Clib::strUtf8ToCp1252( npc.name() ).c_str(), 30 );
-    msg->Write( text, ( strlen( text ) > SPEECH_MAX_LEN + 1 )
+    msg->Write( text, ( strlen( text ) > SPEECH_MAX_LEN )
                           ? SPEECH_MAX_LEN + 1
                           : static_cast<u16>( strlen( text ) + 1 ) );
     len = msg->offset;

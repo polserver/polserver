@@ -458,7 +458,7 @@ using PktOut_BF_Sub2A =
     PacketWriterDefs::PacketTemplateSub<Core::PKTBI_BF_ID, 3,
                                         Core::PKTBI_BF::TYPE_CHARACTER_RACE_CHANGER, 5 + 2>;
 
-using PktOut_C1 = PacketWriterDefs::PacketTemplate<Core::PKTOUT_C1_ID, 48 + ( 200 + 1 ) + 2>;
+using PktOut_C1 = PacketWriterDefs::PacketTemplate<Core::PKTOUT_C1_ID, 48 + ( 200 + 1 ) * 2>;
 using PktOut_C2 = PacketWriterDefs::PacketTemplate<Core::PKTBI_C2_ID, 21>;
 using PktOut_C7 = PacketWriterDefs::PacketTemplate<Core::PKTOUT_C7_ID, 49>;
 using PktOut_C8 = PacketWriterDefs::PacketTemplate<Core::PKTBI_C8_ID, 2>;
