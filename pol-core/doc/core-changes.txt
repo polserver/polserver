@@ -1,4 +1,12 @@
 -- POL100.3.0 --
+12-31-2026 AsYlum:
+    Fixed: a binary literal such as 0b1010 compiled to 0.
+    Fixed: a division after a binary or hexadecimal floating-point literal, such as 0b1000 / 2 / 2,
+           failed to compile.
+    Fixed: a conditional ?: inside an interpolated string, such as $"{a ? "x" : "y"}", failed to
+           compile unless it was in parentheses. A : inside a function expression's braces in an
+           interpolated string failed the same way.
+    Fixed: a format spec containing a : or a ), such as {x:a:b}, failed to compile.
 12-30-2026 AsYlum:
     Fixed: a corrupt .ecl file with an empty code or symbol section, or one that was cut off before
            its symbol section, could crash the server while it was loaded.

@@ -2,9 +2,20 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-30-2026</datemodified>
+		<datemodified>12-31-2026</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>12-31-2026</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">a binary literal such as 0b1010 compiled to 0.</change>
+			<change type="Fixed">a division after a binary or hexadecimal floating-point literal, such as 0b1000 / 2 / 2,<br/>
+failed to compile.</change>
+			<change type="Fixed">a conditional ?: inside an interpolated string, such as $&quot;{a ? &quot;x&quot; : &quot;y&quot;}&quot;, failed to<br/>
+compile unless it was in parentheses. A : inside a function expression's braces in an<br/>
+interpolated string failed the same way.</change>
+			<change type="Fixed">a format spec containing a : or a ), such as {x:a:b}, failed to compile.</change>
+		</entry>
 		<entry>
 			<date>12-30-2026</date>
 			<author>AsYlum:</author>
