@@ -219,9 +219,11 @@ set_target_properties(test_escript PROPERTIES EXCLUDE_FROM_ALL TRUE)
 set_target_properties(test_escript PROPERTIES EXCLUDE_FROM_DEFAULT_BUILD TRUE)
 set_target_properties(test_escript PROPERTIES FOLDER !BuildTargets)
 message("  test_pol")
+# --no-tests=error: a configure without python adds none of the core tests, and ctest exits
+# with 0 when nothing matches.
 add_custom_target(test_pol
   COMMAND ${CMAKE_CTEST_COMMAND}
-    -j2 --output-on-failure -E escript_ -C ${CMAKE_BUILD_TYPE}
+    -j2 --output-on-failure -E escript_ --no-tests=error -C ${CMAKE_BUILD_TYPE}
   COMMENT "Run pol tests"
   VERBATIM
   USES_TERMINAL
@@ -232,7 +234,7 @@ set_target_properties(test_pol PROPERTIES FOLDER !BuildTargets)
 message("  test_pol_fixture")
 add_custom_target(test_pol_fixture
   COMMAND ${CMAKE_CTEST_COMMAND}
-    -j2 --output-on-failure -E "(escript_|shard_test_|unittest_|ecompile_watch_test)" -C ${CMAKE_BUILD_TYPE}
+    -j2 --output-on-failure -E "(escript_|shard_test_|unittest_|ecompile_watch_test)" --no-tests=error -C ${CMAKE_BUILD_TYPE}
   COMMENT "Run pol fixture tests"
   VERBATIM
   USES_TERMINAL
@@ -243,7 +245,7 @@ set_target_properties(test_pol_fixture PROPERTIES FOLDER !BuildTargets)
 message("  test_pol_only")
 add_custom_target(test_pol_only
   COMMAND ${CMAKE_CTEST_COMMAND}
-    --verbose -R shard_test_ -FA .* -C ${CMAKE_BUILD_TYPE}
+    --verbose -R shard_test_ -FA .* --no-tests=error -C ${CMAKE_BUILD_TYPE}
   COMMENT "Run pol only tests"
   VERBATIM
   USES_TERMINAL
@@ -255,7 +257,7 @@ set_target_properties(test_pol_only PROPERTIES FOLDER !BuildTargets)
 message("  test_ecompile_watch")
 add_custom_target(test_ecompile_watch
   COMMAND ${CMAKE_CTEST_COMMAND}
-    --verbose -R ecompile_watch_test -C ${CMAKE_BUILD_TYPE}
+    --verbose -R ecompile_watch_test --no-tests=error -C ${CMAKE_BUILD_TYPE}
   COMMENT "Run ecompile watch tests"
   VERBATIM
   USES_TERMINAL
@@ -267,7 +269,7 @@ set_target_properties(test_ecompile_watch PROPERTIES FOLDER !BuildTargets)
 message("  unittest_pol")
 add_custom_target(unittest_pol
   COMMAND ${CMAKE_CTEST_COMMAND}
-    --verbose -R unittest_ -FA .* -C ${CMAKE_BUILD_TYPE}
+    --verbose -R unittest_ -FA .* --no-tests=error -C ${CMAKE_BUILD_TYPE}
   COMMENT "Run pol unittests"
   VERBATIM
   USES_TERMINAL
