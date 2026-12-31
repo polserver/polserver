@@ -8,6 +8,14 @@
 		<entry>
 			<date>12-31-2026</date>
 			<author>AsYlum:</author>
+			<change type="Added">uo::GetNameByObjtype( objtype ) returns the Name of an itemdesc.cfg entry. It is the<br/>
+reverse of GetObjtypeByName().</change>
+			<change type="Note">a script with `use uo` that has its own function or variable named GetNameByObjtype has<br/>
+to remove or rename it.</change>
+		</entry>
+		<entry>
+			<date>12-31-2026</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">a binary literal such as 0b1010 compiled to 0.</change>
 			<change type="Fixed">a division after a binary or hexadecimal floating-point literal, such as 0b1000 / 2 / 2,<br/>
 failed to compile.</change>

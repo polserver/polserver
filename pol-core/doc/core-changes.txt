@@ -1,5 +1,10 @@
 -- POL100.3.0 --
 12-31-2026 AsYlum:
+    Added: uo::GetNameByObjtype( objtype ) returns the Name of an itemdesc.cfg entry. It is the
+           reverse of GetObjtypeByName().
+     Note: a script with `use uo` that has its own function or variable named GetNameByObjtype has
+           to remove or rename it.
+12-31-2026 AsYlum:
     Fixed: a binary literal such as 0b1010 compiled to 0.
     Fixed: a division after a binary or hexadecimal floating-point literal, such as 0b1000 / 2 / 2,
            failed to compile.
