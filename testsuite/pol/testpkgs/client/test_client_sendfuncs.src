@@ -231,6 +231,19 @@ exported function sendfuncs_quest_arrow_needs_id()
   return 1;
 endfunction
 
+exported function sendfuncs_menu_to_npc( resmgr )
+  // An NPC has no client to show a menu on. The call has to say so, not read the missing client.
+  var npc := resmgr.CreateNPCFromTemplate( ":testnpc:probe_npc", 53, 50, 0 );
+  if ( !npc )
+    return ret_error( $"could not create the npc: {npc}" );
+  endif
+  var res := SelectMenuItem2( npc, MENU_NAME );
+  if ( res.errortext != "No client attached" )
+    return ret_error( $"the menu call gave: {res}" );
+  endif
+  return 1;
+endfunction
+
 exported function sendfuncs_menu()
   // An old style menu, named by the entry in menus.cfg. Its entries come with it, so this is also
   // what says the sub menu is an entry like any other.

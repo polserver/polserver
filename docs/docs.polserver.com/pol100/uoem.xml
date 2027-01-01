@@ -1883,6 +1883,7 @@ members: structure.x,structure.y,structure.z,structure.realm - containing the lo
   <error>"Invalid parameter"</error>
   <error>"Client is busy, or menu is empty"</error>
   <error>"Menu too large"</error>
+  <error>"No client attached"</error>
   <related>Character</related>
   <relatedcfg>menus.cfg</relatedcfg>
 </function>
