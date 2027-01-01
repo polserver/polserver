@@ -26,7 +26,7 @@
 <header>Class Hierarchy</header>
 <!-- objref.svg will be inserted here -->
 <!-- todo automate updating this? -->
-<datemodified>12/29/2026</datemodified>
+<datemodified>01/02/2027</datemodified>
 </fileheader>
 
 
@@ -589,6 +589,7 @@
 <member mname="last_item_serial" type="Integer" access="r/o">Last item serial number assigned by core</member>
 <member mname="poldir" type="String" access="r/o">Directory of the POL executable</member>
 <member mname="worldsaved_at" type="Integer" access="r/o">Gameclock time of last successful worldsave</member>
+<member mname="update_range" type="Integer" access="r/o">Largest distance, in tiles, at which the core looks for objects to send to a client: the largest client visual range (servspecopt.cfg DefaultVisualRange, or a larger range a client asked for) plus the half-size of the largest multi.</member>
 
 <method proto="log_profile(bool clear)" returns="true/false">Writes the script profile to the log, optionally clearing it after.</method>
 <method proto="set_priority_divide(int divide)" returns="true/false">Sets the priority divide to 'divide'</method>
@@ -882,10 +883,10 @@ Pre-intialize with: var s := struct { a := 1, b := 2 };</explain>
 
 <class name="Packet">
 <explain>Object representing a binary packet. Print(Packet) returns string of Packet contents.</explain>
-<explain>Packets that are pre-character selection will now report a struct to a packethook with the member "ip"</explain>
+<explain>A packet hook called before the client has selected a character receives the Client object in place of the character, so members such as .ip and .acctname can be read.</explain>
 <explain>A packet carries its length in two bytes, so no Set method can grow one past 0xFFFF bytes; one that would returns the error "Offset value out of range".</explain>
 <explain>GetString, GetUnicodeString and GetUnicodeStringFlipped accept a length of zero at any offset up to and including the size of the packet, returning an empty string without reading a byte. Any other read that would reach past the end returns the error "Offset too high".</explain>
-<method proto="SendPacket(Character)" returns="true/error">Sends this packet to character. Returns 0 if the character has no client attached, and the error "Packet is empty" for a packet with no contents.</method>
+<method proto="SendPacket(Character or Client)" returns="true/error">Sends this packet to the character or client. Returns 0 if the character has no client attached, the error "Client is disconnected" for a Client object that is gone, and the error "Packet is empty" for a packet with no contents.</method>
 <method proto="SendAreaPacket(int x, int y, int range, string realm)" returns="integer/error">Sends this packet to all the players in range of x,y. Returns integer number of clients this packet was successfully sent to.</method>
 <method proto="GetSize()" returns="integer">Returns size of packet data in bytes.</method>
 <method proto="GetInt8(int offset)" returns="integer/error">Gets 8-bit (1 byte) value at offset (0-based).</method>
@@ -899,12 +900,12 @@ Pre-intialize with: var s := struct { a := 1, b := 2 };</explain>
 <method proto="SetSize(int newsize)" returns="integer/error">Sets the new size of the packet, possibly destroying data if packet size was decreased. Updates the encoded size for variable length packets, not allowed for fixed-length packets. A variable length packet cannot be made smaller than 3 bytes, the command byte plus the encoded size. Returns the old size of the packet.</method>
 <method proto="SetInt8(int offset, int value)" returns="true/error">Sets an 8-bit (1-byte) value at offset (0-based). If offset is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets.</method>
 <method proto="SetInt16(int offset, int value)" returns="true/error">Sets an 16-bit (2-byte) value at offset (0-based). If offset is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Automatically converts to Big-Endian.</method>
-<method proto="SetInt32(int offset, int value)" returns="true/error">Sets an 32-bit (4-byte) value at offset (0-based). If offset is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Automatically converts to Big-Endian. NOTE: currently there's a compiler problem setting 0xFFFFFFFF, it gets converted to 0x7FFFFFFF. Use multiple SetInt16 or SetInt8 calls for now.</method>
+<method proto="SetInt32(int offset, int value)" returns="true/error">Sets an 32-bit (4-byte) value at offset (0-based). If offset is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Automatically converts to Big-Endian.</method>
 <method proto="SetInt16Flipped(int offset, int value)" returns="true/error">Sets an 16-bit (2-byte) value at offset (0-based). If offset is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Automatically converts to Low-Endian.</method>
-<method proto="SetInt32Flipped(int offset, int value)" returns="true/error">Sets an 32-bit (4-byte) value at offset (0-based). If offset is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Automatically converts to Low-Endian. NOTE: currently there's a compiler problem setting 0xFFFFFFFF, it gets converted to 0x7FFFFFFF. Use multiple SetInt16 or SetInt8 calls for now.</method>
+<method proto="SetInt32Flipped(int offset, int value)" returns="true/error">Sets an 32-bit (4-byte) value at offset (0-based). If offset is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Automatically converts to Low-Endian.</method>
 <method proto="SetString(int offset, string string, int nullterminate)" returns="true/error">Sets a string value at offset (0-based). If offset plus length of string is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Set nullterminate to 1 if you want to automatically append a 0 terminator.</method>
-<method proto="SetUnicodeString(int offset, array unicode character, int nullterminate)" returns="true/error">Sets a unicode string at offset (0-based). If offset plus length of string (2*number of members in the array) is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Set nullterminate to 1 if you want to automatically append a double 0 terminator. Unicode strings in eScript are arrays of 2-byte values. See unicode.em for useful functions. CAscZ in basic.em is useful for character sets that use the ascii/ansi standard.</method>
-<method proto="SetUnicodeStringFlipped(int offset, array unicode character, int nullterminate)" returns="true/error">Sets a unicode string at offset (0-based). If offset plus length of string (2*number of members in the array) is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Set nullterminate to 1 if you want to automatically append a double 0 terminator. Unicode strings in eScript are arrays of 2-byte values. See unicode.em for useful functions. CAscZ in basic.em is useful for character sets that use the ascii/ansi standard. With Flipped Byte Order (for specific packet support)</method>
+<method proto="SetUnicodeString(int offset, string text, int nullterminate)" returns="true/error">Sets a unicode string at offset (0-based), 2 bytes per character, big endian. If offset plus length of string (2 bytes per character) is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Set nullterminate to 1 if you want to automatically append a double 0 terminator. The text is a string; an array of 2-byte Unicode values is still accepted.</method>
+<method proto="SetUnicodeStringFlipped(int offset, string text, int nullterminate)" returns="true/error">Sets a unicode string at offset (0-based), 2 bytes per character, little endian. If offset plus length of string (2 bytes per character) is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Set nullterminate to 1 if you want to automatically append a double 0 terminator. The text is a string; an array of 2-byte Unicode values is still accepted. With Flipped Byte Order (for specific packet support)</method>
 <method proto="SetUtf8String(int offset, string string, int nullterminate)" returns="true/error">Sets a UTF-8 encoded string value at offset (0-based). If offset plus length of string is greater than current size, the packet is resized to fit the new data and the encoded size is updated for variable length packets. Resizing is not allowed for fixed-length packets. Set nullterminate to 1 if you want to automatically append a 0 terminator.</method>
 <method proto="Assign(Packet other)" returns="true/error">Assigns <code>other</code> packet's contents and size (or variable-length property) to this packet.</method>
 </class>
@@ -965,6 +966,7 @@ Pre-intialize with: var s := struct { a := 1, b := 2 };</explain>
 
 <class name="ClassInstanceRef">
 <explain>A reference to an Escript class instance, created via calling a class constructor via <code>ClassName()</code> or <code>@ClassName.new()</code>. A class instance behaves similarly like a <a href="#Struct">Struct</a>, and can have string members attached to it.</explain>
+<member mname="function" type="FunctionObject" access="r/o">The class constructor, as a FunctionObject. <code>instance.function.new()</code> creates another instance of the same class.</member>
 <method proto=".+member" returns="n/a">add member</method>
 <method proto=".member" returns="value">gets value of member</method>
 <method proto="[member]" returns="value">gets value of member ONLY when member is a string</method>

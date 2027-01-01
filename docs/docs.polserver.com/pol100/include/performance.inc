@@ -114,7 +114,7 @@ sum := sum + 1;
 
 <h2 id="polcore">PolCore()</h2>
 <p>
-	This section is about the PolCore() commands, most of them are only listed with name + a short description, but they're all used in <a href="_tmp_fix">this example code</a>.<br />
+	This section is about the PolCore() commands, most of them are only listed with name + a short description.<br />
 </p>
 
 <p>
