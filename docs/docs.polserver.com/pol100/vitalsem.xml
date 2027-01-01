@@ -4,7 +4,7 @@
 <ESCRIPT>  
   <fileheader fname="Vitals.em">
     <filedesc>Functions for working with mobile vitals.</filedesc>
-    <datemodified>01/01/2027</datemodified>
+    <datemodified>01/02/2027</datemodified>
 <constant>//Apply*Damage constants</constant>
 <constant>const DAMAGE_USE_REPSYS  := 1;</constant>
 <constant>const DAMAGE_NO_REPSYS   := 0;</constant>
@@ -42,9 +42,10 @@ const DAMAGE_USE_DEFAULT := 2;</code></explain>
 			Damage is applied. 
 			Mobile is killed if hit points are now zero. 
 		   Invokes Reputation system effects.</explain>
-	<return>Real damage applied to mobile on success</return>
+    <return>Integer damage applied to the mobile on success</return>
 	<error>"Invalid parameter type"</error>
 	<error>"Damage is out of range"</error>
+    <error>"Object is not damageable"</error>
 	<related>Character</related>
 </function>
 
@@ -66,18 +67,19 @@ const DAMAGE_NO_SHOW     := 0;
 const DAMAGE_SHOW        := 1;
 const DAMAGE_USE_DEFAULT := 2;</code></explain>
   <explain>DAMAGE_USE_DEFAULT uses the SendDamagePacket setting from combat.cfg</explain>
+    <explain>Damage outside 0..65535 returns 0.</explain>
   <return>1 on success</return>
-	<error>none (returns 0 on invalid parameter)</error>
+    <error>"Object is not damageable"</error>
   <related>Character</related>
 </function>
 
 <function name="HealDamage">
     <prototype>HealDamage( Character, Hits )</prototype>
 	<parameter name="Character" value="Character Reference" />
-	<parameter name="Hits" value="Integer (0..255)" />
+	<parameter name="Hits" value="Integer (0..65535)" />
 	<explain>Increases a character's hit points, up to the character's maximum.</explain>
 	<explain>Notes: Invokes Reputation system effects.</explain>
-	<return>1 if some part of the damage could be healed.</return>
+    <return>1</return>
 	<error>"Invalid parameter"</error>
 	<related>Character</related>
 </function>
@@ -105,7 +107,8 @@ const DAMAGE_USE_DEFAULT := 2;</code></explain>
 	<explain>Consumes an amount of vital "vital" in hundreths. for example, ConsumeVital(who, "Stamina", 100) 
 consumes one point of stamina.</explain>
 	<return>1 on consume success, also if it uses up the vital exactly, or 0 if the vital had less than that. The vital is then set to 0.</return>
-	<error>"Invalid parameter type" including if vital was not found as a vital name</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Vital not defined: X" when no vital X exists</error>
 	<related>Character</related>
 	<relatedcfg>vitals.cfg</relatedcfg>
 </function>
@@ -115,8 +118,10 @@ consumes one point of stamina.</explain>
 	<parameter name="character" value="Character Reference" />
 	<parameter name="vitalname" value="String (vital name)" />
 	<explain>Gets the current value of "vitalname" on "character".</explain>
+	<explain>The value is in hundredths of a point: 2500 means 25 points.</explain>
 	<return>Integer current value of the vital on success or Error</return>
-	<error>"Invalid parameter type" including if vitalname was not found as a vital</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Vital not defined: X" when no vital X exists</error>
 	<related>Character</related>
 	<relatedcfg>vitals.cfg</relatedcfg>
 </function>
@@ -136,8 +141,10 @@ consumes one point of stamina.</explain>
 	<parameter name="character" value="Character Reference" />
 	<parameter name="vitalname" value="String (vital name)" />
 	<explain>Gets the maximum value of "vitalname" on "character" </explain>
+	<explain>The value is in hundredths of a point: 2500 means 25 points.</explain>
   	<return>Integer maximum value of the vital on success or Error</return>
-	<error>"Invalid parameter type" including if vitalname was not found as a vital</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Vital not defined: X" when no vital X exists</error>
   	<related>Character</related>
   	<relatedcfg>vitals.cfg</relatedcfg>
 </function>
@@ -148,7 +155,8 @@ consumes one point of stamina.</explain>
 	<parameter name="vitalname" value="String (vital name)" />
 	<explain>Returns the regeneration rate for "vitalname" on "character"</explain>
 	<return>Integer regeneration rate of the vital on success</return>
-	<error>"Invalid parameter type" including if vitalname was not found as a vital</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Vital not defined: X" when no vital X exists</error>
 	<related>Character</related>
 	<related>String</related>
 	<relatedcfg>vitals.cfg</relatedcfg>
@@ -188,7 +196,8 @@ const RECALC_NO_VITALS        := 0;</code></explain>
 	<parameter name="value" value="Integer (in hundreths)" />
 	<explain>Sets the current value for "vitalname" on "character" in hundreths.</explain>
 	<return>1 on success</return>
-	<error>"Invalid parameter type" including if vitalname was not found as a vital</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Vital not defined: X" when no vital X exists</error>
 	<related>Character</related>
 	<relatedcfg>vitals.cfg</relatedcfg>
 </function>

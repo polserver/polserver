@@ -4,7 +4,7 @@
 <ESCRIPT>  
   <fileheader fname="Storage.em">
     <filedesc>Functions for working with internal storage areas.</filedesc>
-    <datemodified>10/27/2007</datemodified>
+    <datemodified>01/02/2027</datemodified>
   </fileheader>
   
   <function name="StorageAreas"> 
@@ -53,6 +53,7 @@ is the chest container. Normal items are then placed in this container.</explain
     <return>Item Reference on success</return>
 	<error>"Invalid parameter type"</error>
 	<error>"Unable to create item"</error>
+	<error>"Unable to file the item at the storage root"</error>
 	<related>Item</related>
 </function>
 

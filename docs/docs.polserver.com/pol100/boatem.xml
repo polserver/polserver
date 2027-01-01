@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="Boat.em">
     <filedesc>Functions for manipulating Multi Boat objects.</filedesc>
-    <datemodified>08/31/2015</datemodified>
+    <datemodified>01/02/2027</datemodified>
     <constant>const BOAT_SPEED_ONE_TILE 	:= 1;</constant>
     <constant>const BOAT_SPEED_SLOW		:= 2;</constant>
     <constant>const BOAT_SPEED_MEDIUM 	:= 3;</constant>
@@ -32,7 +32,7 @@
     <explain>Moves a boat to the specified world coordinates.</explain>
     <explain>Careful moving close to the world edge where a part of the boat might be out of bounds.</explain>
     <return>1 on success, 0 on failure</return>
-    <error>Invalid Parameter</error>
+    <error>"Invalid Parameter type"</error>
     <related>Boat</related>
   </function>
 

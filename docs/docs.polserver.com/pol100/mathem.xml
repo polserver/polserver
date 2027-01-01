@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="Math.em">
     <filedesc>Mathematic functions for your enjoyment</filedesc>
-    <datemodified>08/31/2015</datemodified>
+    <datemodified>01/02/2027</datemodified>
   </fileheader>
 
   <function name="Sin"> 
@@ -33,7 +33,7 @@
 
   <function name="ASin"> 
     <prototype>ASin(x)</prototype>
-    <parameter name="x" value="Real, in radians" />
+    <parameter name="x" value="Real, the sine value" />
     <explain>Computes the arcsine of x</explain>
     <return>Real number in radians</return>
     <error>"Invalid parameter type"</error>
@@ -41,7 +41,7 @@
 
   <function name="ACos"> 
     <prototype>ACos(x)</prototype>
-    <parameter name="x" value="Real, in radians" />
+    <parameter name="x" value="Real, the cosine value" />
     <explain>Computes the arccosine of x</explain>
     <return>Real number in radians</return>
     <error>"Invalid parameter type"</error>
@@ -49,7 +49,7 @@
 
   <function name="ATan"> 
     <prototype>ATan(x)</prototype>
-    <parameter name="x" value="Real, in radians" />
+    <parameter name="x" value="Real, the tangent value" />
     <explain>Computes the arctangent of x</explain>
     <return>Real number in radians</return>
     <error>"Invalid parameter type"</error>
@@ -101,7 +101,7 @@
     <prototype>Abs(x)</prototype>
     <parameter name="x" value="Real or Integer" />
     <explain>Computes the absolute value of x</explain>
-    <return>Real number</return>
+    <return>Integer for an Integer, Real for a Real</return>
     <error>"Invalid parameter type"</error>
   </function>
 

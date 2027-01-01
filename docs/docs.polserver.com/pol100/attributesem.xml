@@ -4,7 +4,7 @@
 <ESCRIPT>  
   <fileheader fname="Attributes.em">
     <filedesc>Functions for working with mobile's attributes/skills.</filedesc>
-    <datemodified>03/19/2009</datemodified>
+    <datemodified>01/02/2027</datemodified>
     <constant>const ATTRIBUTE_LOCK_UP          := 0;</constant>
     <constant>const ATTRIBUTE_LOCK_DOWN        := 1;</constant>
     <constant>const ATTRIBUTE_LOCK_LOCKED      := 2;</constant>
@@ -22,7 +22,8 @@
 	<explain>NOTE: Calls the Syshook script CheckSkill. If it doesn't exist, always returns false.</explain>
 	<return>Return value of CheckSkill syshook.</return>
 	<error>"Invalid parameter"</error>
-	<error>"No such skill"</error>
+	<error>"Attribute not defined: X" when no attribute X exists</error>
+	<error>"Parameter 1 value X has no skill id defined" when the attribute has no SkillId</error>
 	<related>Character</related>
 </function>	
 	
@@ -34,7 +35,8 @@
 	<explain>Changes the temporary modification value for attribute named "attrname".
  	delta_tenths is in tenths, obviously. So "1" would increase the temp mod by 0.1 points.</explain>
 	<return>1 on success or Error</return>
-	<error>"Invalid parameter type" including if attrname was not found as an attribute</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Attribute not defined: X" when no attribute X exists</error>
 	<error>"New modifier value is out of range"</error>
 	<related>Character</related>
 	<relatedcfg>attributes.cfg</relatedcfg>
@@ -57,7 +59,8 @@
 	<explain>Returns the current effective value for the specified attribute on character.</explain>
 	<return>Integer "Effective" attribute value on success (base + temporary mod + intrinsic mod) or 
 Error. Will return the precision in tenths if ATTRIBUTE_PRECISION_TENTHS is specified. </return>
-	<error>"Invalid parameter type" including if attrname was not found as an attribute</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Attribute not defined: X" when no attribute X exists</error>
 	<related>Character</related>
 	<relatedcfg>attributes.cfg</relatedcfg>
 </function>
@@ -68,7 +71,8 @@ Error. Will return the precision in tenths if ATTRIBUTE_PRECISION_TENTHS is spec
 	<parameter name="attrname" value="String (attribute name)" />
 	<explain> Returns the base value for the specified attribute on character. </explain>
 	<return> Integer "Base" attribute value on success or Error </return>
-	<error> "Invalid parameter type" including if attrname was not found as an attribute</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Attribute not defined: X" when no attribute X exists</error>
 	<related>Character</related>
 	<relatedcfg>attributes.cfg</relatedcfg>
 </function>
@@ -80,7 +84,8 @@ Error. Will return the precision in tenths if ATTRIBUTE_PRECISION_TENTHS is spec
 	<explain>Returns the intrinsic value for the specified attribute on character.</explain>
 	<explain>You set intrinsic Mod via exported GetIntrinsicModFunction in attributes.cfg</explain>
 	<return>Integer "Intrinsic" attribute value on success or Error</return>
-	<error>"Invalid parameter type" including if attrname was not found as an attribute</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Attribute not defined: X" when no attribute X exists</error>
 	<related>Character</related>
 	<relatedcfg>attributes.cfg</relatedcfg>
 </function>
@@ -91,7 +96,8 @@ Error. Will return the precision in tenths if ATTRIBUTE_PRECISION_TENTHS is spec
 	<parameter name="attrname" value="String (attribute name)" />
 	<explain> Returns the temporary modification value for the specified attribute on character.</explain>
 	<return>Integer "temporary" attribute value on success or Error</return>
-	<error>"Invalid parameter type" including if attrname was not found as an attribute</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Attribute not defined: X" when no attribute X exists</error>
 	<related>Character</related>
 	<relatedcfg>attributes.cfg</relatedcfg>
 </function>
@@ -117,7 +123,8 @@ etc</prototype>
 	<parameter name="tempmod_tenths" value="Integer (-30000..30000)" />
 	<explain>Sets the "temporary modification" value of "attrname" on "character"</explain>
 	<return>1 on success</return>
-	<error>"Invalid parameter type" including if attrname was not found as an attribute</error>
+	<error>"Invalid parameter type"</error>
+	<error>"Attribute not defined: X" when no attribute X exists</error>
 	<related>Character</related>
 	<relatedcfg>attributes.cfg</relatedcfg>
 </function>
