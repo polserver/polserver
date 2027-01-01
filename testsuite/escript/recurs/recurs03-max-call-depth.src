@@ -1,0 +1,8 @@
+// A script that calls itself without end is stopped at the maximum call depth.
+function recurse( x )
+  return recurse( x + 1 );
+endfunction
+
+print( "before" );
+recurse( 1 );
+print( "not reached" );
