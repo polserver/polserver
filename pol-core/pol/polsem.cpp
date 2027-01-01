@@ -9,7 +9,6 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
-#include <thread>
 
 #ifdef POLLOCK_TRACE
 #include "clib/logfacility.h"
@@ -49,10 +48,10 @@ public:
     notifier_.notify_one();
   }
 
-  void wait_for( unsigned int millis )
+  void wait_for( std::chrono::milliseconds max_wait )
   {
     std::unique_lock<std::mutex> lock( mutex_ );
-    notifier_.wait_for( lock, std::chrono::milliseconds( millis ), [this] { return pending_; } );
+    notifier_.wait_for( lock, max_wait, [this] { return pending_; } );
     pending_ = false;
   }
 
@@ -62,81 +61,69 @@ private:
   bool pending_ = false;
 };
 
-// These are never destroyed: exit() can run while other threads still use them, and destroying a
-// condition variable that has a waiter can block.
-std::mutex& world_mutex()
+WorldMutex& world_mutex()
 {
-  static auto& mutex = *new std::mutex;
+  static WorldMutex mutex;
   return mutex;
 }
+#ifdef POLLOCK_TRACE
+// Logs before the lock is taken, so that a thread stuck in it can be found.
+WorldMutex& traced_world_mutex( const std::source_location& location )
+{
+  INFO_PRINTLN( "lock {} {}", location.file_name(), location.line() );
+  return world_mutex();
+}
+#endif
 Wakeup& scripts_wakeup()
 {
-  static auto& wakeup = *new Wakeup;
+  static Wakeup wakeup;
   return wakeup;
 }
 Wakeup& tasks_wakeup()
 {
-  static auto& wakeup = *new Wakeup;
+  static Wakeup wakeup;
   return wakeup;
 }
 }  // namespace
 
-#ifdef POLLOCK_TRACE
-PolLock::PolLock( std::source_location location ) : lock_( world_mutex(), std::defer_lock )
-{
-  INFO_PRINTLN( "lock {} {}", location.file_name(), location.line() );
-  lock();
-}
-#else
-PolLock::PolLock() : lock_( world_mutex(), std::defer_lock )
-{
-  lock();
-}
-#endif
-
-PolLock::PolLock( std::chrono::milliseconds max_wait ) : lock_( world_mutex(), std::defer_lock )
-{
-  // Polls, because std::mutex has no lock with a timeout.
-  const std::chrono::milliseconds interval( 10 );
-  for ( std::chrono::milliseconds waited( 0 ); !try_lock() && waited < max_wait;
-        waited += interval )
-    std::this_thread::sleep_for( interval );
-}
-
-PolLock::~PolLock()
-{
-  if ( owns_lock() )
-    unlock();
-}
-
-void PolLock::lock()
+void WorldMutex::lock()
 {
   size_t tid = threadhelp::thread_pid();
   // Checked before locking: a second lock() by the owner is undefined behaviour.
   passert_always( read_locker() != tid );
-  lock_.lock();
+  mutex_.lock();
   passert_always( read_locker() == 0 );
   set_locker( tid );
 }
 
-bool PolLock::try_lock()
+bool WorldMutex::try_lock_for( std::chrono::milliseconds max_wait )
 {
   size_t tid = threadhelp::thread_pid();
-  // try_lock() by the owner is undefined behaviour too.
-  if ( read_locker() == tid || !lock_.try_lock() )
+  // try_lock_for() by the owner is undefined behaviour too.
+  if ( read_locker() == tid || !mutex_.try_lock_for( max_wait ) )
     return false;
   passert_always( read_locker() == 0 );
   set_locker( tid );
   return true;
 }
 
-void PolLock::unlock()
+void WorldMutex::unlock()
 {
   size_t tid = threadhelp::thread_pid();
   passert_always( read_locker() == tid );
   set_locker( 0 );
-  lock_.unlock();
+  mutex_.unlock();
 }
+
+#ifdef POLLOCK_TRACE
+PolLock::PolLock( std::source_location location ) : unique_lock( traced_world_mutex( location ) )
+{
+}
+#else
+PolLock::PolLock() : unique_lock( world_mutex() ) {}
+#endif
+
+PolLock::PolLock( std::chrono::milliseconds max_wait ) : unique_lock( world_mutex(), max_wait ) {}
 
 void send_pulse()
 {
@@ -144,9 +131,9 @@ void send_pulse()
   scripts_wakeup().notify();
 }
 
-void wait_for_pulse( unsigned int millis )
+void wait_for_pulse( std::chrono::milliseconds max_wait )
 {
-  scripts_wakeup().wait_for( millis );
+  scripts_wakeup().wait_for( max_wait );
 }
 
 void wake_tasks_thread()
@@ -154,8 +141,8 @@ void wake_tasks_thread()
   tasks_wakeup().notify();
 }
 
-void tasks_thread_sleep( unsigned int millis )
+void tasks_thread_sleep( std::chrono::milliseconds max_wait )
 {
-  tasks_wakeup().wait_for( millis );
+  tasks_wakeup().wait_for( max_wait );
 }
 }  // namespace Pol::Core

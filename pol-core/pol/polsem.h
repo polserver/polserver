@@ -24,18 +24,30 @@ namespace Pol::Core
 // waiter would take wakeups meant for the first. scripts_thread() waits for the pulse,
 // tasks_thread() sleeps in tasks_thread_sleep().
 void send_pulse();
-void wait_for_pulse( unsigned int millis );
+void wait_for_pulse( std::chrono::milliseconds max_wait );
 
 void wake_tasks_thread();
-void tasks_thread_sleep( unsigned int millis );
+void tasks_thread_sleep( std::chrono::milliseconds max_wait );
 
 /// tid of the thread holding the world lock, 0 if free. Read unlocked by the stuck-thread
 /// watchdog and the crash reports, hence atomic; relaxed, it orders nothing.
 extern std::atomic<size_t> locker;
 
-/// Holds the world lock while in scope. Not recursive. Checks what std::mutex leaves undefined:
-/// locking it again in the thread that holds it, and unlocking it in another.
-class PolLock
+/// The mutex behind PolLock. Not recursive. Checks what std::timed_mutex leaves undefined: locking
+/// it again in the thread that holds it, and unlocking it in another.
+class WorldMutex
+{
+public:
+  void lock();
+  bool try_lock_for( std::chrono::milliseconds max_wait );
+  void unlock();
+
+private:
+  std::timed_mutex mutex_;
+};
+
+/// Holds the world lock while in scope.
+class PolLock : public std::unique_lock<WorldMutex>
 {
 public:
 #ifdef POLLOCK_TRACE
@@ -51,17 +63,6 @@ public:
   /// holds the lock for a whole pass and releases it only between passes. A wait distinguishes
   /// "busy" from "wedged" instead of treating them alike.
   explicit PolLock( std::chrono::milliseconds max_wait );
-
-  ~PolLock();
-
-  void lock();
-  void unlock();
-  bool owns_lock() const { return lock_.owns_lock(); }
-
-private:
-  bool try_lock();
-
-  std::unique_lock<std::mutex> lock_;
 };
 }  // namespace Pol::Core
 

@@ -552,7 +552,7 @@ void tasks_thread()
 
       THREAD_CHECKPOINT( tasks, 8 );
       thread_checkin( static_cast<unsigned>( polclock_t_to_ms( sleeptime ) ) );
-      tasks_thread_sleep( static_cast<u32>( polclock_t_to_ms( sleeptime ) ) );
+      tasks_thread_sleep( std::chrono::milliseconds( polclock_t_to_ms( sleeptime ) ) );
       THREAD_CHECKPOINT( tasks, 9 );
     }
     logoff_pending_clients();
@@ -622,7 +622,7 @@ void scripts_thread()
     {
       THREAD_CHECKPOINT( scripts, 54 );
 
-      wait_for_pulse( static_cast<u32>( polclock_t_to_ms( sleeptime ) ) );
+      wait_for_pulse( std::chrono::milliseconds( polclock_t_to_ms( sleeptime ) ) );
 
       THREAD_CHECKPOINT( scripts, 55 );
     }
