@@ -2213,7 +2213,7 @@ const CRMULTI_FACING_WEST       := 0x0300;</code></explain>
 <function name="EnableEvents">
   <prototype>EnableEvents( eventtype, range := -1, evmask := EVMASK_ALL )</prototype>
   <parameter name="eventtype" value="Integer" />
-  <parameter name="range" value="Integer, 0..32 (optional). Used by SYSEVENT_SPEECH, SYSEVENT_ENTEREDAREA and SYSEVENT_LEFTAREA. -1, the default, keeps the range the script already has." />
+  <parameter name="range" value="Integer, 0..32 (optional). Used by SYSEVENT_SPEECH, SYSEVENT_ENTEREDAREA and SYSEVENT_LEFTAREA. -1, the default, keeps the range the script already has. A script starts with 1 for SYSEVENT_SPEECH, and with 0 for SYSEVENT_ENTEREDAREA and SYSEVENT_LEFTAREA, which is only its own tile." />
   <parameter name="evmask" value="Integer" />
   <explain>Enables events specified. When enabled events occur, they will be placed on the 
         script's event queue, and must be read with wait_for_event.  Events that were 
@@ -2303,7 +2303,7 @@ equal to n.  Thus you can request 0-40  units in groups of 5, etc. </explain>
   <explain>Sends a "quest arrow" to the player that points at x,y</explain>
   <explain>Passing 'x' and 'y' within map bounds will set the Quest Arrow to point at that location.</explain>
   <explain>If the client is HSA (client version > 7.0.9), Multiple arrows can exist at one time. Each arrow is named by its arrowid.</explain>
-  <explain>Without an arrowid (or with 0) the arrow is named after the calling script's pid, so a later call without an id from the same script cancels it.</explain>
+  <explain>Without an arrowid (or with 0) the arrow is named after the calling script's pid, so a later call without an id from the same script moves or cancels it. To show several arrows at once, give each its own arrowid.</explain>
   <explain>Passing an 'x' and 'y' value of -1 cancels the arrow; for HSA clients the arrowid says which arrow.</explain>
   <return>arrowid on success</return>
   <error>"No client attached"</error>
