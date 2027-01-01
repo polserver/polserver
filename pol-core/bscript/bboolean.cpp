@@ -4,8 +4,8 @@
 #include "bscript/blong.h"
 
 #include <fmt/compile.h>
-#include <fmt/format.h>
 #include <istream>
+#include <iterator>
 
 namespace Pol::Bscript
 {

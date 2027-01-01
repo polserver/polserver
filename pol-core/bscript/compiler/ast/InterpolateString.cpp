@@ -1,8 +1,8 @@
 #include "bscript/compiler/ast/InterpolateString.h"
 
 
-#include "clib/strutil.h"
 #include "bscript/compiler/ast/NodeVisitor.h"
+#include <iterator>
 
 namespace Pol::Bscript::Compiler
 {

@@ -8,6 +8,7 @@
 #include "clib/esignal.h"
 #include "clib/fileutil.h"
 #include "clib/logfacility.h"
+#include "clib/strutil.h"
 #include "plib/pkg.h"
 #include "plib/systemstate.h"
 #include "pol/module/uomod.h"
@@ -18,6 +19,7 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <utility>
 
 namespace fs = std::filesystem;

@@ -14,11 +14,11 @@
 #include "bscript/buninit.h"
 #include "bscript/executor.h"
 #include "bscript/executor.inl.h"
-#include "bscript/objmembers.h"
 #include "bscript/objmethods.h"
 #include "bscript/str.h"
 
 #include <fmt/compile.h>
+#include <iterator>
 
 namespace Pol::Bscript
 {

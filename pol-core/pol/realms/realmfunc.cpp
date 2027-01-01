@@ -14,6 +14,7 @@
  */
 
 
+#include <iterator>
 #include <stddef.h>
 
 #include "clib/rawtypes.h"
@@ -33,6 +34,7 @@
 #include "plib/objtype.h"
 #include "pol/core.h"
 #include "pol/fnsearch.h"
+#include "pol/globals/settings.h"
 #include "pol/globals/uvars.h"
 #include "pol/item/itemdesc.h"
 #include "pol/landtile.h"

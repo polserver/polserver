@@ -3,6 +3,8 @@
 #include "bscript/buninit.h"
 #include "bscript/eprog.h"
 #include "bscript/executor.inl.h"
+#include "bscript/objmembers.h"
+#include "clib/strutil.h"
 #include "pol/uoexec.h"
 
 

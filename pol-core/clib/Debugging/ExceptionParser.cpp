@@ -30,6 +30,7 @@
 #endif
 
 #include <boost/stacktrace.hpp>
+#include <iterator>
 
 
 namespace Pol::Clib

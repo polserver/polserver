@@ -16,7 +16,7 @@
 
 #include "pol/packetscrobj.h"
 
-#include <iomanip>
+#include <iterator>
 #include <stddef.h>
 
 #include "bscript/berror.h"

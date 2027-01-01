@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <exception>
+#include <fmt/std.h>
 #include <iterator>
 #include <stddef.h>
 #include <string>
@@ -19,6 +20,7 @@
 #include "pol/accounts/account.h"
 #include "pol/core.h"
 #include "pol/crypt/cryptbase.h"
+#include "pol/globals/settings.h"
 #include "pol/mobile/charactr.h"
 #include "pol/network/cgdata.h"  // This might not be needed if the client has a clear_gd() method
 #include "pol/network/client.h"
