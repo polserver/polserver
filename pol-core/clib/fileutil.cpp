@@ -90,6 +90,10 @@ int make_dir( const char* dir )
       return 0; /* made it okay */
     }
 
+    // Another thread or process can have made it since the check above.
+    if ( access( dir, 0 ) == 0 )
+      return 0;
+
     // if didn't make it,
     std::string parent_dir = dir;
     if ( strip_one( parent_dir ) )

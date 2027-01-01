@@ -3,9 +3,16 @@
  * @par History
  */
 
+#include <atomic>
+#include <barrier>
 #include <cstdio>
+#include <filesystem>
+#include <fmt/format.h>
 #include <fstream>
 #include <string>
+#include <system_error>
+#include <thread>
+#include <vector>
 
 #include "clib/fileutil.h"
 #include "clib/iohelp.h"
@@ -30,6 +37,41 @@ std::string decoded( const std::string& in )
   std::string tmp = in;
   Clib::decodequotedstring( tmp );
   return tmp;
+}
+
+// How many calls fail when several threads each make a directory of their own under the same
+// missing parent. The parent is a bare name: make_dir can not go further up from there.
+int failed_concurrent_make_dirs()
+{
+  constexpr int THREADS = 4;
+  constexpr int ROUNDS = 200;
+  const std::string parent = "unittest_make_dir";
+  const auto remove_parent = [&]() noexcept
+  {
+    std::error_code ec;
+    std::filesystem::remove_all( parent, ec );
+  };
+
+  std::atomic<int> failed = 0;
+  std::barrier round_start( THREADS, remove_parent );
+  std::vector<std::thread> threads;
+  for ( int t = 0; t < THREADS; ++t )
+  {
+    threads.emplace_back(
+        [&, dir = fmt::format( "{}/{}/", parent, t )]
+        {
+          for ( int round = 0; round < ROUNDS; ++round )
+          {
+            round_start.arrive_and_wait();
+            if ( Clib::make_dir( dir.c_str() ) != 0 || !Clib::IsDirectory( dir.c_str() ) )
+              ++failed;
+          }
+        } );
+  }
+  for ( auto& thread : threads )
+    thread.join();
+  remove_parent();
+  return failed;
 }
 
 std::string sanitized( const std::string& in )
@@ -198,6 +240,10 @@ void test_directory_helpers()
   // Making one that is already there succeeds without doing anything.
   UnitTest( [&]() { return Clib::make_dir( nested.c_str() ); }, 0,
             "make_dir on an existing path succeeds" );
+
+  // Two uoconvert runs in one folder both create realm/, for example.
+  UnitTest( [] { return failed_concurrent_make_dirs(); }, 0,
+            "make_dir succeeds when something else makes the parent at the same time" );
 
   UnitTest( [&]() { return Clib::IsDirectory( ( testdir + "/nope" ).c_str() ); }, false,
             "a path that does not exist is not a directory" );
