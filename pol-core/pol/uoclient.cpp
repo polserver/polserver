@@ -126,7 +126,7 @@ void load_general_entry( const Plib::Package* pkg, Clib::ConfigElem& elem )
             "\n"
             "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n"
             "WARNING: uoclient.cfg MethodScript entry is deprecated! Use syshook.cfg "
-            "SystemMethod Mobile entry instead.\n"
+            "SystemMethod Character or NPC entry instead.\n"
             "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" );
       }
       else

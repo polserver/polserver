@@ -2798,19 +2798,20 @@ BObjectImp* UOExecutorModule::mf_EnableEvents()
     auto& uoex = uoexec();
     if ( eventmask & ( EVID_ENTEREDAREA | EVID_LEFTAREA | EVID_SPOKE ) )
     {
-      unsigned short range;
-      if ( getParam( 1, range, 0, 32 ) )
+      // -1, the default uo.em declares, keeps the range the script already has.
+      int requested;
+      if ( !getParam( 1, requested ) )
+        return nullptr;
+      if ( requested != -1 )
       {
+        unsigned short range;
+        if ( !getParam( 1, range, 0, 32 ) )
+          return nullptr;
         if ( eventmask & ( EVID_SPOKE ) )
           uoex.speech_size = range;
         if ( eventmask & ( EVID_ENTEREDAREA | EVID_LEFTAREA ) )
           uoex.area_size = range;
       }
-      else
-      {
-        return nullptr;
-      }
-
 
       unsigned short evopts = 0;
       if ( exec.hasParams( 2 ) && getParam( 2, evopts ) )
@@ -3881,14 +3882,12 @@ BObjectImp* UOExecutorModule::mf_SendQuestArrow()
       return new BError( "No client attached" );
     {
       int arrow_id;
-      if ( exec.getParam( 3, arrow_id ) )
-      {
-        if ( arrow_id < 1 )
-          return new BError( "ArrowID out of range" );
-        arrowid = static_cast<u32>( arrow_id );
-      }
-      else
-        arrowid = uoexec().pid();
+      if ( !exec.getParam( 3, arrow_id ) )
+        return nullptr;
+      // 0, the default uo.em declares, means "no id given": name the arrow after the script.
+      if ( arrow_id < 0 )
+        return new BError( "ArrowID out of range" );
+      arrowid = arrow_id ? static_cast<u32>( arrow_id ) : uoexec().pid();
     }
     bool usesNewPktSize = ( chr->client->ClientType & Network::CLIENTTYPE_7090 ) > 0;
 
@@ -3898,14 +3897,7 @@ BObjectImp* UOExecutorModule::mf_SendQuestArrow()
       msg->Write<u8>( PKTOUT_BA_ARROW_OFF );
       msg->offset += 4;  // u16 x_tgt,y_tgt
       if ( usesNewPktSize )
-      {
-        if ( !arrowid )
-        {
-          return new BError( "ArrowID must be supplied for cancelation." );
-        }
-
         msg->WriteFlipped<u32>( static_cast<u32>( arrowid & 0xFFFFFFFF ) );
-      }
     }
     else
     {

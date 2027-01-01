@@ -1,0 +1,35 @@
+// EnableEvents without a range. uo.em declares the range as -1, and the ranged events
+// (speech, entered and left area) refused that as out of 0..32, so a script that left the range
+// out was never told about speech or movement around it.
+use uo;
+use os;
+
+include "testutil";
+include "sysevent";
+
+exported function enableevents_without_range()
+  var res := EnableEvents( SYSEVENT_SPEECH | SYSEVENT_ENTEREDAREA );
+  DisableEvents( SYSEVENT_SPEECH | SYSEVENT_ENTEREDAREA );
+  if ( TypeOf( res ) != "Integer" )
+    return ret_error( $"EnableEvents returned {res}" );
+  endif
+  if ( !( res & SYSEVENT_SPEECH ) || !( res & SYSEVENT_ENTEREDAREA ) )
+    return ret_error( $"the events were not enabled: mask 0x{res:x}" );
+  endif
+  return 1;
+endfunction
+
+// a range the core cannot use is still refused, and nothing is enabled
+exported function enableevents_bad_range()
+  var res := EnableEvents( SYSEVENT_SPEECH, 99 );
+  if ( res != error )
+    DisableEvents( SYSEVENT_SPEECH );
+    return ret_error( $"a range of 99 was accepted: {res}" );
+  endif
+  res := EnableEvents( SYSEVENT_DOUBLECLICKED );
+  DisableEvents( SYSEVENT_DOUBLECLICKED );
+  if ( res & SYSEVENT_SPEECH )
+    return ret_error( "speech was enabled by the refused call" );
+  endif
+  return 1;
+endfunction
