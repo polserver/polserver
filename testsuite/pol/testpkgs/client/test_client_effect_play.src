@@ -395,6 +395,16 @@ exported function sound_effect_xyz()
   return check_pos( "the sound", ev.pos, HOME_X, HOME_Y, 0 );
 endfunction
 
+exported function sound_effect_xyz_below_zero()
+  drain_events();
+  PlaySoundEffectXYZ( HOME_X, HOME_Y, -5, SOUND_ID, char.realm );
+  var ev := wait_sound( 0 );
+  if ( !ev )
+    return ev;
+  endif
+  return check_pos( "the sound", ev.pos, HOME_X, HOME_Y, -5 );
+endfunction
+
 exported function play_music()
   // Music is told to one client and carries nothing but which piece to start.
   drain_events();

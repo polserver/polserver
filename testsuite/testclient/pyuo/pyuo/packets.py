@@ -1066,7 +1066,7 @@ class PlaySoundPacket(Packet):
     self.dushort() # unknown
     self.x = self.dushort()
     self.y = self.dushort()
-    self.z = self.dushort()
+    self.z = self.dsshort()
 
 
 class LoginCompletePacket(Packet):
@@ -2805,10 +2805,13 @@ class CompressedGumpPacket(Packet):
 
     textLines = self.duint()
     ctxtLen = self.duint()
+    self.texts=[]
+    if not ctxtLen:
+      # Without texts the core ends the packet here, with no uncompressed length.
+      return
     dtxtLen = self.duint()
     texts = zlib.decompress(self.rpb(ctxtLen-4))
     assert len(texts) == dtxtLen
-    self.texts=[]
     for i in range(textLines):
         tlen=struct.unpack('>H',texts[:2])[0]
         self.texts.append(texts[2:tlen*2+2].decode('utf_16_be'))
