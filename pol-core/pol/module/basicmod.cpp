@@ -144,20 +144,20 @@ Bscript::BObjectImp* BasicExecutorModule::mf_SubStrReplace()
 
   if ( index < 0 )
     return new BError( "Index must not be negative" );
-  if ( static_cast<unsigned>( index - 1 ) > string->length() )
-    return new BError( "Index out of range" );
-
-  // We set it to 1 because of doing -1 later to stay with eScript handling.
-  if ( !index )
+  if ( index == 0 )
     index = 1;
-
-  if ( static_cast<unsigned>( len ) > ( string->length() - index ) )
-    return new BError( "Length out of range" );
+  const int str_length = static_cast<int>( string->length() );
+  if ( index > str_length )
+    return new BError( "Index out of range" );
   if ( len < 0 )
     return new BError( "Length must not be negative" );
 
-  if ( !len )
-    len = static_cast<int>( replace_with->length() - index );
+  // index is 1-based, so the character at index counts as well
+  const int remaining = str_length - index + 1;
+  if ( len > remaining )
+    return new BError( "Length out of range" );
+  if ( len == 0 )
+    len = remaining;
 
   string->ESubStrReplace( replace_with, static_cast<unsigned>( index ),
                           static_cast<unsigned>( len ) );
