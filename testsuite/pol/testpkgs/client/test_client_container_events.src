@@ -72,6 +72,12 @@ exported function test_container_events( resources )
       break;
     endif
 
+    // EVT_LIFT_ITEM only says that the client sent the lift. The pile is split when the shard has
+    // handled it.
+    if ( !( ret := client_sync( clientcon, 0 ) ) )
+      break;
+    endif
+
     remaining_item := ListItemsNearLocationOfType( char.x, char.y, LIST_IGNORE_Z, 0, "goldcoin" )[1];
 
     if ( !remaining_item )
