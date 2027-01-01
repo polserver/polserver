@@ -2,9 +2,17 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>12-31-2026</datemodified>
+		<datemodified>01-01-2027</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">uo::SelectMenuItem2() crashed the server when the character had no client, such as an<br/>
+NPC. It returns the error &quot;No client attached&quot; instead.</change>
+			<change type="Changed">uo::SelectMenuItem2() returns &quot;Client is busy, or menu is empty&quot; if the player already<br/>
+has a menu open. It returned &quot;Invalid parameter&quot; before.</change>
+		</entry>
 		<entry>
 			<date>12-31-2026</date>
 			<author>AsYlum:</author>
