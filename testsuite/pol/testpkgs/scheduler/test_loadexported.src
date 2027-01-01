@@ -221,7 +221,7 @@ function throw_error()
 endfunction
 
 // The error happens while the exported script runs a function of this one. This is the only real
-// exception here, because logging one can take over 10 seconds.
+// exception here, the other tests use a kill to keep stack traces out of the log.
 exported function loadexported_error_callback()
   var script := LoadExportedScript( "exportederror.ecl" );
   script[1].call( "runs", { @throw_error } );
