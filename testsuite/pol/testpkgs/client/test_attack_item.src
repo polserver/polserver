@@ -12,10 +12,6 @@ const ATTACK_X := 100;
 const ATTACK_Y := 100;
 const ATTACK_Z := 0;
 
-// The core divides the swing delay by 1 + swing_speed_increase/100, so this makes
-// a swing about 190ms instead of two seconds. Nothing here asserts a rate.
-const ATTACK_SWING_SPEED := 900;
-
 // Several swing timers, so a swing that should not happen has room to happen.
 const SWING_WINDOW := 600;
 
@@ -180,7 +176,7 @@ endfunction
 
 // a normal item is no valid target at all, the server ignores the request
 exported function test_client_attack_normal_item( resources )
-  var res := prepare_char();
+  var res := prepare_char( resources );
   if ( !res )
     return res;
   endif
@@ -461,7 +457,7 @@ endfunction
 // a harmful target cursor engages an attackable item, without turning the
 // client into a criminal
 exported function test_client_target_harmful_item( resources )
-  var res := prepare_char();
+  var res := prepare_char( resources );
   if ( !res )
     return res;
   endif
@@ -506,7 +502,7 @@ endfunction
 // moves the client to the testlocation and creates an attackable item, by
 // default on the same tile.
 function setup_attack( resources, dist := 0 )
-  var res := prepare_char();
+  var res := prepare_char( resources );
   if ( !res )
     return res;
   endif
@@ -522,16 +518,13 @@ endfunction
 
 // moves the client to the testlocation and makes sure that it is not attacking
 // anything anymore
-function prepare_char()
+function prepare_char( resources )
   var res := MoveObjectToLocation( char, ATTACK_X, ATTACK_Y, ATTACK_Z, flags := MOVEOBJECT_FORCELOCATION );
   if ( !res )
     return ret_error( $"Could not move player: {res}" );
   endif
 
-  // increase damage
-  SetAttributeBaseValue( char, "Strength", 1000 );
-  SetAttributeBaseValue( char, "Tactics", 1000 );
-  char.swing_speed_increase_mod := ATTACK_SWING_SPEED;
+  strengthen_attacker( resources, char );
 
   if ( char.opponent || char.warmode )
     return stop_attack();
