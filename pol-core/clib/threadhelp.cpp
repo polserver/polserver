@@ -552,7 +552,7 @@ DynTaskThreadPool::PoolWorker::PoolWorker( DynTaskThreadPool* parent, const std:
       _thread(),
       _parent( parent ),
       _retired( false ),
-      _timeout( ( parent->_worker_count % JITTER_STEPS ) * TIMEOUT_JITTER )
+      _timeout( TIMEOUT + ( parent->_worker_count % JITTER_STEPS ) * TIMEOUT_JITTER )
 {
   run();
 }

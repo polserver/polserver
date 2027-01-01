@@ -2,7 +2,11 @@
 #include "pol/testing/testenv.h"
 
 #include "clib/threadhelp.h"
+#include <chrono>
+#include <future>
+#include <latch>
 #include <thread>
+#include <vector>
 
 namespace Pol::Testing
 {
@@ -41,6 +45,24 @@ void dynthreadpool_test()
       true, "exception in push" );
   UnitTest( [&]() { return pool.checked_push( [] { return true; } ).get(); }, true,
             "would block endless if worker died before" );
+
+  // More jobs at once than there are different idle timeouts, so that every timeout is in use.
+  UnitTest(
+      []()
+      {
+        const size_t jobs = 12;
+        threadhelp::DynTaskThreadPool busy_pool{ "test" };
+        std::latch all_running( jobs );
+        std::vector<std::future<bool>> results;
+        for ( size_t i = 0; i < jobs; ++i )
+          results.push_back(
+              busy_pool.checked_push( [&all_running] { all_running.arrive_and_wait(); } ) );
+        for ( auto& result : results )
+          result.get();
+        std::this_thread::sleep_for( std::chrono::milliseconds( 500 ) );
+        return busy_pool.threadpoolsize();
+      },
+      12u, "workers stay for a while after their job" );
 }
 
 }  // namespace Pol::Testing
