@@ -2,6 +2,7 @@
 // Rather than emitting the index of the variable in the overall block,
 // it would emit the index within the innermost block.
 // The executor doesn't use the variable index, which is why this didn't cause problems.
+// The index shows only in the listing, so this checks no more than compiling and running.
 
 program foo()
   var a; // should be 0
