@@ -189,3 +189,89 @@ exported function loadexported_exit_in_callback()
   endif
   return 1;
 endfunction
+
+// More often than MaxCallDepth, so that a call that leaves something behind adds up.
+function call_after_errors( script )
+  for i := 1 to 150
+    var res := script[1].call( "fails" );
+    if ( res != 0 )
+      return ret_error( $"call {i} with an error returned {res}" );
+    endif
+    res := script[1].call( "answers" );
+    if ( res != "answer" )
+      return ret_error( $"call {i} after an error returned {res}" );
+    endif
+  endfor
+  return 1;
+endfunction
+
+exported function loadexported_error()
+  return call_after_errors( LoadExportedScript( "exportederror.ecl" ) );
+endfunction
+
+exported function loadexported_error_critical()
+  set_critical( 1 );
+  var res := call_after_errors( LoadExportedScript( "exportederror.ecl" ) );
+  set_critical( 0 );
+  return res;
+endfunction
+
+function throw_error()
+  PolCore().internal( 9 );
+endfunction
+
+// The error happens while the exported script runs a function of this one. This is the only real
+// exception here, because logging one can take over 10 seconds.
+exported function loadexported_error_callback()
+  var script := LoadExportedScript( "exportederror.ecl" );
+  script[1].call( "runs", { @throw_error } );
+  var res := script[1].call( "answers" );
+  if ( res != "answer" )
+    return ret_error( $"the call after the error returned {res}" );
+  endif
+  return 1;
+endfunction
+
+// A killed call leaves the script it was waiting for behind. A later call must not take that
+// script for its own child.
+exported function loadexported_killed_with_child()
+  var script := LoadExportedScript( "exportederror.ecl" );
+  var res := script[1].call( "killed_with_child" );
+  if ( res != 0 )
+    return ret_error( $"the killed call returned {res}" );
+  endif
+  res := script[1].call( "runs_child" );
+  if ( res != "child answer" )
+    return ret_error( $"the call after the kill returned {res}" );
+  endif
+  return 1;
+endfunction
+
+// The called function starts the second caller and returns. The second caller then runs after the
+// call has ended, but before this script fetched the result.
+exported function loadexported_second_caller()
+  EraseGlobalProperty( "#exportederror_second" );
+  var script := LoadExportedScript( "exportederror.ecl" );
+  var res := script[1].call( "starts_second_caller", { script[1] } );
+  if ( res != "first" )
+    return ret_error( $"the first caller got {res}" );
+  endif
+
+  var second;
+  for i := 1 to 200
+    second := GetGlobalProperty( "#exportederror_second" );
+    if ( second != error )
+      break;
+    endif
+    sleepms( 5 );
+  endfor
+  if ( second.result.errortext != "Executor is still running" )
+    return ret_error( $"the second caller got {second}" );
+  endif
+
+  res := script[1].call( "answers" );
+  if ( res != "answer" )
+    return ret_error( $"the call after both returned {res}" );
+  endif
+  return 1;
+endfunction

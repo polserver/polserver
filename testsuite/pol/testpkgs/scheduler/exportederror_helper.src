@@ -1,0 +1,19 @@
+use os;
+use uo;
+
+program exportederror_helper( params )
+  case ( params[1] )
+    "kill":
+      sleepms( 50 );
+      params[2].kill();
+    "sleep":
+      sleepms( 500 );
+      return "slept";
+    "answer":
+      return "child answer";
+    "call":
+      // calls the exported script while another script waits for it
+      SetGlobalProperty( "#exportederror_second", struct{ result := params[2].call( "answers" ) } );
+  endcase
+  return 1;
+endprogram

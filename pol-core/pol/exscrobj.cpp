@@ -391,10 +391,20 @@ Bscript::BObjectImp* ExportScriptObjImp::call_polmethod_id( const int id, Core::
     }
     if ( !found_func )
       return new BError( "Exported function name not found" );
-    if ( !uoexec->done )
+    // A runtime error ends a call without setting done. An ended call still belongs to its caller
+    // until that has fetched the result.
+    if ( uoexec->pParent != nullptr || ( !uoexec->done && !uoexec->error() ) )
       return new BError( "Executor is still running" );
 
-    // The previous call may have ended with an exit in the middle of a function or a benchmark.
+    // Killed while it waited for a script of its own. Run_Script() would take that one for the
+    // child of the new call.
+    if ( uoexec->pChild != nullptr )
+    {
+      uoexec->pChild->pParent = nullptr;
+      uoexec->pChild = nullptr;
+    }
+    // The previous call may have ended with an exit or an error in the middle of a function or a
+    // benchmark.
     uoexec->drop_calls( 0, 0 );
     uoexec->abandon_benchmarks();
     uoexec->initForFnCall( func_call_pc );

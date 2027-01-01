@@ -292,7 +292,10 @@ void ScriptScheduler::run_ready()
           // Set the parent of the child script nullptr to stop crashing when trying to return to
           // parent script
           if ( ex->pChild != nullptr )
+          {
             ex->pChild->pParent = nullptr;
+            ex->pChild = nullptr;
+          }
           // And the same the other way round: we are reached with a parent still
           // set whenever that parent stopped being runnable while we ran, so
           // deleting without clearing its handle leaves it pointing at freed
@@ -301,7 +304,11 @@ void ScriptScheduler::run_ready()
           // this branch, so it never resumes into run_script's "child has ended"
           // path, and clearing the handle cannot make it start a second child.
           if ( ex->pParent != nullptr )
+          {
             ex->pParent->pChild = nullptr;
+            // a script that is kept alive outlives this parent
+            ex->pParent = nullptr;
+          }
           if ( !ex->keep_alive() )
           {
             delete ex;
