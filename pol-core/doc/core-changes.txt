@@ -1,5 +1,11 @@
 -- POL100.3.0 --
 01-01-2027 AsYlum:
+    Fixed: an NPC without AR in its template lost the other values of the template, such as
+           FireResist, Luck and SwingSpeedIncrease, when it equipped or unequipped an item or a
+           script set one of its mods. Such NPCs can be stronger now.
+    Fixed: SwingSpeedIncrease, MinAttackRangeIncrease and MaxAttackRangeIncrease of an NPC could be
+           missing after a restart.
+01-01-2027 AsYlum:
     Fixed: the server crashed at startup if two packages defined the same system hook and no package
            defined the CheckSkill hook.
     Added: a log message for the first CheckSkill() call on a shard without a CheckSkill hook. Every

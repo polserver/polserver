@@ -8,6 +8,15 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">an NPC without AR in its template lost the other values of the template, such as<br/>
+FireResist, Luck and SwingSpeedIncrease, when it equipped or unequipped an item or a<br/>
+script set one of its mods. Such NPCs can be stronger now.</change>
+			<change type="Fixed">SwingSpeedIncrease, MinAttackRangeIncrease and MaxAttackRangeIncrease of an NPC could be<br/>
+missing after a restart.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">the server crashed at startup if two packages defined the same system hook and no package<br/>
 defined the CheckSkill hook.</change>
 			<change type="Added">a log message for the first CheckSkill() call on a shard without a CheckSkill hook. Every<br/>
