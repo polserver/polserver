@@ -27,10 +27,10 @@ endprogram
 // CheckLineOfSight is the probe: a remote container is granted sight outright, ahead of the
 // comparison that would otherwise refuse anything in a different realm. So a character standing
 // in britannia2 can see a container in britannia if and only if it is still listed as remote.
-exported function remote_container_ends_on_move()
+exported function remote_container_ends_on_move( resources )
   // Placed on top of the character only so the first check has a plain answer. The assertion that
   // carries the test is the one after the move, which membership alone can answer.
-  var cont := CreateItemAtLocation( char.x, char.y, char.z, 0x200E75, 1, char.realm );
+  var cont := resources.CreateItemAtLocation( char.x, char.y, char.z, 0x200E75, 1, char.realm );
   if ( !cont )
     return ret_error( "Failed to create container: " + cont );
   endif
@@ -39,12 +39,10 @@ exported function remote_container_ends_on_move()
 
   var opened := SendOpenSpecialContainer( char, cont );
   if ( !opened )
-    DestroyItem( cont );
     return ret_error( "SendOpenSpecialContainer failed: " + opened );
   endif
 
   if ( !CheckLineOfSight( char, cont ) )
-    DestroyItem( cont );
     return ret_error( "The container was not in sight while standing on top of it" );
   endif
 
@@ -55,7 +53,6 @@ exported function remote_container_ends_on_move()
 
   MoveObjectToLocation( char, home.x, home.y, home.z, realm := home.realm,
                         flags := MOVEOBJECT_FORCELOCATION );
-  DestroyItem( cont );
 
   if ( still_in_sight )
     return ret_error( "The container is still in sight from another realm after the character moved" );
@@ -104,6 +101,31 @@ function dblclick_not_refused( serial )
       @( ev ) { return $"had the double click of 0x{serial:x} refused: {ev.msg}"; } );
 endfunction
 
+// Files a container in the storage area these cases share and has `resources` take it out again.
+function make_bankbox( resources, name )
+  var area := FindStorageArea( "clientbank" );
+  if ( !area )
+    area := CreateStorageArea( "clientbank" );
+    if ( !area )
+      return ret_error( $"Could not make the storage area: {area}" );
+    endif
+  endif
+
+  var cont := CreateRootItemInStorageArea( area, name, 0xE75 );
+  if ( !cont )
+    return cont;
+  endif
+  resources.AddCleanup( struct{ area := area, name := name }, @destroy_bankbox );
+  return cont;
+endfunction
+
+// A storage root is marked in use for as long as its area files it, which is what stops anything
+// casually destroying or moving a bank box, so DestroyItem() refuses this one. The area is what
+// has to let go of it - and it clears the flag on the way out.
+function destroy_bankbox( box )
+  return DestroyRootItemInStorageArea( box.area, box.name );
+endfunction
+
 // The bank box, which is what this whole mechanism exists for: a container filed in a storage area
 // and shown to one client. Two things have to be true of it at once, and they are the reason the
 // reach is granted to the contents rather than to the container.
@@ -117,22 +139,14 @@ endfunction
 // The container itself is not reachable, so a player cannot pick their bank box up and walk off
 // with it. That is the one thing get_item asks the lookup to tell it apart - a remote container
 // lends its contents out and never itself.
-exported function bankbox_lends_contents_only()
-  var area := FindStorageArea( "clientbank" );
-  if ( !area )
-    area := CreateStorageArea( "clientbank" );
-    if ( !area )
-      return ret_error( $"Could not make the storage area: {area}" );
-    endif
-  endif
-
-  var cont := CreateRootItemInStorageArea( area, "bankbox", 0xE75 );
+exported function bankbox_lends_contents_only( resources )
+  var cont := make_bankbox( resources, "bankbox" );
   if ( !cont )
     return ret_error( $"Could not make the bank box: {cont}" );
   endif
 
   var res := 1;
-  var item := CreateItemInContainer( cont, 0x1F03, 1 );
+  var item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
   if ( !item )
     res := ret_error( $"Could not make the contents: {item}" );
   else
@@ -160,13 +174,8 @@ exported function bankbox_lends_contents_only()
         endif
       endif
     endif
-    DestroyItem( item );
   endif
 
-  // A storage root is marked in use for as long as its area files it, which is what stops anything
-  // casually destroying or moving a bank box, so DestroyItem() refuses this one. The area is what
-  // has to let go of it - and it clears the flag on the way out.
-  DestroyRootItemInStorageArea( area, "bankbox" );
   return res;
 endfunction
 
@@ -179,22 +188,14 @@ endfunction
 // Three requests read that position and each is checked here: opening the box, taking something out
 // of it, and putting something back onto it. The last is dropped onto the container rather than into
 // a cell of it, which is a different route through the core with its own copy of the check.
-exported function bankbox_needs_no_position()
-  var area := FindStorageArea( "clientbank" );
-  if ( !area )
-    area := CreateStorageArea( "clientbank" );
-    if ( !area )
-      return ret_error( $"Could not make the storage area: {area}" );
-    endif
-  endif
-
-  var cont := CreateRootItemInStorageArea( area, "reachbox", 0xE75 );
+exported function bankbox_needs_no_position( resources )
+  var cont := make_bankbox( resources, "reachbox" );
   if ( !cont )
     return ret_error( $"Could not make the bank box: {cont}" );
   endif
 
   var res := 1;
-  var item := CreateItemInContainer( cont, 0x1F03, 1 );
+  var item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
   if ( !item )
     res := ret_error( $"Could not make the contents: {item}" );
   else
@@ -223,10 +224,8 @@ exported function bankbox_needs_no_position()
         endif
       endif
     endif
-    DestroyItem( item );
   endif
 
-  DestroyRootItemInStorageArea( area, "reachbox" );
   return res;
 endfunction
 
@@ -235,22 +234,14 @@ endfunction
 // impossibly far -- realms first, since it is in none. The answer used to come out right only
 // because opening the box wrote the character's own coordinates onto it; being shown it is what
 // puts its contents in reach now.
-exported function bankbox_contents_are_accessible()
-  var area := FindStorageArea( "clientbank" );
-  if ( !area )
-    area := CreateStorageArea( "clientbank" );
-    if ( !area )
-      return ret_error( $"Could not make the storage area: {area}" );
-    endif
-  endif
-
-  var cont := CreateRootItemInStorageArea( area, "accessbox", 0xE75 );
+exported function bankbox_contents_are_accessible( resources )
+  var cont := make_bankbox( resources, "accessbox" );
   if ( !cont )
     return ret_error( $"Could not make the bank box: {cont}" );
   endif
 
   var res := 1;
-  var item := CreateItemInContainer( cont, 0x1F03, 1 );
+  var item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
   if ( !item )
     res := ret_error( $"Could not make the contents: {item}" );
   else
@@ -293,10 +284,8 @@ exported function bankbox_contents_are_accessible()
 
     MoveObjectToLocation( char, home.x, home.y, home.z, realm := home.realm,
                           flags := MOVEOBJECT_FORCELOCATION );
-    DestroyItem( item );
   endif
 
-  DestroyRootItemInStorageArea( area, "accessbox" );
   return res;
 endfunction
 
@@ -322,22 +311,14 @@ endfunction
 
 // A bank box stands nowhere, so there are no coordinates to compare against it until the box is
 // shown -- and a script that measures before it reaches has to agree with Accessible().
-exported function bankbox_contents_are_at_hand()
-  var area := FindStorageArea( "clientbank" );
-  if ( !area )
-    area := CreateStorageArea( "clientbank" );
-    if ( !area )
-      return ret_error( $"Could not make the storage area: {area}" );
-    endif
-  endif
-
-  var cont := CreateRootItemInStorageArea( area, "distbox", 0xE75 );
+exported function bankbox_contents_are_at_hand( resources )
+  var cont := make_bankbox( resources, "distbox" );
   if ( !cont )
     return ret_error( $"Could not make the bank box: {cont}" );
   endif
 
   var res := 1;
-  var item := CreateItemInContainer( cont, 0x1F03, 1 );
+  var item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
   if ( !item )
     res := ret_error( $"Could not make the contents: {item}" );
   else
@@ -376,23 +357,21 @@ exported function bankbox_contents_are_at_hand()
 
     MoveObjectToLocation( char, home.x, home.y, home.z, realm := home.realm,
                           flags := MOVEOBJECT_FORCELOCATION );
-    DestroyItem( item );
   endif
 
-  DestroyRootItemInStorageArea( area, "distbox" );
   return res;
 endfunction
 
 // SendOpenSpecialContainer() takes a chest standing in the world as happily as a bank box, and
 // such a chest goes on being measured: being shown it is no answer for a pair that has one.
-exported function shown_worldbox_still_measures()
-  var cont := CreateItemAtLocation( char.x + 4, char.y, char.z, 0x200E75, 1, char.realm );
+exported function shown_worldbox_still_measures( resources )
+  var cont := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0x200E75, 1, char.realm );
   if ( !cont )
     return ret_error( $"Could not make the container: {cont}" );
   endif
 
   var res := 1;
-  var item := CreateItemInContainer( cont, 0x1F03, 1 );
+  var item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
   if ( !item )
     res := ret_error( $"Could not make the contents: {item}" );
   else
@@ -409,10 +388,8 @@ exported function shown_worldbox_still_measures()
       res := check_distance( char, item, 4, "the contents of a shown container in the world" );
     dowhile ( false );
 
-    DestroyItem( item );
   endif
 
-  DestroyItem( cont );
   return res;
 endfunction
 
@@ -420,22 +397,14 @@ endfunction
 // its name, the core announces the new revision so the client drops its cached tooltip. It finds
 // who to tell by walking the region the object stands in - which answers nobody for a bank box, so
 // the announcement has to fall back to asking who was shown the container.
-exported function bankbox_change_is_announced()
-  var area := FindStorageArea( "clientbank" );
-  if ( !area )
-    area := CreateStorageArea( "clientbank" );
-    if ( !area )
-      return ret_error( $"Could not make the storage area: {area}" );
-    endif
-  endif
-
-  var cont := CreateRootItemInStorageArea( area, "revbox", 0xE75 );
+exported function bankbox_change_is_announced( resources )
+  var cont := make_bankbox( resources, "revbox" );
   if ( !cont )
     return ret_error( $"Could not make the bank box: {cont}" );
   endif
 
   var res := 1;
-  var item := CreateItemInContainer( cont, 0x1F03, 1 );
+  var item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
   if ( !item )
     res := ret_error( $"Could not make the contents: {item}" );
   else
@@ -457,10 +426,8 @@ exported function bankbox_change_is_announced()
         res := ret_error( $"told about 0x{ev.serial:x}, expected the item 0x{item.serial:x}" );
       endif
     endif
-    DestroyItem( item );
   endif
 
-  DestroyRootItemInStorageArea( area, "revbox" );
   return res;
 endfunction
 
@@ -472,25 +439,16 @@ endfunction
 // DestroyItem is the probe because it is a removal and nothing else. Every other way out of the box
 // sends the item's new home straight after, which lets a client re-parent it and repairs the view by
 // accident, hiding the missing removal rather than showing it.
-exported function bankbox_removal_is_announced()
-  var area := FindStorageArea( "clientbank" );
-  if ( !area )
-    area := CreateStorageArea( "clientbank" );
-    if ( !area )
-      return ret_error( $"Could not make the storage area: {area}" );
-    endif
-  endif
-
-  var cont := CreateRootItemInStorageArea( area, "delbox", 0xE75 );
+exported function bankbox_removal_is_announced( resources )
+  var cont := make_bankbox( resources, "delbox" );
   if ( !cont )
     return ret_error( $"Could not make the bank box: {cont}" );
   endif
 
   var res := 1;
   var item;
-  var destroyed := 0;
   do
-    item := CreateItemInContainer( cont, 0x1F03, 1 );
+    item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
     if ( !item )
       res := ret_error( $"Could not make the contents: {item}" );
       break;
@@ -517,7 +475,6 @@ exported function bankbox_removal_is_announced()
 
     Clear_Event_Queue();
     DestroyItem( item );
-    destroyed := 1;
 
     var ev := waitForClient( 0, { EVT_REMOVED_OBJ } );
     if ( !ev )
@@ -527,11 +484,6 @@ exported function bankbox_removal_is_announced()
     endif
   dowhile ( false );
 
-  if ( item && !destroyed )
-    DestroyItem( item );
-  endif
-
-  DestroyRootItemInStorageArea( area, "delbox" );
   return res;
 endfunction
 
@@ -542,19 +494,18 @@ endfunction
 // That makes the two audiences overlap rather than alternate: whoever stands next to the chest, and
 // whoever was shown it. Deciding between them on whether the container has a position answers the
 // first and silently drops the second, which is what a walk over the chest's own region does.
-exported function worldbox_removal_reaches_viewer()
-  var cont := CreateItemAtLocation( char.x + 4, char.y, char.z, 0x200E75, 1, char.realm );
+exported function worldbox_removal_reaches_viewer( resources )
+  var cont := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0x200E75, 1, char.realm );
   if ( !cont )
     return ret_error( $"Failed to create the chest: {cont}" );
   endif
 
   var res := 1;
   var item;
-  var destroyed := 0;
   var home := struct{ x := char.x, y := char.y, z := char.z, realm := char.realm };
 
   do
-    item := CreateItemInContainer( cont, 0x1F03, 1 );
+    item := resources.CreateItemInContainer( cont, 0x1F03, 1 );
     if ( !item )
       res := ret_error( $"Could not make the contents: {item}" );
       break;
@@ -591,7 +542,6 @@ exported function worldbox_removal_reaches_viewer()
     client_sync( clientcon, 0 );
 
     DestroyItem( item );
-    destroyed := 1;
 
     var ev := waitForClient( 0, { EVT_REMOVED_OBJ } );
     if ( !ev )
@@ -601,10 +551,6 @@ exported function worldbox_removal_reaches_viewer()
     endif
   dowhile ( false );
 
-  if ( item && !destroyed )
-    DestroyItem( item );
-  endif
-  DestroyItem( cont );
   MoveObjectToLocation( char, home.x, home.y, home.z, home.realm, MOVEOBJECT_FORCELOCATION );
   return res;
 endfunction

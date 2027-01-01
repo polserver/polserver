@@ -105,7 +105,7 @@ endfunction
 
 // What a character wears is sorted by what the item is: an item it may not lose stays with it, an
 // item it may not move is copied, and anything else goes onto the corpse.
-exported function death_worn_items( unused resmngr )
+exported function death_worn_items( resmngr )
   var chr := prepare_char();
   if ( !chr )
     return chr;
@@ -115,10 +115,10 @@ exported function death_worn_items( unused resmngr )
   // The layer each of these lands on matters: an item that stays worn must not be on the layer the
   // death robe wants, or the unguarded equip in resurrect() asserts and takes the shard down. The
   // robe is layer 22, and these are layers 21, 5, 1 and 4.
-  var bag := CreateItemAtLocation( 0, 0, 0, BACKPACK );
-  var newbie := CreateItemAtLocation( 0, 0, 0, SHIRT );
-  var stuck := CreateItemAtLocation( 0, 0, 0, SHIELD );
-  var plain := CreateItemAtLocation( 0, 0, 0, PANTS );
+  var bag := resmngr.CreateItemAtLocation( 0, 0, 0, BACKPACK );
+  var newbie := resmngr.CreateItemAtLocation( 0, 0, 0, SHIRT );
+  var stuck := resmngr.CreateItemAtLocation( 0, 0, 0, SHIELD );
+  var plain := resmngr.CreateItemAtLocation( 0, 0, 0, PANTS );
   if ( !bag || !newbie || !stuck || !plain )
     return ret_error( $"could not create the items: {bag} {newbie} {stuck} {plain}" );
   endif
@@ -132,6 +132,7 @@ exported function death_worn_items( unused resmngr )
   newbie.newbie := 1;
   stuck.movable := 0;
 
+  resmngr.AddCleanup( chr, @undo_death );
   var res := chr.kill();
   if ( !res )
     return ret_error( $"could not kill the character: {res}" );
@@ -169,14 +170,20 @@ exported function death_worn_items( unused resmngr )
     bad.append( $"the plain item is in 0x{plain.container.serial:x}, not the corpse" );
   endif
 
-  Resurrect( chr, RESURRECT_FORCELOCATION );
-  clear_remains( chr );
-  DestroyItem( bag );
-
   if ( bad.size() )
     return ret_error( $"{bad}" );
   endif
   return 1;
+endfunction
+
+function undo_death( chr )
+  if ( chr.dead )
+    var res := Resurrect( chr, RESURRECT_FORCELOCATION );
+    if ( !res )
+      return res;
+    endif
+  endif
+  return clear_remains( chr );
 endfunction
 
 function find_corpse( chr )

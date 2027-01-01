@@ -28,13 +28,24 @@ program test_item_move()
   return 1;
 endprogram
 
-exported function test_container_events()
+function destroy_item( item )
+  return DestroyItem( item );
+endfunction
+
+function clear_ground_coins( pos )
+  foreach coins in ( ListItemsNearLocationOfType( pos.x, pos.y, LIST_IGNORE_Z, 0, "goldcoin" ) )
+    DestroyItem( coins );
+  endforeach
+  return 1;
+endfunction
+
+exported function test_container_events( resources )
   var ret, container, item, remaining_item;
   do
     var evs, expected_caninsert_args, expected_oninsert_args, expected_canremove_args,
         expected_onremove_args;
 
-    container := CreateItemAtLocation( char.x, char.y, char.z, "container_events" );
+    container := resources.CreateItemAtLocation( char.x, char.y, char.z, "container_events" );
     if ( !container )
       ret := ret_error( $"Could not create container: {container}" );
       break;
@@ -45,11 +56,14 @@ exported function test_container_events()
     // ----------
     // Create 750 coins on ground.
     // ----------
-    item := CreateItemAtLocation( char.x, char.y, char.z, "goldcoin", amount := 750 );
+    item := resources.CreateItemAtLocation( char.x, char.y, char.z, "goldcoin", 750 );
     if ( !item )
       ret := ret_error( $"Could not create item: {item}" );
       break;
     endif
+
+    // Lifting part of the pile leaves the rest on the ground as a new item.
+    resources.AddCleanup( struct{ x := char.x, y := char.y }, @clear_ground_coins );
 
     // ----------
     // Lift and drop 500 coins from the ground into the container.
@@ -57,6 +71,14 @@ exported function test_container_events()
     if ( !( evs := lift_item( ret, item.serial, 500, {}, { EVT_LIFT_ITEM } ) ) )
       break;
     endif
+
+    remaining_item := ListItemsNearLocationOfType( char.x, char.y, LIST_IGNORE_Z, 0, "goldcoin" )[1];
+
+    if ( !remaining_item )
+      ret := ret_error( "Could not find remaining gold coin on ground." );
+      break;
+    endif
+    resources.AddCleanup( remaining_item, @destroy_item );
 
     if ( !( evs := drop_item( ret, item.serial, 0xFF, 0xFF, 0, container.serial, { "container_caninsert",
                                                                                    "container_oninsert" },
@@ -100,13 +122,6 @@ exported function test_container_events()
     // ----------
     // Lift the remaining 250 from the ground and drop onto the stack of 500 in the container.
     // ----------
-    remaining_item := ListItemsNearLocationOfType( char.x, char.y, LIST_IGNORE_Z, 0, "goldcoin" )[1];
-
-    if ( !remaining_item )
-      ret := ret_error( "Could not find remaining gold coin on ground." );
-      break;
-    endif
-
     if ( !( evs := lift_item( ret, remaining_item.serial, 250, {}, { EVT_LIFT_ITEM } ) ) )
       break;
     endif
@@ -162,6 +177,7 @@ exported function test_container_events()
       ret := ret_error( "Could not find remaining gold coin on ground." );
       break;
     endif
+    resources.AddCleanup( remaining_item, @destroy_item );
 
     expected_onremove_args := { char, container, item, 250, MOVETYPE_PLAYER,
                                 remaining_item /* split_from */ };
@@ -178,18 +194,6 @@ exported function test_container_events()
 
     ret := 1;
   dowhile ( false );
-
-  if ( container )
-    DestroyItem( container );
-  endif
-
-  if ( item )
-    DestroyItem( item );
-  endif
-
-  if ( remaining_item )
-    DestroyItem( remaining_item );
-  endif
 
   return ret;
 endfunction

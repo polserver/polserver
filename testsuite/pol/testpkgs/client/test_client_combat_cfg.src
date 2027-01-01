@@ -1,5 +1,5 @@
 // combat.cfg settings, each changed by rewriting the file and calling
-// ReloadConfiguration(). Every case puts the file back on every path out of it.
+// ReloadConfiguration(). The resource manager puts the file back.
 // The test shard sets WarModeDelay to 0 for the client tests, so the throttle is
 // covered here, and it is also what shows whether a failed reload applied anything.
 
@@ -9,7 +9,6 @@ use vitals;
 
 include "testutil";
 include "communication";
-include "cfgedit";
 include "attack";
 
 const CFG_PATH := "::config/combat.cfg";
@@ -51,7 +50,7 @@ function force_warmode( war )
   return 1;
 endfunction
 
-// Split out so the caller can put the config back on every path out of it.
+// Split out so the caller can put the config back before it leaves war mode.
 function check_throttle()
   // Clear what earlier cases left in flight, so a stale war mode event is not taken
   // for the first answer.
@@ -86,23 +85,23 @@ function check_throttle()
   return 1;
 endfunction
 
-exported function warmode_delay_throttles( unused resmgn )
+exported function warmode_delay_throttles( resmgn )
   // Out of war mode to start with, while changes are still free.
   var res := force_warmode( 0 );
   if ( !res )
     return res;
   endif
 
-  var original := set_cfg_key( CFG_PATH, "WarModeDelay", GUARD_DELAY );
-  if ( !original )
-    return original;
+  res := resmgn.UpdateConfiguration( struct{ WarModeDelay := GUARD_DELAY }, CFG_PATH );
+  if ( !res )
+    return res;
   endif
 
   res := check_throttle();
 
   // Restore the config, and wait out the armed window: the character's deadline
   // outlives the config change.
-  restore_cfg( CFG_PATH, original );
+  resmgn.Cleanup();
   var restored := force_warmode( 0 );
   if ( !res )
     return res;
@@ -110,7 +109,7 @@ exported function warmode_delay_throttles( unused resmgn )
   return restored;
 endfunction
 
-// Split out so the caller can put the config back on every path out of it.
+// Split out so the caller can put the config back before it leaves war mode.
 function check_unthrottled( reload )
   if ( reload )
     return ret_error( "ReloadConfiguration() accepted a combat.cfg with a bad value" );
@@ -138,7 +137,7 @@ endfunction
 
 // A reload that fails on a bad value must leave every combat setting as it was,
 // not apply the keys parsed before the bad one.
-exported function bad_combat_cfg_changes_nothing( unused resmgn )
+exported function bad_combat_cfg_changes_nothing( resmgn )
   var res := force_warmode( 0 );
   if ( !res )
     return res;
@@ -146,16 +145,16 @@ exported function bad_combat_cfg_changes_nothing( unused resmgn )
 
   // The core parses CoreHitSounds after WarModeDelay, and a bool throws on "abc".
   // WarModeDelay itself cannot be the bad value: a malformed number reads as 0.
-  var original := write_cfg_keys( CFG_PATH,
-                                  dictionary{ "WarModeDelay" -> GUARD_DELAY,
-                                              "CoreHitSounds" -> "abc" } );
-  if ( !original )
-    return original;
+  var reload := resmgn.UpdateConfiguration( struct{ WarModeDelay := GUARD_DELAY,
+                                                    CoreHitSounds := "abc" }, CFG_PATH );
+  if ( !reload and reload.errortext.find( "Could not" ) )
+    // the file was never changed, so there was no reload to fail
+    return reload;
   endif
 
-  res := check_unthrottled( ReloadConfiguration() );
+  res := check_unthrottled( reload );
 
-  restore_cfg( CFG_PATH, original );
+  resmgn.Cleanup();
   var restored := force_warmode( 0 );
   if ( !res )
     return res;
@@ -198,20 +197,20 @@ endfunction
 
 // ApplyRawDamage() with its default send flag follows SendDamagePacket, in both
 // directions of a reload.
-exported function send_damage_packet_follows_cfg( unused resmgn )
+exported function send_damage_packet_follows_cfg( resmgn )
   SetVital( char, "Life", GetVitalMaximumValue( char, "Life" ) );
   SetScriptController( char );
 
-  var original := set_cfg_key( CFG_PATH, "SendDamagePacket", 1 );
-  if ( !original )
+  var res := resmgn.UpdateConfiguration( struct{ SendDamagePacket := 1 }, CFG_PATH );
+  if ( !res )
     SetScriptController( 0 );
-    return original;
+    return res;
   endif
 
-  var res := check_damage_packet( 1 );
+  res := check_damage_packet( 1 );
 
   // The test shard leaves SendDamagePacket at its default of 0.
-  restore_cfg( CFG_PATH, original );
+  resmgn.Cleanup();
   if ( res )
     res := check_damage_packet( 0 );
   endif
@@ -221,7 +220,7 @@ exported function send_damage_packet_follows_cfg( unused resmgn )
   return res;
 endfunction
 
-// Split out so the caller can put the config back on every path out of it.
+// Split out so the caller can put the config back before it leaves war mode.
 function check_self_attack()
   var ev := send_attack( clientcon, char.serial, char.serial );
   if ( !ev )
@@ -235,21 +234,21 @@ endfunction
 
 // With SingleCombat=1 a character may attack itself. test_client_attack_self in
 // test_attack.src covers the refusal at the test shard's value of 0.
-exported function single_combat_attacks_self( unused resmgn )
+exported function single_combat_attacks_self( resmgn )
   var res := force_warmode( 0 );
   if ( !res )
     return res;
   endif
 
-  var original := set_cfg_key( CFG_PATH, "SingleCombat", 1 );
-  if ( !original )
-    return original;
+  res := resmgn.UpdateConfiguration( struct{ SingleCombat := 1 }, CFG_PATH );
+  if ( !res )
+    return res;
   endif
 
   res := check_self_attack();
 
   // Leaving war mode drops the opponent. Life is topped up in case a swing hit.
-  restore_cfg( CFG_PATH, original );
+  resmgn.Cleanup();
   var restored := force_warmode( 0 );
   SetVital( char, "Life", GetVitalMaximumValue( char, "Life" ) );
   if ( !res )

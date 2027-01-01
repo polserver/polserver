@@ -41,97 +41,91 @@ endprogram
  */
 
 // 1. Move item from ground into backpack
-exported function lift_ground_drop_backpack()
+exported function lift_ground_drop_backpack( resources )
   var item := CreateItemAtLocation( char.x, char.y, char.z, 0x1F03 );
   if ( !item )
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
 
   item.movable := 1;
 
   var err;
 
   if ( !lift_item_succeeded( err, item.serial ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
   if ( !drop_item_succeeded( err, item.serial, 0xFF, 0xFF, 0, char.backpack.serial ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
-  DestroyItem( item );
   return 1;
 endfunction
 
 // 2. Move item from backpack to into backpack
-exported function lift_backpack_drop_backpack()
+exported function lift_backpack_drop_backpack( resources )
   var item := CreateItemInBackpack( char, 0x1F03 );
 
   if ( !item )
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
 
   item.movable := 1;
 
   var err;
 
   if ( !lift_item_succeeded( err, item.serial ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
   if ( !drop_item_succeeded( err, item.serial, 0xFF, 0xFF, 0, char.backpack.serial ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
-  DestroyItem( item );
   return 1;
 endfunction
 
 // 3. From item from backpack onto ground
-exported function lift_backpack_drop_ground()
+exported function lift_backpack_drop_ground( resources )
   var item := CreateItemInBackpack( char, 0x1F03 );
 
   if ( !item )
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
 
   item.movable := 1;
 
   var err;
 
   if ( !lift_item_succeeded( err, item.serial ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
   if ( !drop_item_succeeded( err, item.serial, char.x, char.y, char.z ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
-  DestroyItem( item );
   return 1;
 endfunction
 
 // 4. Attempt to move a no-drop item in a regular container fails and the item
 //    goes back into its original container (versus the bug of the characters
 //    backpack
-exported function fail_lift_nodrop_drop_backpack()
+exported function fail_lift_nodrop_drop_backpack( resources )
 
-  var nodrop_container := CreateItemAtLocation( char.x, char.y, char.z, 0xE75 );
+  var nodrop_container := resources.CreateItemAtLocation( char.x, char.y, char.z, 0xE75 );
   if ( !nodrop_container )
     return ret_error( $"Could not create nodrop_item: {nodrop_container}" );
   endif
 
   var nodrop_item := CreateItemInContainer( nodrop_container, 0x1F03 ); // robe
   if ( !nodrop_item )
-    DestroyItem( nodrop_container );
     return ret_error( $"Could not create nodrop_item: {nodrop_item}" );
   endif
+  resources.AddCleanup( nodrop_item, @destroy_lifted_item );
 
   nodrop_item.no_drop := 1;
   nodrop_item.movable := 1;
@@ -142,12 +136,10 @@ exported function fail_lift_nodrop_drop_backpack()
   var err;
 
   if ( !lift_item_succeeded( err, nodrop_item.serial ) )
-    DestroyItem( nodrop_container );
     return err;
   endif
 
   if ( !drop_item_failed( err, nodrop_item.serial, 0xFF, 0xFF, 0, char.backpack.serial ) )
-    DestroyItem( nodrop_container );
     return err;
   endif
 
@@ -159,13 +151,12 @@ exported function fail_lift_nodrop_drop_backpack()
     return ret_error( $"Position for nodrop_item inside nodrop_container changed, got {nodrop_item.x},{nodrop_item.y} expected {x_before},{y_before}" );
   endif
 
-  DestroyItem( nodrop_container );
   return 1;
 endfunction
 
 // 5. Take item from ground and try to put to container that is too far away.
 // Item should be returned to the place where it has been taken.
-exported function undo_drop_here_0_range_check_0()
+exported function undo_drop_here_0_range_check_0( resources )
   var err;
   var res := MoveObjectToLocation( char, charX, charY, 0 );
   if ( !res )
@@ -173,7 +164,7 @@ exported function undo_drop_here_0_range_check_0()
   endif
 
   // create container into which we are going to drop
-  var container := CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
+  var container := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
   if ( !container )
     return ret_error( $"Could not create container: ${container}" );
   endif
@@ -181,9 +172,9 @@ exported function undo_drop_here_0_range_check_0()
   // create item near character
   var item := CreateItemAtLocation( char.x + 1, char.y, char.z, 0x0F3F );
   if ( !item )
-    DestroyItem( container );
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
   item.movable := 1;
 
   var prevItemX := item.x;
@@ -191,32 +182,23 @@ exported function undo_drop_here_0_range_check_0()
 
   // lift item
   if ( !lift_item_succeeded( err, item.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
     return err;
   endif
   // drop to container
   if ( !drop_item_failed( err, item.serial, 0xFF, 0xFF, 0, container.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
     return err;
   endif
   // container is too far item must be at previous location
   if ( item.x != prevItemX || item.y != prevItemY )
-    DestroyItem( container );
-    DestroyItem( item );
     return ret_error( $"Item should be returned to place where have taken it." );
   endif
-
-  DestroyItem( container );
-  DestroyItem( item );
 
   return 1;
 endfunction
 
 // 6. Take item from container and try to put to container that is too far away.
 // Item should be placed at character backpack.
-exported function undo_drop_0_range_0_container()
+exported function undo_drop_0_range_0_container( resources )
   var err;
   var res := MoveObjectToLocation( char, charX, charY, 0 );
   if ( !res )
@@ -224,7 +206,7 @@ exported function undo_drop_0_range_0_container()
   endif
 
   // create container into which we are going to drop
-  var container := CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
+  var container := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
   if ( !container )
     return ret_error( $"Could not create container: ${container}" );
   endif
@@ -233,52 +215,39 @@ exported function undo_drop_0_range_0_container()
   // create item in container
   var item := CreateItemInContainer( container, 0x0F3F );
   if ( !item )
-    DestroyItem( container );
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
   item.movable := 1;
   // move character to accessible range
   res := MoveObjectToLocation( char, container.x, container.y, 0 );
   if ( !res )
-    DestroyItem( container );
-    DestroyItem( item );
     return ret_error( $"Could not move character: ${res}" );
   endif
   // lift item
   if ( !lift_item_succeeded( err, item.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
     return err;
   endif
   // move character out of accessible range
   res := MoveObjectToLocation( char, charX, charY + 4, 0 );
   if ( !res )
-    DestroyItem( container );
-    DestroyItem( item );
     return ret_error( $"Could not move character: ${res}" );
   endif
   // drop item
   if ( !drop_item_failed( err, item.serial, 0xFF, 0xFF, 0, container.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
     return err;
   endif
   // container is too far, item must be at character backpack
   if ( !item.container || item.container.serial != char.backpack.serial )
-    DestroyItem( container );
-    DestroyItem( item );
     return ret_error( $"Item should be placed in character backpack." );
   endif
-
-  DestroyItem( container );
-  DestroyItem( item );
 
   return 1;
 endfunction
 
 // 7. Take NO DROP item from container and try to put to container that is too far away.
 // Item is no_drop, so it should be placed original container.
-exported function undo_drop_0_range_0_cont_ndrop()
+exported function undo_drop_0_range_0_cont_ndrop( resources )
   var err;
   var res := MoveObjectToLocation( char, charX, charY, 0 );
   if ( !res )
@@ -286,15 +255,14 @@ exported function undo_drop_0_range_0_cont_ndrop()
   endif
 
   // create container into which we are going to drop item
-  var containerTo := CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
+  var containerTo := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
   if ( !containerTo )
     return ret_error( $"Could not create container to: ${containerTo}" );
   endif
 
   // create container from which we are going to take item
-  var containerFrom := CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
+  var containerFrom := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
   if ( !containerFrom )
-    DestroyItem( containerTo );
     return ret_error( $"Could not create container from: ${containerFrom}" );
   endif
   SendViewContainer( char, containerFrom );
@@ -302,290 +270,156 @@ exported function undo_drop_0_range_0_cont_ndrop()
   // create item in containerFrom
   var item := CreateItemInContainer( containerFrom, 0x0F3F );
   if ( !item )
-    DestroyItem( containerTo );
-    DestroyItem( containerFrom );
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
   item.movable := 1;
   item.no_drop := 1;
   // move character to accessible range
   res := MoveObjectToLocation( char, containerFrom.x, containerFrom.y, 0 );
   if ( !res )
-    DestroyItem( containerTo );
-    DestroyItem( containerFrom );
-    DestroyItem( item );
     return ret_error( $"Could not move character: ${res}" );
   endif
   // lift item
   if ( !lift_item_succeeded( err, item.serial ) )
-    DestroyItem( containerTo );
-    DestroyItem( containerFrom );
-    DestroyItem( item );
     return err;
   endif
   // move character out of accessible range
   res := MoveObjectToLocation( char, charX, charY + 4, 0 );
   if ( !res )
-    DestroyItem( containerTo );
-    DestroyItem( containerFrom );
-    DestroyItem( item );
     return ret_error( $"Could not move character: ${res}" );
   endif
   // drop item
   if ( !drop_item_failed( err, item.serial, 0xFF, 0xFF, 0, containerTo.serial ) )
-    DestroyItem( containerTo );
-    DestroyItem( containerFrom );
-    DestroyItem( item );
     return err;
   endif
   // item is no_drop, item must be at character backpack
   if ( !item.container || item.container.serial != containerFrom.serial )
-    DestroyItem( containerTo );
-    DestroyItem( containerFrom );
-    DestroyItem( item );
     return ret_error( $"Item should be returned in origin container." );
   endif
-
-  DestroyItem( containerTo );
-  DestroyItem( containerFrom );
-  DestroyItem( item );
 
   return 1;
 endfunction
 
 // 8. Take item from ground and try to put to container that is too far away.
 // Item should be placed at character feet.
-exported function undo_range_check_1()
+exported function undo_range_check_1( resources )
   var err;
 
-  var originalConf := ReadFile( "::config/servspecopt.cfg" );
-  if ( originalConf == error )
-    return ret_error( $"Could not read config/servspecopt.cfg file: ${originalConf}" );
-  endif
-
-  var newConf := array;
-  foreach line in originalConf
-    if ( Find( line, "UndoGetItemEnableRangeCheck", 1 ) )
-      continue;
-    endif
-    if ( Find( line, "DefaultAccessibleRange", 1 ) )
-      continue;
-    endif
-    newConf.append( line );
-  endforeach
-  newConf.append( "DefaultAccessibleRange=2" );
-  newConf.append( "UndoGetItemEnableRangeCheck=1" );
-
-  var writeResult := WriteFile( "::config/servspecopt.cfg", newConf );
-  if ( writeResult == error )
-    return ret_error( $"Could not write config/servspecopt.cfg file: ${writeResult}" );
-  endif
-
-  ReloadConfiguration();
-
-  var res := MoveObjectToLocation( char, charX, charY, 0 );
+  var res := resources.UpdateConfiguration( struct{ DefaultAccessibleRange := 2,
+                                                    UndoGetItemEnableRangeCheck := 1 } );
   if ( !res )
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
+    return res;
+  endif
+
+  res := MoveObjectToLocation( char, charX, charY, 0 );
+  if ( !res )
     return ret_error( $"Could not move character: ${res}" );
   endif
 
   // create container into which we are going to drop
-  var container := CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
+  var container := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
   if ( !container )
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create container: ${container}" );
   endif
 
   // create item near the character
   var item := CreateItemAtLocation( char.x + 1, char.y, char.z, 0x0F3F );
   if ( !item )
-    DestroyItem( container );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
   item.movable := 1;
   // lift item
   if ( !lift_item_succeeded( err, item.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return err;
   endif
   // move character to not accessible range
   res := MoveObjectToLocation( char, charX - 2, charY, 0 );
   if ( !res )
-    DestroyItem( container );
-    DestroyItem( item );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not move character: ${res}" );
   endif
   // drop item
   if ( !drop_item_failed( err, item.serial, 0xFF, 0xFF, 0, container.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return err;
   endif
   if ( item.x != char.x || item.y != char.y )
-    DestroyItem( container );
-    DestroyItem( item );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Item should be placed at character feet." );
   endif
-
-  DestroyItem( container );
-  DestroyItem( item );
-  WriteFile( "::config/servspecopt.cfg", originalConf );
-  ReloadConfiguration();
 
   return 1;
 endfunction
 
 // 9. Take item from ground and try to put to container that is too far away.
 // Item should be placed at character feet.
-exported function undo_drop_here_1()
+exported function undo_drop_here_1( resources )
   var err;
 
-  var originalConf := ReadFile( "::config/servspecopt.cfg" );
-  if ( originalConf == error )
-    return ret_error( $"Could not read config/servspecopt.cfg file: ${originalConf}" );
-  endif
-
-  var newConf := array;
-  foreach line in originalConf
-    if ( Find( line, "UndoGetItemDropHere", 1 ) )
-      continue;
-    endif
-    if ( Find( line, "DefaultAccessibleRange", 1 ) )
-      continue;
-    endif
-    newConf.append( line );
-  endforeach
-  newConf.append( "DefaultAccessibleRange=2" );
-  newConf.append( "UndoGetItemDropHere=1" );
-
-  var writeResult := WriteFile( "::config/servspecopt.cfg", newConf );
-  if ( writeResult == error )
-    return ret_error( $"Could not write config/servspecopt.cfg file: ${writeResult}" );
-  endif
-
-  ReloadConfiguration();
-
-  var res := MoveObjectToLocation( char, charX, charY, 0 );
+  var res := resources.UpdateConfiguration( struct{ DefaultAccessibleRange := 2,
+                                                    UndoGetItemDropHere := 1 } );
   if ( !res )
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
+    return res;
+  endif
+
+  res := MoveObjectToLocation( char, charX, charY, 0 );
+  if ( !res )
     return ret_error( $"Could not move character: ${res}" );
   endif
 
   // create container into which we are going to drop
-  var container := CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
+  var container := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
   if ( !container )
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create container: ${container}" );
   endif
 
   // create item near the character
   var item := CreateItemAtLocation( char.x + 1, char.y, char.z, 0x0F3F );
   if ( !item )
-    DestroyItem( container );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
   item.movable := 1;
   // lift item
   if ( !lift_item_succeeded( err, item.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return err;
   endif
   // drop item
   if ( !drop_item_failed( err, item.serial, 0xFF, 0xFF, 0, container.serial ) )
-    DestroyItem( container );
-    DestroyItem( item );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return err;
   endif
   if ( item.x != char.x || item.y != char.y )
-    DestroyItem( container );
-    DestroyItem( item );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Item should be placed at character feet." );
   endif
-
-  DestroyItem( container );
-  DestroyItem( item );
-  WriteFile( "::config/servspecopt.cfg", originalConf );
-  ReloadConfiguration();
 
   return 1;
 endfunction
 
 // 10. Take item from a container in a container and try to put to container that is too far away.
 // Backpack that is full, so item should be returned to original container.
-exported function undo_range_check_1_ret_nested()
+exported function undo_range_check_1_ret_nested( resources )
   var err;
 
-  var originalConf := ReadFile( "::config/servspecopt.cfg" );
-  if ( originalConf == error )
-    return ret_error( $"Could not read config/servspecopt.cfg file: ${originalConf}" );
-  endif
-
-  var newConf := array;
-  foreach line in originalConf
-    if ( Find( line, "UndoGetItemEnableRangeCheck", 1 ) )
-      continue;
-    endif
-    if ( Find( line, "DefaultAccessibleRange", 1 ) )
-      continue;
-    endif
-    newConf.append( line );
-  endforeach
-  newConf.append( "DefaultAccessibleRange=2" );
-  newConf.append( "UndoGetItemEnableRangeCheck=1" );
-
-  var writeResult := WriteFile( "::config/servspecopt.cfg", newConf );
-  if ( writeResult == error )
-    return ret_error( $"Could not write config/servspecopt.cfg file: ${writeResult}" );
-  endif
-
-  ReloadConfiguration();
-
-  var res := MoveObjectToLocation( char, charX, charY, 0 );
+  var res := resources.UpdateConfiguration( struct{ DefaultAccessibleRange := 2,
+                                                    UndoGetItemEnableRangeCheck := 1 } );
   if ( !res )
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
+    return res;
+  endif
+
+  res := MoveObjectToLocation( char, charX, charY, 0 );
+  if ( !res )
     return ret_error( $"Could not move character: ${res}" );
   endif
 
   // create root container
-  var rootContainer := CreateItemAtLocation( char.x, char.y, char.z, 0xE75 );
+  var rootContainer := resources.CreateItemAtLocation( char.x, char.y, char.z, 0xE75 );
   if ( !rootContainer )
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create root container: ${rootContainer}" );
   endif
   SendViewContainer( char, rootContainer );
 
   // create container in root container from which we are going to take item
-  var nestedContainer := CreateItemInContainer( rootContainer, 0xE75 );
+  var nestedContainer := resources.CreateItemInContainer( rootContainer, 0xE75 );
   if ( !nestedContainer )
-    DestroyItem( rootContainer );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create nested container: ${nestedContainer}" );
   endif
   SendViewContainer( char, nestedContainer );
@@ -593,64 +427,34 @@ exported function undo_range_check_1_ret_nested()
   // create item in nested container
   var item := CreateItemInContainer( nestedContainer, 0x201f03 );
   if ( !item )
-    DestroyItem( rootContainer );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
   item.movable := 1;
 
-  var containerTo := CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
+  var containerTo := resources.CreateItemAtLocation( char.x + 4, char.y, char.z, 0xE75 );
   if ( !containerTo )
-    DestroyItem( rootContainer );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create to container: ${containerTo}" );
   endif
 
   // create heavy item in backpack to make container full
-  var backpackItem := CreateItemInContainer( char.backpack, 0x201f03 );
+  var backpackItem := resources.CreateItemInContainer( char.backpack, 0x201f03 );
   if ( !backpackItem )
-    DestroyItem( rootContainer );
-    DestroyItem( containerTo );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Could not create backpack item: {backpackItem}" );
   endif
 
   // lift item
   if ( !lift_item_succeeded( err, item.serial ) )
-    DestroyItem( rootContainer );
-    DestroyItem( containerTo );
-    DestroyItem( backpackItem );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return err;
   endif
   // drop item
   if ( !drop_item_failed( err, item.serial, 0xFF, 0xFF, 0, containerTo.serial ) )
-    DestroyItem( rootContainer );
-    DestroyItem( containerTo );
-    DestroyItem( backpackItem );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return err;
   endif
 
   if ( !item.container || item.container.serial != nestedContainer.serial )
-    DestroyItem( rootContainer );
-    DestroyItem( containerTo );
-    DestroyItem( backpackItem );
-    WriteFile( "::config/servspecopt.cfg", originalConf );
-    ReloadConfiguration();
     return ret_error( $"Item should be returned in original container." );
   endif
-
-  DestroyItem( rootContainer );
-  DestroyItem( containerTo );
-  DestroyItem( backpackItem );
-  WriteFile( "::config/servspecopt.cfg", originalConf );
-  ReloadConfiguration();
 
   return 1;
 endfunction
@@ -1218,23 +1022,22 @@ endfunction
 // not survive a reload, and that test starts from what pass 2 saved, while pass 2 runs
 // without a client and so can never put an item on a cursor. So force a save while the item
 // is still held, and read it back out of the file this pass just wrote.
-exported function gotten_item_is_saved()
+exported function gotten_item_is_saved( resources )
   var item := CreateItemAtLocation( char.x, char.y, char.z, 0x1F03 );
   if ( !item )
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
 
   item.movable := 1;
 
   var err;
   if ( !lift_item_succeeded( err, item.serial ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
   var saved := SaveWorldState();
   if ( saved.errortext )
-    destroy_lifted_item( item );
     return ret_error( $"Could not save the world: {saved}" );
   endif
 
@@ -1245,24 +1048,22 @@ exported function gotten_item_is_saved()
     res := ret_error( "The world save cleared the gotten item" );
   endif
 
-  // DestroyItem clears the holder's side for us when the item is still gotten
-  destroy_lifted_item( item );
   return res;
 endfunction
 
 // An item on a cursor keeps no coordinates of its own -- toplevel_owner() stops short of the
 // character holding it -- while standing exactly where that character does.
-exported function gotten_item_stands_with_holder()
+exported function gotten_item_stands_with_holder( resources )
   var item := CreateItemAtLocation( char.x, char.y, char.z, 0x1F03 );
   if ( !item )
     return ret_error( $"Could not create item: {item}" );
   endif
+  resources.AddCleanup( item, @destroy_lifted_item );
 
   item.movable := 1;
 
   var err;
   if ( !lift_item_succeeded( err, item.serial ) )
-    destroy_lifted_item( item );
     return err;
   endif
 
@@ -1301,66 +1102,59 @@ exported function gotten_item_stands_with_holder()
     endif
   endif
 
-  destroy_lifted_item( item );
   return res;
 endfunction
 
 // A corpse renders what its owner wore at death. UO has no "move within a container", so dragging
 // one of those items to another spot in the loot window is a lift and a drop like any other -- and
 // the corpse has to still be wearing it afterwards.
-exported function corpse_rearrange_keeps_layer()
-  var corpse := make_equipped_corpse();
+exported function corpse_rearrange_keeps_layer( resources )
+  var corpse := make_equipped_corpse( resources );
   if ( !corpse )
     return corpse;
   endif
 
-  var test_func := @() {
-    var res;
-    var before := corpse_layer_serials( corpse );
-    if ( !before )
-      return before ?: ret_error( "The corpse renders no equipment at all" );
-    endif
+  var res;
+  var before := corpse_layer_serials( corpse );
+  if ( !before )
+    return before ?: ret_error( "The corpse renders no equipment at all" );
+  endif
 
-    var worn := before[1];
+  var worn := before[1];
 
-    // open the corpse first, as a looting player would
-    Clear_Event_Queue();
-    clientcon.sendevent( struct{ todo := "double_click", arg := corpse.serial, id := 0 } );
-    if ( !( res := waitForClient( 0, { EVT_DOUBLE_CLICK } ) ) )
-      return res;
-    endif
+  // open the corpse first, as a looting player would
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "double_click", arg := corpse.serial, id := 0 } );
+  if ( !( res := waitForClient( 0, { EVT_DOUBLE_CLICK } ) ) )
+    return res;
+  endif
 
-    if ( !lift_item_succeeded( res, worn ) )
-      return res;
-    endif
+  if ( !lift_item_succeeded( res, worn ) )
+    return res;
+  endif
 
-    // back into the same corpse, at a different spot in its gump
-    if ( !drop_item_succeeded( res, worn, 50, 50, 0, corpse.serial ) )
-      return res;
-    endif
+  // back into the same corpse, at a different spot in its gump
+  if ( !drop_item_succeeded( res, worn, 50, 50, 0, corpse.serial ) )
+    return res;
+  endif
 
-    var after := corpse_layer_serials( corpse );
-    if ( !after )
-      return after ?: ret_error( "The corpse renders nothing after the item was put back" );
-    endif
+  var after := corpse_layer_serials( corpse );
+  if ( !after )
+    return after ?: ret_error( "The corpse renders nothing after the item was put back" );
+  endif
 
-    if ( !( worn in after ) )
-      return ret_error( $"Item {worn:#x} stopped rendering on the corpse after being moved within it" );
-    endif
+  if ( !( worn in after ) )
+    return ret_error( $"Item {worn:#x} stopped rendering on the corpse after being moved within it" );
+  endif
 
-    return ret_error_not_equal( Len( after ), Len( before ),
-                                "The corpse's equipment changed size after an item was moved within it" );
-  };
-
-  var res := test_func();
-  DestroyItem( corpse );
-  return res;
+  return ret_error_not_equal( Len( after ), Len( before ),
+                              "The corpse's equipment changed size after an item was moved within it" );
 endfunction
 
 // The other half of the same rule: an item the dead character never wore does not dress its corpse
 // just by being dropped in.
-exported function corpse_drop_loose_stays_loose()
-  var corpse := make_equipped_corpse();
+exported function corpse_drop_loose_stays_loose( resources )
+  var corpse := make_equipped_corpse( resources );
   if ( !corpse )
     return corpse;
   endif
@@ -1368,120 +1162,107 @@ exported function corpse_drop_loose_stays_loose()
   // equippable, and on a layer StartingEquipment leaves free
   var robe := CreateItemAtLocation( char.x, char.y, char.z, 0x1F03 );
   if ( !robe )
-    DestroyItem( corpse );
     return ret_error( $"Could not create robe: {robe}" );
   endif
+  resources.AddCleanup( robe, @destroy_lifted_item );
   robe.movable := 1;
 
-  var test_func := @() {
-    var res;
-    var before := corpse_layer_serials( corpse );
-    if ( !before )
-      return before ?: ret_error( "The corpse renders no equipment at all" );
-    endif
+  var res;
+  var before := corpse_layer_serials( corpse );
+  if ( !before )
+    return before ?: ret_error( "The corpse renders no equipment at all" );
+  endif
 
-    if ( !lift_item_succeeded( res, robe.serial ) )
-      return res;
-    endif
+  if ( !lift_item_succeeded( res, robe.serial ) )
+    return res;
+  endif
 
-    if ( !drop_item_succeeded( res, robe.serial, 50, 50, 0, corpse.serial ) )
-      return res;
-    endif
+  if ( !drop_item_succeeded( res, robe.serial, 50, 50, 0, corpse.serial ) )
+    return res;
+  endif
 
-    var after := corpse_layer_serials( corpse );
-    if ( !after )
-      return after ?: ret_error( "The corpse renders nothing after the robe was dropped in" );
-    endif
+  var after := corpse_layer_serials( corpse );
+  if ( !after )
+    return after ?: ret_error( "The corpse renders nothing after the robe was dropped in" );
+  endif
 
-    if ( robe.serial in after )
-      return ret_error( $"Robe {robe.serial:#x} dressed a corpse it was never worn on" );
-    endif
+  if ( robe.serial in after )
+    return ret_error( $"Robe {robe.serial:#x} dressed a corpse it was never worn on" );
+  endif
 
-    return ret_error_not_equal( Len( after ), Len( before ),
-                                "The corpse's equipment changed size after a loose item was dropped in" );
-  };
-
-  var res := test_func();
-  // the robe is inside the corpse by now on the success path, so destroy it either way first
-  DestroyItem( robe );
-  DestroyItem( corpse );
-  return res;
+  return ret_error_not_equal( Len( after ), Len( before ),
+                              "The corpse's equipment changed size after a loose item was dropped in" );
 endfunction
 
 // The third row of the rule, and the one that distinguishes this from "a corpse renders whatever
 // equippable thing is inside it": a corpse shows what its owner wore at death *and has held
 // continuously since*. Looting an item ends that, so putting it back makes it ordinary loot.
-exported function corpse_looted_item_stays_loose()
-  var corpse := make_equipped_corpse();
+exported function corpse_looted_item_stays_loose( resources )
+  var corpse := make_equipped_corpse( resources );
   if ( !corpse )
     return corpse;
   endif
 
-  var test_func := @() {
-    var res;
-    var before := equipped_serials( corpse );
-    if ( !before )
-      return ret_error( "The corpse renders no equipment at all" );
-    endif
+  var res;
+  var before := equipped_serials( corpse );
+  if ( !before )
+    return ret_error( "The corpse renders no equipment at all" );
+  endif
 
-    var worn := before[1];
+  var worn := before[1];
 
-    // The script view and the packet view are built from the same thing and must stay that way, so
-    // check them against each other while the client's copy is still known to be fresh.
-    if ( !( res := ret_error_not_equal( Len( corpse_layer_serials( corpse ) ), Len( before ),
-                                        "corpse.equipped_items and the corpse packet disagree" ) ) )
-      return res;
-    endif
+  // The script view and the packet view are built from the same thing and must stay that way, so
+  // check them against each other while the client's copy is still known to be fresh.
+  if ( !( res := ret_error_not_equal( Len( corpse_layer_serials( corpse ) ), Len( before ),
+                                      "corpse.equipped_items and the corpse packet disagree" ) ) )
+    return res;
+  endif
 
-    // open the corpse first, as a looting player would
-    Clear_Event_Queue();
-    clientcon.sendevent( struct{ todo := "double_click", arg := corpse.serial, id := 0 } );
-    if ( !( res := waitForClient( 0, { EVT_DOUBLE_CLICK } ) ) )
-      return res;
-    endif
+  // open the corpse first, as a looting player would
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := "double_click", arg := corpse.serial, id := 0 } );
+  if ( !( res := waitForClient( 0, { EVT_DOUBLE_CLICK } ) ) )
+    return res;
+  endif
 
-    // out to the player's backpack: this is what ends the corpse's claim on it
-    if ( !lift_item_succeeded( res, worn ) )
-      return res;
-    endif
+  // out to the player's backpack: this is what ends the corpse's claim on it
+  if ( !lift_item_succeeded( res, worn ) )
+    return res;
+  endif
 
-    if ( !drop_item_succeeded( res, worn, 0xFF, 0xFF, 0, char.backpack.serial ) )
-      return res;
-    endif
+  if ( !drop_item_succeeded( res, worn, 0xFF, 0xFF, 0, char.backpack.serial ) )
+    return res;
+  endif
 
-    var looted := equipped_serials( corpse );
-    if ( worn in looted )
-      return ret_error( $"Item {worn} still rendered on the corpse after being looted off it" );
-    endif
+  var looted := equipped_serials( corpse );
+  if ( worn in looted )
+    return ret_error( $"Item {worn} still rendered on the corpse after being looted off it" );
+  endif
 
-    // and back onto the corpse it came from
-    if ( !lift_item_succeeded( res, worn ) )
-      return res;
-    endif
+  // and back onto the corpse it came from
+  if ( !lift_item_succeeded( res, worn ) )
+    return res;
+  endif
 
-    if ( !drop_item_succeeded( res, worn, 50, 50, 0, corpse.serial ) )
-      return res;
-    endif
+  if ( !drop_item_succeeded( res, worn, 50, 50, 0, corpse.serial ) )
+    return res;
+  endif
 
-    var after := equipped_serials( corpse );
-    if ( worn in after )
-      return ret_error( $"Item {worn} dressed the corpse again after having been looted off it" );
-    endif
+  var after := equipped_serials( corpse );
+  if ( worn in after )
+    return ret_error( $"Item {worn} dressed the corpse again after having been looted off it" );
+  endif
 
-    return ret_error_not_equal( Len( after ), Len( before ) - 1,
-                                "The corpse's equipment is the wrong size after an item was looted and put back" );
-  };
-
-  var res := test_func();
-  DestroyItem( corpse );
-  return res;
+  return ret_error_not_equal( Len( after ), Len( before ) - 1,
+                              "The corpse's equipment is the wrong size after an item was looted and put back" );
 endfunction
 
 /**
  * Helper functions
  */
-// Kills a freshly equipped NPC at the character's feet and returns its corpse. The caller owns it.
-function make_equipped_corpse()
+// Kills a freshly equipped NPC at the character's feet and returns its corpse.
+// `resources` destroys the corpse and what the NPC wore, wherever a test left it.
+function make_equipped_corpse( resources )
   var res := MoveObjectToLocation( char, charX, charY, 0 );
   if ( !res )
     return res;
@@ -1492,7 +1273,7 @@ function make_equipped_corpse()
     DestroyItem( old );
   endforeach
 
-  var npc := CreateNPCFromTemplate( ":testnpc:probe_npc", char.x, char.y, char.z );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", char.x, char.y, char.z );
   if ( !npc )
     return ret_error( $"Could not create npc: {npc}" );
   endif
@@ -1508,6 +1289,10 @@ function make_equipped_corpse()
   if ( !corpse )
     return ret_error( "Could not find the corpse" );
   endif
+  resources.AddCleanup( corpse, @destroy_lifted_item );
+  foreach worn in ( corpse.equipped_items )
+    resources.AddCleanup( worn, @destroy_lifted_item );
+  endforeach
 
   return corpse;
 endfunction
@@ -1600,6 +1385,10 @@ function create_item_in_npc_pack_helper( resources, objtype := 0xeed )
   endif
 
   var item := CreateItemInContainer( backpack, objtype, 1 );
+  if ( !item )
+    return item;
+  endif
+  resources.AddCleanup( item, @destroy_lifted_item );
 
   return item;
 endfunction

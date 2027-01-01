@@ -40,8 +40,8 @@ endfunction
 // An item only has a multi if it has somewhere of its own to stand. One in a container is wherever
 // the container is, so asking it directly has no answer -- and answering 0 would be a claim that it
 // is on no multi, which is exactly wrong for a chest standing in a house.
-exported function contained_item_has_no_multi()
-  var cont := CreateItemAtLocation( multi.x, multi.y, 7, 0x12100 );
+exported function contained_item_has_no_multi( resources )
+  var cont := resources.CreateItemAtLocation( multi.x, multi.y, 7, 0x12100 );
   if ( !cont )
     return ret_error( "Failed to create the container: " + cont );
   endif
@@ -49,9 +49,8 @@ exported function contained_item_has_no_multi()
     return ret_error( "The container is not in the house: " + cont.multi );
   endif
 
-  var item := CreateItemInContainer( cont, 0x3e3f );
+  var item := resources.CreateItemInContainer( cont, 0x3e3f );
   if ( !item )
-    DestroyItem( cont );
     return ret_error( "Failed to create the contained item: " + item );
   endif
 
@@ -67,8 +66,6 @@ exported function contained_item_has_no_multi()
     res := ret_error( "Walking up .container stopped answering: " + cont.multi );
   endif
 
-  DestroyItem( item );
-  DestroyItem( cont );
   return res;
 endfunction
 
@@ -80,8 +77,8 @@ exported function footprint()
   return 1;
 endfunction
 
-exported function move_item()
-  var item := CreateItemAtLocation( 0, 0, 0, 0x3e3f );
+exported function move_item( resources )
+  var item := resources.CreateItemAtLocation( 0, 0, 0, 0x3e3f );
   item.movable := 1;
   if ( item.multi )
     return ret_error( "Item is already inside of a multi " + item.multi );
@@ -106,6 +103,5 @@ exported function move_item()
   if ( item.multi )
     return ret_error( "Item still part of multi: " + item.multi );
   endif
-  DestroyItem( item );
   return 1;
 endfunction

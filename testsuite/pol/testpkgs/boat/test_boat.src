@@ -10,55 +10,45 @@ program test_boat()
   return 1;
 endprogram
 
-exported function create()
-  var res := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function create( resources )
+  var res := resources.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !res )
     return ret_error( "Failed to create boat " + res );
   endif
   if ( res.x != 10 || res.y != 50 || res.z != -4 || res.graphic != 0x0 )
-    var er := "Wrong pos or graphic: {},{},{} {}".format( res.x, res.y, res.z, res.graphic );
-    DestroyMulti( res );
-    return ret_error( er );
+    return ret_error( "Wrong pos or graphic: {},{},{} {}".format( res.x, res.y, res.z, res.graphic ) );
   endif
   if ( res.portplank.x != 10 || res.portplank.y != 48 || res.portplank.z != -4 )
-    var er := "Wrong portplank pos: {},{},{}".format( res.portplank.x, res.portplank.y,
-                                                      res.portplank.z );
-    DestroyMulti( res );
-    return ret_error( er );
+    return ret_error( "Wrong portplank pos: {},{},{}".format( res.portplank.x, res.portplank.y,
+                                                              res.portplank.z ) );
   endif
 
   for i := 1 to 5
     sleepms( 10 );
     if ( res.getprop( "started" ) )
-      DestroyMulti( res );
       return 1;
     endif
   endfor
-  DestroyMulti( res );
   return ret_error( "Failed to start boat script" );
 endfunction
 
-exported function create_fail()
-  var res := CreateMultiAtLocation( 50, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function create_fail( resources )
+  var res := resources.CreateMultiAtLocation( 50, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( res )
-    DestroyMulti( res );
     return ret_error( "Created boat on ground" );
   endif
   return 1;
 endfunction
 
-exported function move()
-  var res := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function move( resources )
+  var res := resources.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !res )
     return ret_error( "Failed to create boat " + res );
   endif
   moveboat( res, 0 );
   if ( res.x != 10 || res.y != 49 || res.z != -4 )
-    var er := "Wrong pos: {},{},{}".format( res.x, res.y, res.z );
-    DestroyMulti( res );
-    return ret_error( er );
+    return ret_error( "Wrong pos: {},{},{}".format( res.x, res.y, res.z ) );
   endif
-  DestroyMulti( res );
   return 1;
 endfunction
 
@@ -98,63 +88,53 @@ exported function create_alternate_multiid_missing( resources )
   return 1;
 endfunction
 
-exported function test_script_method_syshook()
-  var res := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function test_script_method_syshook( resources )
+  var res := resources.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !res )
     return ret_error( "Failed to create boat " + res );
   endif
   var value := res.IsSysHookBoat();
   if ( value != 1 )
-    var er := "Wrong IsSysHookBoat() return value: {}".format( value );
-    DestroyMulti( res );
-    return ret_error( er );
+    return ret_error( "Wrong IsSysHookBoat() return value: {}".format( value ) );
   endif
-  DestroyMulti( res );
   return 1;
 endfunction
 
-exported function test_script_method_itemdesc()
-  var res := CreateMultiAtLocation( 10, 50, -4, 0x11001, CRMULTI_FACING_EAST );
+exported function test_script_method_itemdesc( resources )
+  var res := resources.CreateMultiAtLocation( 10, 50, -4, 0x11001, CRMULTI_FACING_EAST );
   if ( !res )
     return ret_error( "Failed to create boat " + res );
   endif
   var value := res.IsItemDescBoat();
   if ( value != 1 )
-    var er := "Wrong IsItemDescBoat() return value: {}".format( value );
-    DestroyMulti( res );
-    return ret_error( er );
+    return ret_error( "Wrong IsItemDescBoat() return value: {}".format( value ) );
   endif
-  DestroyMulti( res );
   return 1;
 endfunction
 
-exported function test_script_method_both()
-  var res := CreateMultiAtLocation( 10, 50, -4, 0x11001, CRMULTI_FACING_EAST );
+exported function test_script_method_both( resources )
+  var res := resources.CreateMultiAtLocation( 10, 50, -4, 0x11001, CRMULTI_FACING_EAST );
   if ( !res )
     return ret_error( "Failed to create boat " + res );
   endif
   var value := res.WhereDefined();
   if ( value != "itemdesc" )
-    var er := "Wrong WhereDefined() return value: {}".format( value );
-    DestroyMulti( res );
-    return ret_error( er );
+    return ret_error( "Wrong WhereDefined() return value: {}".format( value ) );
   endif
-  DestroyMulti( res );
   return 1;
 endfunction
 
-exported function test_boat_walkon_script()
-  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11004, CRMULTI_FACING_EAST );
+exported function test_boat_walkon_script( resources )
+  var boat := resources.CreateMultiAtLocation( 10, 50, -4, 0x11004, CRMULTI_FACING_EAST );
   if ( !boat )
     return ret_error( $"Failed to create boat: {boat}" );
   endif
 
   SetObjProperty( boat, "#TestPid", GetPid() );
 
-  var npc := CreateNPCFromTemplate( ":testnpc:probe_npc", 100, 100, 0 );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", 100, 100, 0 );
 
   if ( !npc )
-    DestroyMulti( boat );
     return ret_error( $"Failed to create npc: {npc}" );
   endif
 
@@ -175,25 +155,20 @@ exported function test_boat_walkon_script()
     endif
   endif
 
-  MoveObjectToLocation( npc, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION );
-  DestroyMulti( boat );
-  npc.kill();
-
   return res;
 endfunction
 
-exported function test_boat_walkon_script_oncreate()
-  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11004, CRMULTI_FACING_EAST );
+exported function test_boat_walkon_script_oncreate( resources )
+  var boat := resources.CreateMultiAtLocation( 10, 50, -4, 0x11004, CRMULTI_FACING_EAST );
   if ( !boat )
     return ret_error( $"Failed to create boat: {boat}" );
   endif
 
   SetObjProperty( boat, "#TestPid", GetPid() );
 
-  var npc := CreateNPCFromTemplate( ":testnpc:probe_npc", boat.x + 1, boat.y + 1, boat.z );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", boat.x + 1, boat.y + 1, boat.z );
 
   if ( !npc )
-    DestroyMulti( boat );
     return ret_error( $"Failed to create npc: {npc}" );
   endif
 
@@ -210,100 +185,55 @@ exported function test_boat_walkon_script_oncreate()
     endif
   endif
 
-  MoveObjectToLocation( npc, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION );
-  DestroyMulti( boat );
-  npc.kill();
-
   return res;
 endfunction
 
-exported function test_sails_passable()
+exported function test_sails_passable( resources )
   // Tile (28,28) is sand, so if sails...
   // - do not collide: we can build at (27,27)
 
-  var config := UpdateBoatSailsCollide( 0 );
-
-  if ( !config )
-    return config;
+  var res := resources.UpdateConfiguration( struct{ BoatSailsCollide := 0 } );
+  if ( !res )
+    return res;
   endif
 
-  var boat := CreateMultiAtLocation( 27, 27, -4, 0x11005, CRMULTI_FACING_NORTH );
+  var boat := resources.CreateMultiAtLocation( 27, 27, -4, 0x11005, CRMULTI_FACING_NORTH );
   if ( !boat )
-    RestoreConfiguration( config );
     return ret_error( $"Failed to create boat: {boat}" );
   endif
-
-  DestroyMulti( boat );
-  RestoreConfiguration( config );
 
   return 1;
 endfunction
 
-exported function test_sails_collides()
+exported function test_sails_collides( resources )
   // Tile (28,28) is sand, so if sails...
   // - collide: we can not build at (27,27)
 
-  var config := UpdateBoatSailsCollide( 1 );
-
-  if ( !config )
-    return config;
+  var res := resources.UpdateConfiguration( struct{ BoatSailsCollide := 1 } );
+  if ( !res )
+    return res;
   endif
 
-  var boat := CreateMultiAtLocation( 27, 27, -4, 0x11005, CRMULTI_FACING_NORTH );
+  var boat := resources.CreateMultiAtLocation( 27, 27, -4, 0x11005, CRMULTI_FACING_NORTH );
   if ( boat )
-    DestroyMulti( boat );
-    RestoreConfiguration( config );
     return ret_error( $"Boat unexpectedly successfully created at {boat.x}, {boat.y}, {boat.z}, GetMapInfo: {GetMapInfo(
                       boat.x, boat.y )}" );
   endif
 
-  RestoreConfiguration( config );
-
   return 1;
 endfunction
 
-// This could be parameterized to also work with test_client_item_move's servspecopt changes
-function UpdateBoatSailsCollide( collides )
-  var originalConf := ReadFile( "::config/servspecopt.cfg" );
-  if ( originalConf == error )
-    return ret_error( $"Could not read config/servspecopt.cfg file: ${originalConf}" );
-  endif
-
-  var newConf := array;
-  foreach line in originalConf
-    if ( Find( line, "BoatSailsCollide", 1 ) )
-      continue;
-    endif
-    newConf.append( line );
-  endforeach
-  newConf.append( $"BoatSailsCollide={collides}" );
-
-  return RestoreConfiguration( newConf );
-endfunction
-
-function RestoreConfiguration( newConf )
-  var writeResult := WriteFile( "::config/servspecopt.cfg", newConf );
-  if ( writeResult == error )
-    return ret_error( $"Could not write config/servspecopt.cfg file: ${writeResult}" );
-  endif
-
-  return ReloadConfiguration();
-endfunction
-
-exported function test_boat_realm_move()
-  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function test_boat_realm_move( resources )
+  var boat := resources.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !boat )
     return ret_error( "Failed to create boat " + boat );
   endif
-  var item := CreateItemAtLocation( 10, 51, 0, 0xf3f );
+  var item := resources.CreateItemAtLocation( 10, 51, 0, 0xf3f );
   if ( !item )
-    DestroyMulti( boat );
     return ret_error( $"Failed to create item {item}" );
   endif
-  var npc := CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
   if ( !npc )
-    DestroyItem( item );
-    DestroyMulti( boat );
     return ret_error( $"Failed to create npc: {npc}" );
   endif
   var result := 1;
@@ -346,27 +276,20 @@ exported function test_boat_realm_move()
       break;
     endif
   dowhile ( 0 );
-  MoveObjectToLocation( npc, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION );
-  npc.kill();
-  DestroyItem( item );
-  DestroyMulti( boat );
   return result;
 endfunction
 
-exported function test_boat_turn_travellers()
-  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function test_boat_turn_travellers( resources )
+  var boat := resources.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !boat )
     return ret_error( "Failed to create boat " + boat );
   endif
-  var item := CreateItemAtLocation( 10, 51, 0, 0xf3f );
+  var item := resources.CreateItemAtLocation( 10, 51, 0, 0xf3f );
   if ( !item )
-    DestroyMulti( boat );
     return ret_error( $"Failed to create item {item}" );
   endif
-  var npc := CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
   if ( !npc )
-    DestroyItem( item );
-    DestroyMulti( boat );
     return ret_error( $"Failed to create npc: {npc}" );
   endif
 
@@ -389,27 +312,20 @@ exported function test_boat_turn_travellers()
       break;
     endif
   endforeach
-  MoveObjectToLocation( npc, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION );
-  npc.kill();
-  DestroyItem( item );
-  DestroyMulti( boat );
   return result;
 endfunction
 
-exported function test_boat_move_travellers()
-  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function test_boat_move_travellers( resources )
+  var boat := resources.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !boat )
     return ret_error( "Failed to create boat " + boat );
   endif
-  var item := CreateItemAtLocation( 10, 51, 0, 0xf3f );
+  var item := resources.CreateItemAtLocation( 10, 51, 0, 0xf3f );
   if ( !item )
-    DestroyMulti( boat );
     return ret_error( $"Failed to create item {item}" );
   endif
-  var npc := CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
   if ( !npc )
-    DestroyItem( item );
-    DestroyMulti( boat );
     return ret_error( $"Failed to create npc: {npc}" );
   endif
   var result := 1;
@@ -424,27 +340,20 @@ exported function test_boat_move_travellers()
                                                                    res.portplank.z ) );
     endif
   endif
-  MoveObjectToLocation( npc, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION );
-  npc.kill();
-  DestroyItem( item );
-  DestroyMulti( boat );
   return result;
 endfunction
 
-exported function test_boat_moveloc_travellers()
-  var boat := CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function test_boat_moveloc_travellers( resources )
+  var boat := resources.CreateMultiAtLocation( 10, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !boat )
     return ret_error( "Failed to create boat " + boat );
   endif
-  var item := CreateItemAtLocation( 10, 51, 0, 0xf3f );
+  var item := resources.CreateItemAtLocation( 10, 51, 0, 0xf3f );
   if ( !item )
-    DestroyMulti( boat );
     return ret_error( $"Failed to create item {item}" );
   endif
-  var npc := CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
+  var npc := resources.CreateNPCFromTemplate( ":testnpc:probe_npc", 9, 50, 0 );
   if ( !npc )
-    DestroyItem( item );
-    DestroyMulti( boat );
     return ret_error( $"Failed to create npc: {npc}" );
   endif
   var result := 1;
@@ -460,15 +369,11 @@ exported function test_boat_moveloc_travellers()
                                                                    boat.portplank.z ) );
     endif
   endif
-  MoveObjectToLocation( npc, 100, 100, 0, flags := MOVEOBJECT_FORCELOCATION );
-  npc.kill();
-  DestroyItem( item );
-  DestroyMulti( boat );
   return result;
 endfunction
 
-exported function test_boat_move_outside_realm()
-  var boat := CreateMultiAtLocation( 180, 50, -4, 0x11000, CRMULTI_FACING_EAST );
+exported function test_boat_move_outside_realm( resources )
+  var boat := resources.CreateMultiAtLocation( 180, 50, -4, 0x11000, CRMULTI_FACING_EAST );
   if ( !boat )
     return ret_error( "Failed to create boat " + boat );
   endif
@@ -485,6 +390,5 @@ exported function test_boat_move_outside_realm()
       endif
     endif
   endwhile
-  DestroyMulti( boat );
   return result;
 endfunction

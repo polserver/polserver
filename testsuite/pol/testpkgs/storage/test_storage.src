@@ -64,20 +64,24 @@ exported function destroy_root()
   return 1;
 endfunction
 
-exported function add_item()
+function destroy_item( item )
+  return DestroyItem( item );
+endfunction
+
+exported function add_item( resources )
   var r := FindRootItemInStorageArea( storage, "cnt" );
   if ( !r )
     return ret_error( "Didnt found root " + r );
   endif
   var oldc := storage.totalcount;
-  var item := CreateItemInContainer( r, 0x3e3f );
+  var item := resources.CreateItemInContainer( r, 0x3e3f );
   if ( storage.totalcount != oldc + 1 )
     return ret_error( "total count did not increase " + item );
   endif
   return 1;
 endfunction
 
-exported function add_item_loc()
+exported function add_item_loc( resources )
   var r := FindRootItemInStorageArea( storage, "cnt" );
   if ( !r )
     return ret_error( "Didnt found root " + r );
@@ -86,21 +90,21 @@ exported function add_item_loc()
   var item := CreateItemInInventory( r, 0xf3f, 1, 80, 90 );
   if ( !item )
     return ret_error( $"Could not create item: {item}" );
-  elseif ( item.x != 80 || item.y != 90 )
-    var msg := $"Item not in expected location: item.x ({item.x}) != 80 or item.y ({item.y}) != 90";
-    DestroyItem( item );
-    return ret_error( msg );
+  endif
+  resources.AddCleanup( item, @destroy_item );
+  if ( item.x != 80 || item.y != 90 )
+    return ret_error( $"Item not in expected location: item.x ({item.x}) != 80 or item.y ({item.y}) != 90" );
   endif
   return 1;
 endfunction
 
-exported function move_item()
+exported function move_item( resources )
   var r := FindRootItemInStorageArea( storage, "cnt" );
   if ( !r )
     return ret_error( "Didnt found root " + r );
   endif
   var oldc := storage.totalcount;
-  var item := CreateItemAtLocation( 0, 0, 0, 0x3e3f );
+  var item := resources.CreateItemAtLocation( 0, 0, 0, 0x3e3f );
   item.movable := 1;
   var res := MoveItemToContainer( item, r );
   if ( !res )
@@ -112,12 +116,12 @@ exported function move_item()
   return 1;
 endfunction
 
-exported function move_item_realm()
+exported function move_item_realm( resources )
   var r := FindRootItemInStorageArea( storage, "cnt" );
   if ( !r )
     return ret_error( "Didnt found root " + r );
   endif
-  var item := CreateItemAtLocation( 0, 0, 0, 0x3e3f );
+  var item := resources.CreateItemAtLocation( 0, 0, 0, 0x3e3f );
   item.movable := 1;
   if ( item.realm != "britannia" )
     return ret_error( "wrong realm " + item.realm );

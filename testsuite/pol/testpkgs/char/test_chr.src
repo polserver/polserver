@@ -60,9 +60,9 @@ endfunction
 // Carried items used to be handed their owner's realm at every crossing, by a walk over the worn
 // items and everything nested inside them. They are asked for it now instead, so what this really
 // checks is that the answer survived the walk being deleted.
-exported function carried_items_follow_realm()
+exported function carried_items_follow_realm( resources )
   clean_backpack();
-  var item := CreateItemInContainer( char.backpack, 0xf3f, 1 );
+  var item := resources.CreateItemInContainer( char.backpack, 0xf3f, 1 );
   if ( !item )
     return ret_error( $"Failed to create the carried item: {item}" );
   endif
@@ -90,8 +90,11 @@ exported function carried_items_follow_realm()
     result := ret_error( $"The carried item did not come back: {item.realm}" );
   endif
 
-  clean_backpack();
   return result;
+endfunction
+
+function destroy_item( item )
+  return DestroyItem( item );
 endfunction
 
 function clean_backpack()
@@ -109,9 +112,9 @@ exported function set_name()
   return 1;
 endfunction
 
-exported function place_item_backpack()
+exported function place_item_backpack( resources )
   clean_backpack();
-  var item := CreateItemAtLocation( char.x, char.y, char.z, 0x3e3f, 1, char.realm );
+  var item := resources.CreateItemAtLocation( char.x, char.y, char.z, 0x3e3f, 1, char.realm );
   item.movable := 1;
   var res := MoveItemToContainer( item, char.backpack );
   if ( !res )
@@ -123,15 +126,15 @@ exported function place_item_backpack()
   return 1;
 endfunction
 
-exported function create_in_backpack()
+exported function create_in_backpack( resources )
   clean_backpack();
   var old_weight := char.weight;
-  var item := CreateItemInContainer( char.backpack, 0xf3f, 1 );
+  var item := resources.CreateItemInContainer( char.backpack, 0xf3f, 1 );
   var item_weight := item.weight;
   if ( !item )
     return ret_error( "failed to create item: " + item );
   endif
-  var item2 := CreateItemInContainer( char.backpack, 0xf3f, 1 );
+  var item2 := resources.CreateItemInContainer( char.backpack, 0xf3f, 1 );
   if ( !item2 )
     return ret_error( "failed to create item2: " + item2 );
   endif
@@ -148,15 +151,15 @@ exported function create_in_backpack()
   return 1;
 endfunction
 
-exported function create_in_backpack_loc()
+exported function create_in_backpack_loc( resources )
   clean_backpack();
   var item := CreateItemInBackpack( char, 0xf3f, 1, 80, 90 );
   if ( !item )
     return ret_error( $"Could not create item: {item}" );
-  elseif ( item.x != 80 || item.y != 90 )
-    var msg := $"Item not in expected location: item.x ({item.x}) != 80 or item.y ({item.y}) != 90";
-    DestroyItem( item );
-    return ret_error( msg );
+  endif
+  resources.AddCleanup( item, @destroy_item );
+  if ( item.x != 80 || item.y != 90 )
+    return ret_error( $"Item not in expected location: item.x ({item.x}) != 80 or item.y ({item.y}) != 90" );
   endif
   return 1;
 endfunction

@@ -34,10 +34,10 @@ exported function get_char1_objs()
   return 1;
 endfunction
 
-exported function open_backpack()
+exported function open_backpack( resources )
   // TODO: just for demonstration
   // empty backpack would lead to an timeout in the client, no secure way to check if the correct pkts got send
-  var item := CreateItemInContainer( char.backpack, 0xf3f, 1 );
+  var item := resources.CreateItemInContainer( char.backpack, 0xf3f, 1 );
   Clear_Event_Queue();
   clientcon.sendevent( struct{ todo := "open_backpack", id := 0 } );
   while ( 1 )
