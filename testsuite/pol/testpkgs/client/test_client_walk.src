@@ -41,28 +41,54 @@ program test_client_walk()
 endprogram
 
 // A step costs stamina even when the cost is 0, and a character with none left cannot take it.
+// Regeneration runs every 5 seconds. A tick between emptying the stamina and the step allows the
+// step, so that attempt is repeated once: the next tick is far enough away.
 exported function walk_too_fatigued()
-  var res := go_to( HOME_X, HOME_Y, 0 );
-  if ( !res )
-    return res;
-  endif
-  SetVital( char, "Stamina", 0 );
-  Clear_Event_Queue();
-  clientcon.sendevent( struct{ todo := "move", arg := FACING_EAST, id := 0 } );
-  res := wait_for_speech( 0, "You are too fatigued to move." );
-  if ( res )
-    res := waitForClient( 0, { EVT_MOVED } );
-    if ( res and res.ack )
-      res := ret_error( "a character without stamina was allowed to step" );
+  var res;
+  for attempt := 1 to 2
+    res := go_to( HOME_X, HOME_Y, 0 );
+    if ( res )
+      res := step_without_stamina();
     endif
-  endif
+    if ( !res or !res.regenerated )
+      break;
+    endif
+  endfor
   SetVital( char, "Stamina", GetVitalMaximumValue( char, "Stamina" ) );
   if ( !res )
     return res;
+  elseif ( res.ack )
+    return ret_error( $"a character without stamina was allowed to step: {res}" );
+  elseif ( !res.told )
+    return ret_error( "the step was refused without telling the player why" );
   elseif ( char.x != HOME_X )
     return ret_error( $"the refused step moved the character to {char.x}" );
   endif
   return 1;
+endfunction
+
+// Empties the stamina and lets client 0 take a step. Returns whether the step was acknowledged,
+// whether the player was told about the fatigue, and whether an allowed step followed a
+// regeneration of stamina.
+function step_without_stamina()
+  Clear_Event_Queue();
+  SetVital( char, "Stamina", 0 );
+  clientcon.sendevent( struct{ todo := "move", arg := FACING_EAST, id := 0 } );
+  var told := 0, regained := 0;
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
+    if ( !ev or CInt( ev.id ) != 0 )
+      continue;
+    elseif ( ev.type == EVT_SPEECH and ev.msg == "You are too fatigued to move." )
+      told := 1;
+    elseif ( ev.type == EVT_STAM_CHANGED and ev["new"] > 0 )
+      regained := 1;
+    elseif ( ev.type == EVT_MOVED )
+      return struct{ ack := ev.ack, told := told, regenerated := ( ev.ack and regained ) };
+    endif
+  endwhile
+  return ret_error( "client 0 was not answered for its step" );
 endfunction
 
 // A hidden character keeps hiding while it has stealth steps left, and is revealed by the step
