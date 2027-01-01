@@ -42,8 +42,24 @@ else()
   set (BOOST_STACKTRACE_LIB "${BOOST_STAGE_LIB_DIR}/libboost_stacktrace_from_exception.a" )
 
   set (BOOST_CXX_FLAGS "-std=c++${CMAKE_CXX_STANDARD} -DBOOST_STACKTRACE_LINK")
-  if (clang)
-    set (BOOST_STACKTRACE_LIB2 "${BOOST_STAGE_LIB_DIR}/libboost_stacktrace_addr2line.a")
+  if (clang AND NOT APPLE)
+    # libbacktrace comes with gcc. clang finds the library, but not its header, which is in a
+    # directory only gcc searches. -idirafter keeps clang's own headers in front of the gcc ones.
+    execute_process(
+      COMMAND ${CMAKE_CXX_COMPILER} -print-file-name=libbacktrace.a
+      OUTPUT_VARIABLE _libbacktrace
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+    )
+    get_filename_component(_libbacktrace_include "${_libbacktrace}" DIRECTORY)
+    set (_libbacktrace_include "${_libbacktrace_include}/include")
+    if (EXISTS "${_libbacktrace_include}/backtrace.h")
+      set (BOOST_CXX_FLAGS "${BOOST_CXX_FLAGS} -idirafter ${_libbacktrace_include}")
+    else()
+      # Starts a process for every frame, which can take seconds per stacktrace.
+      message("  - backtrace.h not found, stacktraces will use the slow addr2line")
+      set (BOOST_STACKTRACE_LIB2 "${BOOST_STAGE_LIB_DIR}/libboost_stacktrace_addr2line.a")
+    endif()
   endif()
   if (APPLE)
     foreach(OSX_ARCHITECTURE ${CMAKE_OSX_ARCHITECTURES})
@@ -82,14 +98,15 @@ else()
   message("  - will not extract")
 endif()
 
-if(NOT EXISTS ${BOOST_STACKTRACE_LIB})
+if(NOT EXISTS "${BOOST_STACKTRACE_LIB}" OR (BOOST_STACKTRACE_LIB2 AND NOT EXISTS "${BOOST_STACKTRACE_LIB2}"))
   message("  - will build in ${BOOST_SOURCE_DIR} toolset=${BOOST_TOOLSET} cxxflags=${BOOST_CXX_FLAGS}")
   ExternalProject_Add(boost_build
           SOURCE_DIR ${BOOST_SOURCE_DIR}
           INSTALL_COMMAND ""
           CONFIGURE_COMMAND ""
           DOWNLOAD_COMMAND ""
-          BUILD_COMMAND ${BOOST_BUILD_COMMAND} cxxflags=${BOOST_CXX_FLAGS} cflags=${BOOST_CXX_FLAGS} address-model=${ARCH_BITS} toolset=${BOOST_TOOLSET} ${BOOST_ARC} variant=release link=static runtime-link=static --layout=system --with-stacktrace stage
+          # b2 remembers which backends it could not build, --reconfigure checks them again
+          BUILD_COMMAND ${BOOST_BUILD_COMMAND} --reconfigure cxxflags=${BOOST_CXX_FLAGS} cflags=${BOOST_CXX_FLAGS} address-model=${ARCH_BITS} toolset=${BOOST_TOOLSET} ${BOOST_ARC} variant=release link=static runtime-link=static --layout=system --with-stacktrace stage
           BUILD_BYPRODUCTS ${BOOST_STACKTRACE_LIB} ${BOOST_STACKTRACE_LIB2}
           LOG_BUILD 1
           BUILD_IN_SOURCE 1
