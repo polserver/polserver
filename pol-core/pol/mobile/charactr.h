@@ -505,7 +505,7 @@ private:
   // ATTRIBUTES / VITALS
 public:
   void disable_regeneration_for( unsigned int milliseconds );
-  void resetEquipableProperties();
+  virtual void resetEquipableProperties();
   void updateEquipableProperties( Items::Item* item );
 
   u16 strength() const;

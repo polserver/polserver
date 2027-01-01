@@ -254,3 +254,52 @@ exported function test_saveonexit()
   endif
   return 1;
 endfunction
+
+// The save has to write the template values also while a worn item cancels them to 0.
+exported function test_cancelled_values_are_saved()
+  if ( testrun == 1 )
+    var npc := CreateNPCFromTemplate( ":testrestart:restart_npc", 49, 50, 0,
+                                      struct{ SwingSpeedIncrease := -25,
+                                              MinAttackRangeIncrease := -26,
+                                              MaxAttackRangeIncrease := -27 }, "britannia2" );
+    if ( !npc )
+      return ret_error( $"failed to create npc {npc}" );
+    endif
+    var shirt := CreateItemAtLocation( 49, 50, 0, "restart_cancel_shirt", 1, "britannia2" );
+    if ( !shirt )
+      return ret_error( $"failed to create shirt {shirt}" );
+    endif
+    var res := EquipItem( npc, shirt );
+    if ( !res )
+      return ret_error( $"failed to equip shirt {res}" );
+    endif
+    SetGlobalProperty( "test_npc_cancelled", npc.serial );
+    SetGlobalProperty( "test_npc_cancel_shirt", shirt.serial );
+    return check_attack_values( npc, 0, 0, 0 );
+  endif
+
+  var npc := SystemFindObjectBySerial( CInt( GetGlobalProperty( "test_npc_cancelled" ) ) );
+  var shirt := SystemFindObjectBySerial( CInt( GetGlobalProperty( "test_npc_cancel_shirt" ) ) );
+  if ( !npc or !shirt )
+    return ret_error( $"npc or shirt did not survive the restart: {npc}, {shirt}" );
+  endif
+  var res := check_attack_values( npc, 0, 0, 0 );
+  if ( !res )
+    return res;
+  endif
+  res := MoveObjectToLocation( shirt, 49, 50, 0, "britannia2", MOVEOBJECT_FORCELOCATION );
+  if ( !res )
+    return ret_error( $"failed to take the shirt off {res}" );
+  endif
+  return check_attack_values( npc, -25, -26, -27 );
+endfunction
+
+function check_attack_values( npc, swing, min_range, max_range )
+  var got := { npc.swing_speed_increase, npc.min_attack_range_increase,
+               npc.max_attack_range_increase };
+  var expected := { swing, min_range, max_range };
+  if ( got != expected )
+    return ret_error( $"attack values are {got}, expected {expected}" );
+  endif
+  return 1;
+endfunction
