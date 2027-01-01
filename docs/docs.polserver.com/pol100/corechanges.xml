@@ -8,6 +8,15 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">SubStrReplace() refused a replacement that included the last character of the string.</change>
+			<change type="Changed">SubStrReplace() without a length, or with a length of 0, replaces everything from start<br/>
+to the end of the string. Pass the length to replace less.</change>
+			<change type="Changed">SubStrReplace() reads a start of 0 as 1, and returns &quot;Index out of range&quot; for a start<br/>
+just past the end.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">uo::SelectMenuItem2() crashed the server when the character had no client, such as an<br/>
 NPC. It returns the error &quot;No client attached&quot; instead.</change>
 			<change type="Changed">uo::SelectMenuItem2() returns &quot;Client is busy, or menu is empty&quot; if the player already<br/>
