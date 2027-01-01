@@ -109,6 +109,18 @@ void polsem_lock_test()
       },
       false, "PolLock with a time limit fails while another thread holds the lock" );
   UnitTest( free_for_other_thread, true, "PolLock with a time limit gets a free lock" );
+  UnitTest(
+      []()
+      {
+        Core::PolLock lock;
+        bool locked = false;
+        std::thread waiter( [&locked] { locked = Core::PolLock( 5000ms ).owns_lock(); } );
+        std::this_thread::sleep_for( 50ms );
+        lock.unlock();
+        waiter.join();
+        return locked;
+      },
+      true, "PolLock with a time limit gets a lock that is released during the wait" );
 
   UnitTest(
       [&]()

@@ -63,7 +63,7 @@ private:
 
 WorldMutex& world_mutex()
 {
-  static WorldMutex mutex;
+  static constinit WorldMutex mutex;
   return mutex;
 }
 #ifdef POLLOCK_TRACE
@@ -99,9 +99,16 @@ void WorldMutex::lock()
 bool WorldMutex::try_lock_for( std::chrono::milliseconds max_wait )
 {
   size_t tid = threadhelp::thread_pid();
-  // try_lock_for() by the owner is undefined behaviour too.
-  if ( read_locker() == tid || !mutex_.try_lock_for( max_wait ) )
+  // try_lock() by the owner is undefined behaviour too.
+  if ( read_locker() == tid )
     return false;
+  const auto deadline = std::chrono::steady_clock::now() + max_wait;
+  while ( !mutex_.try_lock() )
+  {
+    if ( std::chrono::steady_clock::now() >= deadline )
+      return false;
+    threadhelp::thread_sleep_ms( 10 );
+  }
   passert_always( read_locker() == 0 );
   set_locker( tid );
   return true;

@@ -33,8 +33,8 @@ void tasks_thread_sleep( std::chrono::milliseconds max_wait );
 /// watchdog and the crash reports, hence atomic; relaxed, it orders nothing.
 extern std::atomic<size_t> locker;
 
-/// The mutex behind PolLock. Not recursive. Checks what std::timed_mutex leaves undefined: locking
-/// it again in the thread that holds it, and unlocking it in another.
+/// The mutex behind PolLock. Not recursive. Checks what std::mutex leaves undefined: locking it
+/// again in the thread that holds it, and unlocking it in another.
 class WorldMutex
 {
 public:
@@ -43,7 +43,9 @@ public:
   void unlock();
 
 private:
-  std::timed_mutex mutex_;
+  // Not a std::timed_mutex: MSVC builds that from a mutex and a condition variable, which makes
+  // every lock slower, and only one caller needs a time limit.
+  std::mutex mutex_;
 };
 
 /// Holds the world lock while in scope.
