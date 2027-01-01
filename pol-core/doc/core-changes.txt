@@ -1,5 +1,9 @@
 -- POL100.3.0 --
 01-01-2027 AsYlum:
+    Fixed: an idle worker thread could use a full CPU core. This could happen on shards that
+           repeatedly had more than 4 aux connections, OpenConnection(), HTTPRequest() or
+           SendEmail() calls active at the same time.
+01-01-2027 AsYlum:
     Fixed: a script from LoadExportedScript() answered every call with "Executor is still running"
            after one of its functions had ended with a runtime error or was killed.
     Fixed: ExportedScript.call() could return a wrong result if another script called the same

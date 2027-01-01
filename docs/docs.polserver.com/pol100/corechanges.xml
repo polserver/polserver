@@ -8,6 +8,13 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">an idle worker thread could use a full CPU core. This could happen on shards that<br/>
+repeatedly had more than 4 aux connections, OpenConnection(), HTTPRequest() or<br/>
+SendEmail() calls active at the same time.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">a script from LoadExportedScript() answered every call with &quot;Executor is still running&quot;<br/>
 after one of its functions had ended with a runtime error or was killed.</change>
 			<change type="Fixed">ExportedScript.call() could return a wrong result if another script called the same<br/>
