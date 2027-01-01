@@ -3158,7 +3158,9 @@ BObjectImp* UOExecutorModule::mf_CoordinateDistanceEuclidean()
   {
     return new BError( "Invalid parameter type" );
   }
-  return new Double( sqrt( pow( (double)( x1 - x2 ), 2 ) + pow( (double)( y1 - y2 ), 2 ) ) );
+  const double dx = x1 - x2;
+  const double dy = y1 - y2;
+  return new Double( sqrt( dx * dx + dy * dy ) );
 }
 
 BObjectImp* UOExecutorModule::mf_GetCoordsInLine()

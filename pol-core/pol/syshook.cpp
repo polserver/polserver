@@ -268,7 +268,7 @@ void hook( ExportScript* shs, const std::string& hookname, const std::string& ex
         "SystemHook {} multiply defined\n"
         "  Already found in: {}\n"
         "  Also defined in:  {}",
-        hookname, gamestate.system_hooks.check_skill_hook->scriptname(), shs->scriptname() );
+        hookname, ( *pphook )->scriptname(), shs->scriptname() );
     return;
   }
 
