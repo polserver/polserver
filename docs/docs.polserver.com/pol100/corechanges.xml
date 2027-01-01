@@ -8,6 +8,12 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">a script blocked in Wait_For_Event() could occasionally wake up to a second after its<br/>
+event arrived. On Linux a scheduled task could run late in the same way.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">an idle worker thread could use a full CPU core. This could happen on shards that<br/>
 repeatedly had more than 4 aux connections, OpenConnection(), HTTPRequest() or<br/>
 SendEmail() calls active at the same time.</change>
