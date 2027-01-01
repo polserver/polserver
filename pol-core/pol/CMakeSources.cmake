@@ -434,6 +434,7 @@ set (pol_sources  # sorted !
   testing/testmisc.cpp
   testing/testnetwork.cpp
   testing/testpos.cpp
+  testing/testpolsem.cpp
   testing/testproplist.cpp
   testing/testrange.cpp
   testing/testresolve.cpp

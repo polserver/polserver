@@ -571,7 +571,7 @@ bool start_http_script( Clib::Socket& sck, const std::string& page, Plib::Packag
     return false;
   }
 
-  PolLock2 lck;
+  PolLock lck;
 
   ref_ptr<Bscript::EScriptProgram> program =
       find_script2( page_sd, true, Plib::systemstate.config.cache_interactive_scripts );

@@ -414,32 +414,13 @@ void test_timer()
       true, "the high resolution timer measures a span" );
 }
 
-// A failed assertion, with the abort and shutdown switches off so that it throws instead. The
-// test shard runs with both on: abort ends the process, and shutdown signals the server to exit,
-// which leaves the rest of the run waiting on a shutdown that never completes. They are restored
-// before the case returns, whatever happens.
+// A failed assertion, with the switches set so that it throws.
 void test_passert()
 {
-  struct SwitchGuard
-  {
-    SwitchGuard() : abort( Clib::passert_abort ), shutdown( Clib::passert_shutdown )
-    {
-      Clib::passert_abort = false;
-      Clib::passert_shutdown = false;
-    }
-    ~SwitchGuard()
-    {
-      Clib::passert_abort = abort;
-      Clib::passert_shutdown = shutdown;
-    }
-    bool abort;
-    bool shutdown;
-  };
-
   UnitTest(
       []()
       {
-        SwitchGuard guard;
+        PassertThrows guard;
         try
         {
           Clib::passert_failed( "1 == 2", "testclibmisc.cpp", 1 );
@@ -456,7 +437,7 @@ void test_passert()
   UnitTest(
       []()
       {
-        SwitchGuard guard;
+        PassertThrows guard;
         try
         {
           Clib::passert_failed( "1 == 2", "because", "testclibmisc.cpp", 2 );

@@ -154,6 +154,8 @@
 #include <process.h>
 
 #include "clib/mdump.h"
+#else
+#include <unistd.h>
 #endif
 
 
@@ -555,7 +557,7 @@ void tasks_thread()
 
       THREAD_CHECKPOINT( tasks, 8 );
       thread_checkin( static_cast<unsigned>( polclock_t_to_ms( sleeptime ) ) );
-      tasks_thread_sleep( static_cast<u32>( polclock_t_to_ms( sleeptime ) ) );
+      tasks_thread_sleep( std::chrono::milliseconds( polclock_t_to_ms( sleeptime ) ) );
       THREAD_CHECKPOINT( tasks, 9 );
     }
     logoff_pending_clients();
@@ -625,7 +627,7 @@ void scripts_thread()
     {
       THREAD_CHECKPOINT( scripts, 54 );
 
-      wait_for_pulse( static_cast<u32>( polclock_t_to_ms( sleeptime ) ) );
+      wait_for_pulse( std::chrono::milliseconds( polclock_t_to_ms( sleeptime ) ) );
 
       THREAD_CHECKPOINT( scripts, 55 );
     }
@@ -746,8 +748,8 @@ void threadstatus_thread()
       {
         // Half a second of retrying: a busy shard hands the lock over many times in that
         // window, a wedged one never does, and this report runs at most once a second.
-        PolLockTry lck( 500 );
-        if ( !lck.locked() )
+        PolLock lck( std::chrono::milliseconds( 500 ) );
+        if ( !lck.owns_lock() )
         {
           // The stuck case: whoever is wedged is usually the holder, and the Semaphore TID
           // above names them. Blocking here to list clients would wedge the report too.
@@ -1123,8 +1125,7 @@ int xmain_inner( bool testing )
 
   // PrintAllocationData();
 
-  Core::checkpoint( "initializing IPC structures" );
-  Core::init_ipc_vars();
+  Core::checkpoint( "initializing threading" );
   // Hand the crash report the world lock's owner. Only the server has one, so it is published
   // from here rather than reached for from clib.
   Clib::ExceptionParser::registerWorldLockOwner( &Core::locker );
