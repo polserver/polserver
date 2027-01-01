@@ -4,7 +4,7 @@
 <ESCRIPT>  
   <fileheader fname="Vitals.em">
     <filedesc>Functions for working with mobile vitals.</filedesc>
-    <datemodified>07/30/2026</datemodified>
+    <datemodified>01/01/2027</datemodified>
 <constant>//Apply*Damage constants</constant>
 <constant>const DAMAGE_USE_REPSYS  := 1;</constant>
 <constant>const DAMAGE_NO_REPSYS   := 0;</constant>
@@ -104,7 +104,7 @@ const DAMAGE_USE_DEFAULT := 2;</code></explain>
 	<parameter name="hundredths" value="Integer" />
 	<explain>Consumes an amount of vital "vital" in hundreths. for example, ConsumeVital(who, "Stamina", 100) 
 consumes one point of stamina.</explain>
-	<return>1 on consume success or 0 on failure (insufficient value for the vital)</return>
+	<return>1 on consume success, also if it uses up the vital exactly, or 0 if the vital had less than that. The vital is then set to 0.</return>
 	<error>"Invalid parameter type" including if vital was not found as a vital name</error>
 	<related>Character</related>
 	<relatedcfg>vitals.cfg</relatedcfg>

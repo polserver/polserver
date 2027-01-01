@@ -4739,7 +4739,7 @@ void VitalValue::regenrate( int rate )
 }
 bool VitalValue::consume( unsigned int hamt )
 {
-  if ( _current > hamt )
+  if ( _current >= hamt )
   {
     _current -= hamt;
     return true;

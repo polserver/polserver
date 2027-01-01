@@ -125,6 +125,38 @@ exported function depleted_consumevital( resmgn )
   return check_single_record( npc, VITAL_DEPLETED_SCRIPT );
 endfunction
 
+// consuming exactly what is left is a success, and still empties the vital and reports SCRIPT
+exported function depleted_consumevital_exact( resmgn )
+  var npc := make_npc( resmgn );
+  if ( !npc )
+    return npc;
+  endif
+
+  clear_depleted();
+  var res := ConsumeVital( npc, "TestVital", TESTVITAL_MAXIMUM );
+  if ( res != 1 )
+    return ret_error( $"ConsumeVital refused to use up the vital: {res}" );
+  endif
+  if ( GetVital( npc, "TestVital" ) != 0 )
+    return ret_error( $"vital is not empty: {GetVital( npc, "TestVital" )}" );
+  endif
+  res := check_single_record( npc, VITAL_DEPLETED_SCRIPT );
+  if ( !res )
+    return res;
+  endif
+
+  // an empty vital has enough for nothing, and for nothing more
+  res := ConsumeVital( npc, "TestVital", 0 );
+  if ( res != 1 )
+    return ret_error( $"consuming nothing from an empty vital returned {res}" );
+  endif
+  res := ConsumeVital( npc, "TestVital", 1 );
+  if ( res != 0 )
+    return ret_error( $"consuming from an empty vital returned {res}" );
+  endif
+  return 1;
+endfunction
+
 // the hook fires on the transition to zero only, not on every write of zero
 exported function depleted_no_refire( resmgn )
   var npc := make_npc( resmgn );
