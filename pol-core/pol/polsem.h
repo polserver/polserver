@@ -18,6 +18,9 @@
 
 namespace Pol::Core
 {
+// Each of the two wakeups supports a single waiting thread: a wakeup ends one wait, so a second
+// waiter would take wakeups meant for the first. scripts_thread() waits for the pulse,
+// tasks_thread() sleeps in tasks_thread_sleep().
 void send_pulse();
 void wait_for_pulse( unsigned int millis );
 

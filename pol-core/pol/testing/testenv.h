@@ -76,6 +76,22 @@ private:
   std::string _path;
 };
 
+// Makes a failed assertion throw while it is in scope. The test shard runs with the abort and
+// shutdown switches on: abort ends the process, and shutdown signals the server to exit, which
+// leaves the rest of the run waiting on a shutdown that never completes.
+class PassertThrows
+{
+public:
+  PassertThrows();
+  ~PassertThrows();
+  PassertThrows( const PassertThrows& ) = delete;
+  PassertThrows& operator=( const PassertThrows& ) = delete;
+
+private:
+  bool _abort;
+  bool _shutdown;
+};
+
 void test_splitnamevalue();
 void test_convertquotedstring();
 void test_sanitizeUnicodeWithIso();
@@ -135,6 +151,7 @@ void tokens_test();
 void symcont_test();
 void dynthreadpool_test();
 void polsem_wakeup_test();
+void polsem_lock_test();
 }  // namespace Testing
 }  // namespace Pol
 #endif

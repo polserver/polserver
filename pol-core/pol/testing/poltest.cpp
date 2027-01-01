@@ -84,6 +84,7 @@ bool run_pol_tests()
   RUNTEST( symcont_test )
   RUNTEST( dynthreadpool_test )
   RUNTEST( polsem_wakeup_test )
+  RUNTEST( polsem_lock_test )
   //  RUNTEST( dummy )
 
   UnitTest::display_test_results();
