@@ -67,10 +67,11 @@ void polsem_wakeup_test()
 // outer lock stays valid.
 void polsem_lock_test()
 {
+  using namespace std::chrono_literals;
   auto free_for_other_thread = []()
   {
     bool locked = false;
-    std::thread( [&locked] { locked = Core::PolLockTry().locked(); } ).join();
+    std::thread( [&locked] { locked = Core::PolLock( 0ms ).owns_lock(); } ).join();
     return locked;
   };
 
@@ -96,16 +97,37 @@ void polsem_lock_test()
       []()
       {
         Core::PolLock lock;
-        return Core::PolLockTry().locked();
+        return Core::PolLock( 0ms ).owns_lock();
       },
-      false, "PolLockTry fails for the thread that holds the lock" );
+      false, "PolLock with a time limit fails for the thread that holds the lock" );
   UnitTest(
       [&]()
       {
         Core::PolLock lock;
         return free_for_other_thread();
       },
-      false, "PolLockTry fails while another thread holds the lock" );
-  UnitTest( free_for_other_thread, true, "PolLockTry gets a free lock" );
+      false, "PolLock with a time limit fails while another thread holds the lock" );
+  UnitTest( free_for_other_thread, true, "PolLock with a time limit gets a free lock" );
+
+  UnitTest(
+      [&]()
+      {
+        Core::PolLock lock;
+        lock.unlock();
+        const bool free = free_for_other_thread();
+        lock.lock();
+        return free && !free_for_other_thread();
+      },
+      true, "PolLock can be unlocked and locked again" );
+  UnitTest(
+      [&]()
+      {
+        {
+          Core::PolLock lock;
+          lock.unlock();
+        }
+        return free_for_other_thread();
+      },
+      true, "an unlocked PolLock leaves the lock alone at the end of its scope" );
 }
 }  // namespace Pol::Testing

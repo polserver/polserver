@@ -743,8 +743,8 @@ void threadstatus_thread()
       {
         // Half a second of retrying: a busy shard hands the lock over many times in that
         // window, a wedged one never does, and this report runs at most once a second.
-        PolLockTry lck( 500 );
-        if ( !lck.locked() )
+        PolLock lck( std::chrono::milliseconds( 500 ) );
+        if ( !lck.owns_lock() )
         {
           // The stuck case: whoever is wedged is usually the holder, and the Semaphore TID
           // above names them. Blocking here to list clients would wedge the report too.

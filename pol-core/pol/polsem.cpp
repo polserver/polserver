@@ -9,7 +9,11 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <thread>
 
+#ifdef POLLOCK_TRACE
+#include "clib/logfacility.h"
+#endif
 #include "clib/passert.h"
 #include "clib/threadhelp.h"
 #include "clib/tracebuf.h"
@@ -77,45 +81,61 @@ Wakeup& tasks_wakeup()
 }
 }  // namespace
 
-void polsem_lock()
+#ifdef POLLOCK_TRACE
+PolLock::PolLock( std::source_location location ) : lock_( world_mutex(), std::defer_lock )
+{
+  INFO_PRINTLN( "lock {} {}", location.file_name(), location.line() );
+  lock();
+}
+#else
+PolLock::PolLock() : lock_( world_mutex(), std::defer_lock )
+{
+  lock();
+}
+#endif
+
+PolLock::PolLock( std::chrono::milliseconds max_wait ) : lock_( world_mutex(), std::defer_lock )
+{
+  // Polls, because std::mutex has no lock with a timeout.
+  const std::chrono::milliseconds interval( 10 );
+  for ( std::chrono::milliseconds waited( 0 ); !try_lock() && waited < max_wait;
+        waited += interval )
+    std::this_thread::sleep_for( interval );
+}
+
+PolLock::~PolLock()
+{
+  if ( owns_lock() )
+    unlock();
+}
+
+void PolLock::lock()
 {
   size_t tid = threadhelp::thread_pid();
   // Checked before locking: a second lock() by the owner is undefined behaviour.
   passert_always( read_locker() != tid );
-  world_mutex().lock();
+  lock_.lock();
   passert_always( read_locker() == 0 );
   set_locker( tid );
 }
 
-bool polsem_trylock()
+bool PolLock::try_lock()
 {
   size_t tid = threadhelp::thread_pid();
   // try_lock() by the owner is undefined behaviour too.
-  if ( read_locker() == tid || !world_mutex().try_lock() )
+  if ( read_locker() == tid || !lock_.try_lock() )
     return false;
   passert_always( read_locker() == 0 );
   set_locker( tid );
   return true;
 }
 
-void polsem_unlock()
+void PolLock::unlock()
 {
   size_t tid = threadhelp::thread_pid();
   passert_always( read_locker() == tid );
   set_locker( 0 );
-  world_mutex().unlock();
-}
-
-PolLockTry::PolLockTry( unsigned max_wait_ms ) : locked_( polsem_trylock() )
-{
-  // Poll rather than wait on the lock itself: the point of this class is that it has an
-  // upper bound even when the holder never lets go.
-  const unsigned interval_ms = 10;
-  for ( unsigned waited = 0; !locked_ && waited < max_wait_ms; waited += interval_ms )
-  {
-    threadhelp::thread_sleep_ms( interval_ms );
-    locked_ = polsem_trylock();
-  }
+  lock_.unlock();
 }
 
 void send_pulse()
