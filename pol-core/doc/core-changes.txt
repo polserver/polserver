@@ -1,5 +1,10 @@
 -- POL100.3.0 --
 01-01-2027 AsYlum:
+    Fixed: the server crashed at startup if two packages defined the same system hook and no package
+           defined the CheckSkill hook.
+    Added: a log message for the first CheckSkill() call on a shard without a CheckSkill hook. Every
+           check fails there.
+01-01-2027 AsYlum:
     Fixed: SubStrReplace() refused a replacement that included the last character of the string.
   Changed: SubStrReplace() without a length, or with a length of 0, replaces everything from start
            to the end of the string. Pass the length to replace less.

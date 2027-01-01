@@ -8,6 +8,14 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">the server crashed at startup if two packages defined the same system hook and no package<br/>
+defined the CheckSkill hook.</change>
+			<change type="Added">a log message for the first CheckSkill() call on a shard without a CheckSkill hook. Every<br/>
+check fails there.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">SubStrReplace() refused a replacement that included the last character of the string.</change>
 			<change type="Changed">SubStrReplace() without a length, or with a length of 0, replaces everything from start<br/>
 to the end of the string. Pass the length to replace less.</change>
