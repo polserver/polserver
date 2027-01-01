@@ -8,6 +8,14 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">on Linux Clang builds with debug info, a logged script exception could stop the shard for<br/>
+several seconds.</change>
+			<change type="Fixed">crash reports and logged script exceptions of Linux Clang builds could name the wrong<br/>
+functions in the native stack.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">uo::EnableEvents() without a range did not enable SYSEVENT_SPEECH, SYSEVENT_ENTEREDAREA<br/>
 or SYSEVENT_LEFTAREA. Leaving the range out now keeps the range the script already has,<br/>
 which starts as 1 for speech and 0 (the same tile) for the area events.</change>

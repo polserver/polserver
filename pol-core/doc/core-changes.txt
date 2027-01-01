@@ -1,5 +1,10 @@
 -- POL100.3.0 --
 01-01-2027 AsYlum:
+    Fixed: on Linux Clang builds with debug info, a logged script exception could stop the shard for
+           several seconds.
+    Fixed: crash reports and logged script exceptions of Linux Clang builds could name the wrong
+           functions in the native stack.
+01-01-2027 AsYlum:
     Fixed: uo::EnableEvents() without a range did not enable SYSEVENT_SPEECH, SYSEVENT_ENTEREDAREA
            or SYSEVENT_LEFTAREA. Leaving the range out now keeps the range the script already has,
            which starts as 1 for speech and 0 (the same tile) for the area events.
