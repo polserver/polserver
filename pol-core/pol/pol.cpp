@@ -153,6 +153,8 @@
 #include <process.h>
 
 #include "clib/mdump.h"
+#else
+#include <unistd.h>
 #endif
 
 
@@ -1118,8 +1120,7 @@ int xmain_inner( bool testing )
 
   // PrintAllocationData();
 
-  Core::checkpoint( "initializing IPC structures" );
-  Core::init_ipc_vars();
+  Core::checkpoint( "initializing threading" );
   // Hand the crash report the world lock's owner. Only the server has one, so it is published
   // from here rather than reached for from clib.
   Clib::ExceptionParser::registerWorldLockOwner( &Core::locker );

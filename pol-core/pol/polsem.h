@@ -10,14 +10,6 @@
 // define to debug PolLocks, log each lock entry
 // #define POLLOCK_TRACE
 
-// TODO: encapsulate the "locker" variable to remove those includes from here. Would a size_t work?
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include <pthread.h>
-#include <unistd.h>
-#endif
 #ifdef POLLOCK_TRACE
 #include "clib/logfacility.h"
 #endif
@@ -26,9 +18,6 @@
 
 namespace Pol::Core
 {
-void init_ipc_vars();
-void deinit_ipc_vars();
-
 void send_pulse();
 void wait_for_pulse( unsigned int millis );
 
@@ -38,11 +27,6 @@ void tasks_thread_sleep( unsigned int millis );
 /// tid of the thread holding the world lock, 0 if free. Read unlocked by the stuck-thread
 /// watchdog and the crash reports, hence atomic; relaxed, it orders nothing.
 extern std::atomic<size_t> locker;
-#ifdef _WIN32
-extern CRITICAL_SECTION cs;
-#else
-extern pthread_mutex_t polsem;
-#endif  // not _WIN32
 
 void polsem_lock();
 void polsem_unlock();

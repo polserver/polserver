@@ -50,7 +50,6 @@
 #include "pol/npctmpl.h"
 #include "pol/objecthash.h"
 #include "pol/party.h"
-#include "pol/polsem.h"
 #include "pol/realms/realm.h"
 #include "pol/regions/guardrgn.h"
 #include "pol/regions/miscrgn.h"
@@ -244,7 +243,6 @@ void GameState::deinitialize()
   INFO_PRINTLN( "Initiating POL Cleanup...." );
 
   networkManager.deinialize();
-  deinit_ipc_vars();
 
   if ( Plib::systemstate.config.log_script_cycles )
     log_all_script_cycle_counts( false );
