@@ -13,7 +13,7 @@
       <list>elipsis ... : repeat entries are allowed.</list>
       <bottom>This means the punctuation in these cases should NOT be in the actual config files used by POL, they only appear here for information purposes. Exception: curly braces { } are used to define an element in a config file. These must be present in the actual file. Numbers: write them in decimal, or in hex with a leading 0x. Do not pad a number with leading zeros: many settings read a leading 0 as octal, so 010 is 8, while others read it as decimal 10.</bottom>
     </desc>
-    <datemodified>12/23/2026</datemodified>
+    <datemodified>01/02/2027</datemodified>
 </fileheader>
 
 
@@ -29,7 +29,7 @@ Attribute (Attribute_Name)
     [Alias                      (Alias_Name)]...
     [GetIntrinsicModFunction    (script_name:exported_func_name)]
     [Delay                      (Skill Delay for skills with buttons on Skill Window)]
-    [Unhides                    (Unhides on skill use (0/1)]
+    [Unhides                    (Unhides on skill use (0/1) {default 1})]
     [Script                     (Location of script for skills with buttons on Skill Window)]
     [DefaultCap                 (cap in tenth of attribute {default ssopt:DefaultAttributeCap}]
     [DisableCoreChecks          (0/1 {default 0}]
@@ -91,8 +91,8 @@ General
     Hits            (string Life)
     Mana            (string Mana)
     Stamina         (string Stamina)
-    MaxSkillID      (integer maximum UO client skill ID)
-    [MethodScript   (string scriptname)]
+    [MaxSkillID     (integer maximum UO client skill ID {default 57})]
+    [MethodScript   (string scriptname; deprecated, use a SystemMethod entry in syshook.cfg)]
 }
 Protocol
 {
@@ -106,9 +106,9 @@ Protocol
 Listener
 {
     Port             (int port number 1024..65535)
-    KeepClients      (integer 0/1 {default 0})
-    Encryption       (string encryption type {default none})
-    AOSResistances   (integer 0/1)
+    [KeepClients     (integer 0/1 {default 0})]
+    [Encryption      (string encryption type {default none})]
+    [AOSResistances  (integer 0/1 {default 0})]
     [AllowProxy      (IPaddrr)[/(netmask)]]...
 }
 [Listener ...]
@@ -202,6 +202,7 @@ Mounts
     <explain>The Boats property can be used multiple times inside the MultiTypes element to break up long lines.</explain>
     <explain>The Tiles property can be used multiple times inside the Mounts element to break up long lines.</explain>
     <explain>ItemIDs are defined in anim.mul and tiledata.mul.</explain>
+    <explain>Every key in uoconvert.cfg is optional. StaticOptions also accepts DiscardedWaterTiles, a list of water tile graphics that are left out of the statics (default 0x1796-0x17B2). ClientOptions UseNewHSAFormat is still accepted but no longer needed.</explain>
 </cfgfile>
 
 
@@ -214,12 +215,13 @@ Mounts
     <structure>
 Skill (SkillID)
 {
-    Attribute   (Attribute_name)
+    [Attribute  (Attribute_name)]
 }
 Additional entries required up to maximum UO skill id
 </structure>
     <explain>Attribute_name defines the Attribute associated with this UO Skill. Only one attribute may be mapped to a skill id. Attribute_name must be found in attributes.cfg!</explain>
-    <explain>SkillID must be an integer between 0 and 500, though any entries past the maximum UO skill id will not be sent to the UO client.</explain>
+    <explain>SkillID must be an integer between 0 and 499, though any entries past the maximum UO skill id will not be sent to the UO client.</explain>
+    <explain>An Attribute that does not exist only logs a warning, unless the name starts with +, which makes it a startup error.</explain>
     <related>uoclient.cfg</related>
     <related>attributes.cfg</related>
 </cfgfile>
@@ -281,10 +283,11 @@ StartingLocation
 {
     City        (string CityName)
     Description (string Description)
-    MapID       (int mapid {default 0})
-    Cliloc      (int clilocid {default 1075072})
+    [MapID      (int mapid {default 0})]
+    [Cliloc     (int clilocid {default 1075072})]
     Coordinate  (int x),(int y),(int z)
-    Realm       (string realm)
+    [Coordinate...]
+    [Realm      (string realm {default britannia})]
 }
 [StartingLocation...]
 </structure>
@@ -311,15 +314,15 @@ Spell (int spellid)
     SpellID     (int spellid)
     Name        (string name)
     PowerWords  (string power words)
-    Script      (string script name)
-    Animation   (int casting animation ID)
+    [Script     (string script name {default none})]
+    [Animation  (int casting animation ID {default ACTION_CAST_SPELL1})]
     [Circle     (int Circle number)]
     [Reagent    (string item name)]...
 
-    [Mana       (int manacost)]
-    [Difficulty (int difficulty)]
-    [PointValue (int skillbonus)]
-    [Delay      (int cast delay)]
+    [Mana       (int manacost; required when Circle is not given)]
+    [Difficulty (int difficulty; required when Circle is not given)]
+    [PointValue (int skillbonus; required when Circle is not given)]
+    [Delay      (int cast delay; required when Circle is not given)]
 }
 [Spell...]
 </structure>
@@ -341,14 +344,14 @@ Spell (int spellid)
     <purpose>Defines certain "Server Specific Options" that shard admins can set. If the file 'servspecopt.local.cfg' exists, the entries will be used in that file instead (to keep changes from being destroyed if a new servspecopt.cfg is installed from, say, the official distribution)</purpose>
     <structure>
 [AllowSecureTradingInWarMode    (0/1)]
-[DefaultDecayTime               (int minutes)]
+[DefaultDecayTime               (int minutes {default 10})]
 [DefaultDoubleclickRange        (int range {default 2})]
 [DefaultAccessibleRange         (int range {default DefaultDoubleclickRange})]
-[DefaultLightLevel              (int level)]
+[DefaultLightLevel              (int level {default 10})]
 [MovementUsesStamina            (0/1)]
 [TotalStatsAtCreation           (string see below)]
-[DefaultContainerMaxItems       (int 0-150)]
-[DefaultContainerMaxWeight      (int 0-65535)]
+[DefaultContainerMaxItems       (int 0-150 {default 125})]
+[DefaultContainerMaxWeight      (int 0-65535 {default 250})]
 [DefaultExpansion               (string {default T2A})]
 [UOFeatureEnable                (int flags {default 0})]
 [MaxPathFindRange               (int distance {default 50})]
@@ -537,6 +540,7 @@ GameServer
     <explain>Example IPMatch value: 192.168.0.0/255.255.255.0 would prevent anyone with an IP address other than 192.168.0.* from seeing the gameserver.</explain>
     <explain>ProxyMatch works similar to IPMatch, except it matches against proxy address if there is one. If client is not connecting through a proxy, gameservers with this filter won't match. If client is connecting through a proxy, gameservers without this filder won't match.</explain>
     <explain>AcctMatch lines have one account name per line, and are those accounts to show the given server to on login to the 'login server'.</explain>
+    <explain>IP may also be a host name. It is resolved again each time a client logs in.</explain>
     <related>movecost.cfg</related>
     <related>pol.cfg</related>
 </cfgfile>
@@ -570,11 +574,11 @@ General
 
 HookList
 {
-    NameColor      (string exported_func_name)
-    HighLightColor (string exported_func_name)
-    OnAttack       (string exported_func_name)
-    OnDamage       (string exported_func_name)
-    OnHelp         (string exported_func_name)
+    [NameColor      (string exported_func_name)]
+    [HighLightColor (string exported_func_name)]
+    [OnAttack       (string exported_func_name)]
+    [OnDamage       (string exported_func_name)]
+    [OnHelp         (string exported_func_name)]
 }
 </structure>
   <explain>NameColoring defines the single-click name colors for mobiles with various reputation states.</explain>
@@ -606,11 +610,11 @@ HighLightColor note: The client seems to only accept the following numbers
     <structure>
 Enabled       (0/1)
 Name          (string package name)
-Requires      (string package name) [(int version)] ...
-Replaces      (string package name) ...
-Conflicts     (string package name) ...
+[Requires     (string package name) [(int version)]] ...
+[Replaces     (string package name)] ...
+[Conflicts    (string package name)] ...
 [Version      (string version number {default 0})]
-[CoreRequired (int core version without leading 0, or full version string)]
+[CoreRequired (core version, starting with a digit, e.g. 100 or 100.1.0)]
 [ProvidesSystemHomePage (0/1)]
 
 [Maintainer   (string name)]
@@ -621,7 +625,7 @@ Conflicts     (string package name) ...
     <explain>Version is normal version syntax, i.e 1.0, 2.3, 0.1.1.2, etc.</explain>
     <explain>CoreVersion is the POL version that is required for the package to function. Values should be formed like 94 or 95, not 094 or 095.</explain>
     <explain>Enabled 0 causes none of the scripts or configs in this package to be read</explain>
-    <explain>CoreRequired can take a full version string like "POL095-2003-02-01"</explain>
+    <explain>CoreRequired must start with a digit, for example 100 or 100.1.0. Old forms like "POL095-2003-02-01" stop the server with "Malformed CoreRequired package field".</explain>
     <explain>ProvidesSystemHomePage lets a SINGLE pkg to act as directory the root for the web server</explain>
 </cfgfile>
 
@@ -650,6 +654,13 @@ PackageRoot
     <requiredby>Core</requiredby>
     <purpose>This file is usually automatically generated by uoconvert. Maps the UO 'MultiID' number with the graphic number for the multi.</purpose>
     <structure>
+Multi (int multid)
+{
+    [static  (objtype) (xoffset) (yoffset) (zoffset)]
+    [dynamic (objtype) (xoffset) (yoffset) (zoffset)]
+}
+[Multi...]
+
 House (int multid)
 {
     [static  (objtype) (xoffset) (yoffset) (zoffset)]
@@ -672,6 +683,7 @@ Stairs (int multid)
 [Stairs...]
 </structure>
     <explain>Use InsideUO to get the MultiIDs. Multi Graphics start at 0x4000 and are equal to 0x4000 + MultiID.</explain>
+    <explain>uoconvert writes Multi elements; House and Stairs are read for older files. The objtype on static and dynamic lines is always read as hexadecimal, with or without 0x.</explain>
 </cfgfile>
 
 
@@ -685,7 +697,7 @@ Stairs (int multid)
 MovementCost
 {
     [(integer percent max carried)   (real multiplier for movement)]...
-    [Over                            (real multiplier for movement if over maximum)]
+    [Over                            (real multiplier for movement if over maximum {default 16.0})]
 }
 
 -or-
@@ -766,8 +778,9 @@ OnMount
 
 MobileType (string type)
 {
-    [OldAnimX (int action) [int framecount {default 5}] [int repeatcount {default 5}] [int backward {default 0}] [int repeatflag {default 0}] [int delay {default 1}]
-    [NewAnim (int anim) [int action {default 0}] [int subaction {default 0}]
+    [OldAnimX (int action) [int framecount {default 5}] [int repeatcount {default 1}] [int backward {default 0}] [int repeatflag {default 0}] [int delay {default 1}]]
+    [NewAnimX (int anim) [int action {default 0}] [int subaction {default 0}]]
+    [MountTranslation (0/1 {default 0})]
     [Graphic (int graphic)]
 }
 </structure>
@@ -777,6 +790,7 @@ MountTranslation 1/0  defines if the OnMount table can be used (only valid for h
 Graphic int  defines the mobile graphics for this type<br/>
 OldAnimX and NewAnimX (where X is between 0 and 34) defines the animation pkt for each action<br/>
 NewAnim is used for 7.0.9.0 clients</explain>
+    <explain>X in OldAnimX and NewAnimX is the action number, for example OldAnim0 and NewAnim0.</explain>
 </cfgfile>
 
 
@@ -955,10 +969,12 @@ ItemMenu
     <requiredby>Core</requiredby>
     <purpose>Configures many critical options for the POL server.</purpose>
     <structure>
-UoDataFileRoot=(path to UO MUL files {see Windows-specific notes})
-WorldDataPath=(path to POL Data files {default data/})
-RealmDataPath=(path to POL Realm files {default realm/})
-PidFilePath=(where POL will write its .pid file {default ./})
+[UoDataFileRoot=(path to UO MUL files {found automatically when missing, see Windows-specific notes})]
+[WorldDataPath=(path to POL Data files {default data/})]
+[RealmDataPath=(path to POL Realm files {default realm/})]
+[PidFilePath=(where POL will write its .pid file {default ./})]
+[LoginServerTimeout=(minutes {default 10})]
+[ShowWarningBoatMove=(0/1 {default 1})]
 [CountResourceTiles=(1/0 {default 0})]
 [WebServer=(1/0 {default 0})]
 [WebServerPort=(int port {default 8080})]
@@ -1075,8 +1091,10 @@ PackageRoot (path to package root)
 [CompileAspPages (0/1 {default 0})]           //same as -a flag
 [OnlyCompileUpdatedScripts (0/1 {default 0})] //same as -u flag
 [WatchModeByDefault (0/1 {default 0})]        //Keep ecompile running to re-compile files that have changed.
-[GenerateDependencyInfo (0/1 {default 0})]    //Generate .dep files whether or not updating
-[DisplayUpToDateScripts (0/1 {default 0})]    //Display the "xxx/script.ecl is up-to-date" message, or not.
+[GenerateDependencyInfo (0/1 {default: the value of OnlyCompileUpdatedScripts})]    //Generate .dep files whether or not updating
+[DisplayUpToDateScripts (0/1 {default 1})]    //Display the "xxx/script.ecl is up-to-date" message, or not.
+[VerbosityLevel (int {default 0})]           //How much the compiler prints.
+[ErrorOnFileCaseMissmatch (0/1 {default 0})] //Treat a wrong upper/lower case in an include name as an error.
 [DisplayFileOutcome (0/1 {default 1})]        //Display the "xxx/script.src: N errors, M warnings." line after
                                               //each script. The -q and -p flags set it to 0.
 [AutoCompileByDefault (0/1 {default 0})]      //If set, and you don't pass any script names or -r or -A,
@@ -1137,12 +1155,12 @@ PackageRoot (path to package root)
 Boat
 {
     MultiId                     (int boat multi id)
-    TillerMan                   (int item graphic) (x offset) (y offset)
-    PortGangplankExtended       (int item graphic) (x offset) (y offset)
-    PortGangplankRetracted      (int item graphic) (x offset) (y offset)
-    StarboardGangplankExtended  (int item graphic) (x offset) (y offset)
-    StarboardGangplankRetracted (int item graphic) (x offset) (y offset)
-    Hold                        (int item graphic) (x offset) (y offset)
+    [TillerMan                  (int item graphic) (x offset) (y offset)]
+    [PortGangplankExtended      (int item graphic) (x offset) (y offset)]
+    [PortGangplankRetracted     (int item graphic) (x offset) (y offset)]
+    [StarboardGangplankExtended (int item graphic) (x offset) (y offset)]
+    [StarboardGangplankRetracted (int item graphic) (x offset) (y offset)]
+    [Hold                       (int item graphic) (x offset) (y offset)]
     [Rope                       (int item graphic) (x offset) (y offset)]
     [Wheel                      (int item graphic) (x offset) (y offset)]
     [Hull                       (int item graphic) (x offset) (y offset)]
@@ -1156,6 +1174,7 @@ Boat
 </structure>
     <explain>MultiId usually equals grapphic-0x4000.</explain>
     <explain>All the x,y tile distance offsets are from the ship's mast. As normal on the map, positive X is east, positive Y is south. It doesn't matter what 'facing' of the boat this is for, parts of the boat that are east of the mast are defined with positive X values, parts south of the mast are defined with positive Y values, and vice versa.</explain>
+    <explain>Every component line is optional and may repeat. A fourth number on a component line is a z offset. For the Extended gangplanks only the graphic is used; their position comes from the Retracted line. Each Retracted gangplank line needs its Extended line, or boats.cfg fails to load.</explain>
 </cfgfile>
 
 
@@ -1180,7 +1199,7 @@ Region (region name)
     [NoCast           (0/1 {default 0})]
     [NoCombat         (0/1 {default 0})]
     [LightLevel       (int light level {default 0}]
-    [WeatherType      (int type {default 0})]
+    [WeatherType      (int type {default 255, no weather})]
     [WeatherSeverity  (int severity {default 0})]
     [WeatherAux       (int {default 0})]
     [LightOverride    (int light level override {default -1})]
@@ -1189,7 +1208,7 @@ Region (region name)
 </structure>
     <explain>Important: regions only override regions found earlier in the file. So the first region should cover the entire map, and further regions override portions of the world.</explain>
     <explain>Note that if "EnterText" and "LeaveText" of the region you are leaving and the region you are entering are the same, no text will be sent.</explain>
-    <explain>'Guarded', 'EnterText', and 'LeaveText' are for 'justice' regions, and may be split into /regions/justice.cfg. guard.cfg will be the prefered location for these properties</explain>
+    <explain>'Guarded', 'EnterText', and 'LeaveText' are for 'justice' regions, and may be split into /regions/justice.cfg. justice.cfg will be the prefered location for these properties</explain>
     <explain>'Midi' are for 'music' regions, and may be split into /regions/music.cfg, the prefered location for these regions.</explain>
     <explain>'NoCast' are for 'nocast' regions and may be split into /regions/nocast.cfg, the prefered location for these regions.</explain>
     <explain>'NoCombat' regions will not allow the Clicking of a mobile to select as a new opponent if they are in this region. It will also reset opponent data for mob if one enters this region. This is a PvP specific addon. It does NOT check for npcs, this will have to be done via packethooks. When Entering a NoCombat region, while already in combat, if YOU are the attacker, it will reset your fight. If you are the one being attacked, it will reset the fight with the first "opponent" you have listed.</explain>
@@ -1197,6 +1216,7 @@ Region (region name)
     <explain>'WeatherType', 'WeatherSeverity', 'WeatherAux', and 'LightOverride' are for 'weather' regions and may be split into /regions/weather.cfg, the prefered location for these regions.</explain>
     <explain>'ItemsDecay' can deactivate the decay of toplevel items in that area</explain>
     <explain>IMPORTANT: Regions are limited to POL's internal 4x4 tile zones and will internally expand to fill all of these zones the Range is contained in.</explain>
+    <explain>Each region kind is read from one file only: when justice.cfg, nocast.cfg, light.cfg, weather.cfg or music.cfg exists, regions.cfg is not read for that kind. The element type may be Region or the kind's own type (JusticeRegion, NoCastRegion, LightRegion, WeatherRegion, MusicRegion). Range and Midi lines may repeat.</explain>
 </cfgfile>
 
 
@@ -1212,6 +1232,8 @@ Region (region name)
     Range        (x-west) (y-north) (x-east) (y-south)
     [Realm       (string realmname {default "britannia"})]
     [Guarded     (0/1 {default 0})]
+    [NoCombat    (0/1 {default 0})]
+    [ItemsDecay  (0/1 {default 1})]
     [EnterText   (string message)]
     [LeaveText   (string message)]
     [EnterScript (string script)]
@@ -1399,7 +1421,7 @@ NpcTemplate (string unique templatename)
     [EnergyResist]         (int/die-string)]
     [PoisonResist]         (int/die-string)]
     [PhysicalResist]       (int/die-string)]
-    Alignment              ('good' 'neutral' or 'evil)
+    [Alignment             ('good' 'neutral' or 'evil' {default neutral})]
 
     [(VitalName)           (die-string value)]
     [VitalName...]
@@ -1407,18 +1429,21 @@ NpcTemplate (string unique templatename)
     [(AttributeName)       (die-string value)]
     [AttributeName...]
 
+    [DamagedSound          (int sound played when the NPC is hit, with combat.cfg CoreHitSounds {default 0})]
+
     // Intrinsic weapon creation
     [AttackSpeed            (int intrinsic weapon speed, weapon will be only created if this or AttackDelay is defined)]
     [AttackDelay           (int intrinsic weapon delay in ms, weapon will be only created if this or AttackSpeed is defined)]
     AttackDamage           (die-string damage for intrinsic weapon)
     AttackAttribute        (string attribute name used for intrinsic weapon)
+    [AttackSkillId         (older name of AttackAttribute, used instead of it when present)]
     [AttackHitSound        (int sound ID for intrinsic weapon {default 0})]
     [AttackMissSound       (int sound ID for intrinsic weapon {default 0})]
     [AttackHitScript       (string script for intrinsic weapon hit)]
-    [AttackMinRange        (int intrinsic weapon minimum range {default 0})]
-    [AttackMaxRange        (int intrinsic weapon maximum range {default 0})]
+    [AttackMinRange        (int intrinsic weapon minimum range {default 0, or 2 with a projectile})]
+    [AttackMaxRange        (int intrinsic weapon maximum range {default 1, or 20 with a projectile})]
     [AttackAnimation       (int animation ID {default 0 (wrestling)})]
-    [AttackProjectile      (0/1 if defined, sets the intrinsic weapon as a projectile weapon]
+    [AttackProjectile      (if present, with any value, the intrinsic weapon is a projectile weapon and the three keys below are required)]
     [AttackProjectileAnim  (int tile number of animation)]
     [AttackProjectileType  (int objtype of projectile)]
     [AttackProjectileSound (int soundID for projectile shoot)]
@@ -1426,7 +1451,8 @@ NpcTemplate (string unique templatename)
     [AttackCprop           (...)]
 
     // Intrinsic shield creation
-    Shield                 (int intrinsic shield armor, no shield will be created if missing)
+    [Shield                (int intrinsic shield armor, no shield will be created if missing)]
+    [ShieldMaxHp           (int maximum hitpoints for the intrinsic shield {default 1})]
     [ShieldOnHitScript     (string script for intrinsic shield hit)]
     [ShieldCProp           (string name, string value, will set a CProp on the intrinsicn shield)]
     [ShieldCprop           (...)]
@@ -1437,7 +1463,6 @@ NpcTemplate (string unique templatename)
     [PoisonDamage]          (int/(die-string value))]
     [PhysicalDamage]        (int/(die-string value))]
 
-    [MaxHp                 (int maximum hitpoints for intrinsic weapon {default 1}]
 
     [MoveMode              (movemode string {default 'L'})]
     [Privs                 (string privilege) [(more privs)]...]
@@ -1471,24 +1496,24 @@ NpcTemplate (string unique templatename)
     [MaxAttackRangeIncrease (int/(die-string value))]
     [DamageIncrease         (int/(die-string value))]
 
-    [LowerReagentCostMod        (int/(die-string value))]
-    [SpellDamageIncreaseMod     (int/(die-string value))]
-    [FasterCastingMod           (int/(die-string value))]
-    [FasterCastRecoveryMod      (int/(die-string value))]
-    [DefenceIncreaseMod         (int/(die-string value))]
-    [DefenceIncreaseCapMod      (int/(die-string value))]
-    [LowerManaCostMod           (int/(die-string value))]
-    [HitChanceMod               (int/(die-string value))]
-    [FireResistCapMod           (int/(die-string value))]
-    [ColdResistCapMod           (int/(die-string value))]
-    [EnergyResistCapMod         (int/(die-string value))]
-    [PhysicalResistCapMod       (int/(die-string value))]
-    [PoisonResistCapMod         (int/(die-string value))]
-    [LuckMod                    (int/(die-string value))]
-    [SwingSpeedIncreaseMod      (int/(die-string value))]
-    [MinAttackRangeIncreaseMod  (int/(die-string value))]
-    [MaxAttackRangeIncreaseMod  (int/(die-string value))]
-    [DamageIncreaseMod          (int/(die-string value))]
+    [LowerReagentCostMod        (int, no die-string)]
+    [SpellDamageIncreaseMod     (int, no die-string)]
+    [FasterCastingMod           (int, no die-string)]
+    [FasterCastRecoveryMod      (int, no die-string)]
+    [DefenceIncreaseMod         (int, no die-string)]
+    [DefenceIncreaseCapMod      (int, no die-string)]
+    [LowerManaCostMod           (int, no die-string)]
+    [HitChanceMod               (int, no die-string)]
+    [FireResistCapMod           (int, no die-string)]
+    [ColdResistCapMod           (int, no die-string)]
+    [EnergyResistCapMod         (int, no die-string)]
+    [PhysicalResistCapMod       (int, no die-string)]
+    [PoisonResistCapMod         (int, no die-string)]
+    [LuckMod                    (int, no die-string)]
+    [SwingSpeedIncreaseMod      (int, no die-string)]
+    [MinAttackRangeIncreaseMod  (int, no die-string)]
+    [MaxAttackRangeIncreaseMod  (int, no die-string)]
+    [DamageIncreaseMod          (int, no die-string)]
 
     [CProp                  (string name, string value, will set a CProp on the npc at creation)]
     [Cprop                  (...)]
@@ -1516,7 +1541,7 @@ NpcTemplate (string unique templatename)
     <requiredtostart>Yes</requiredtostart>
     <requiredby>Core</requiredby>
     <requiredby>CreateItem functions</requiredby>
-    <purpose>Defines Item descriptions, to be assigned to individual items on creation. Note each UObject class expects different properties to be present, so each will be listed below. An actual itemdesc.cfg file would not look exactly like this. Class Name must be one of: ITEM CONTAINER SPELLBOOK DOOR HOUSE BOAT MAP WEAPON ARMOR.</purpose>
+    <purpose>Defines Item descriptions, to be assigned to individual items on creation. Note each UObject class expects different properties to be present, so each will be listed below. An actual itemdesc.cfg file would not look exactly like this. Class Name must be one of: ITEM CONTAINER SPELLBOOK SPELLSCROLL DOOR HOUSE BOAT MAP WEAPON ARMOR.</purpose>
     <structure>
 (Class Name)  (integer unique 'objtype')
 {
@@ -1530,9 +1555,10 @@ Item (objtype)
     [Name...]
     Graphic                 (int tile number)
     [Color                  (int color {default 0})]
-    [Facing                 (int facing {default 0})]
+    [Facing                 (int facing {default 127})]
     [Desc                   (string description {default empty})]
     [Tooltip                (string tooltip {default empty})]
+    [Quality                (double quality {default 1.0})]
     [WalkOnScript           (string scriptname)]
     [Script                 (string scriptname)]
     [SnoopScript            (string scriptname)]
@@ -1559,7 +1585,7 @@ Item (objtype)
     [Cursed                 (0/1 {default 0})]
     [Invisible              (0/1 {default 0})]
     [DecaysOnMultis         (0/1 {default 0})]
-    [BlocksCastingIfInHand  (0/1 {default 0})]
+    [BlocksCastingIfInHand  (0/1 {default 1})]
     [StrRequired            (int strength {default 0})]
     [MaxHP                  (int max {default 0})]
     [Attackable             (0/1 {default 0})]
@@ -1606,6 +1632,7 @@ Item (objtype)
     [DefenceIncreaseCapMod      (int/(die-string value))]
     [LowerManaCostMod           (int/(die-string value))]
     [HitChanceMod               (int/(die-string value))]
+    [hitchance_mod              (older name of HitChanceMod, HitChanceMod wins if both are set)]
     [FireResistCapMod           (int/(die-string value))]
     [ColdResistCapMod           (int/(die-string value))]
     [EnergyResistCapMod         (int/(die-string value))]
@@ -1653,10 +1680,16 @@ Spellbook (objtype)
     SpellType  (string {"Magic", "Paladin", "Necro", "Bushido", "Ninjitsu" or "SpellWeaving"})
 }
 
+SpellScroll (objtype)
+{
+    {everything Item can have, plus: }
+    SpellType  (string, as for Spellbook)
+}
+
 Door (objtype)
 {
     {everything Item can have, plus: }
-    OpenGraphic    (int tile number, graphic when door is opened)
+    [OpenGraphic   (int tile number, graphic when door is opened {default 0})]
     XMod            (int x modification when door toggled)
     YMod            (int y modification when door toggled)
 }
@@ -1689,17 +1722,18 @@ Weapon (objtype)
     [Delay           (int weapon delay in ms {default 0})]
     Damage           (die-string value)
     Attribute        (string attribute name for skill this weapon requires)
+    [SkillID         (older name of Attribute, read only without Attribute. Logs a warning)]
     [Anim            (int animation ID number for attack {default 0x9})]
-    [MountedAnim     (int animationID on mount {defaults to value in animxlate.cfg})]
+    [MountedAnim     (int animationID on mount {defaults to the weapon's Anim})]
     [HitSound        (int soundID)]
     [MissSound       (int soundID)]
     [HitScript       (string script name)]
     MaxHP            (int max)
 
     [Projectile      (0/1 {default 0})]
-    [ProjectileType  (int objtype of projectile)]
-    [ProjectileAnim  (int tile number of animation)]
-    [ProjectileSound (int soundID for projectile shoot)]
+    [ProjectileType  (int objtype of projectile, required with Projectile 1)]
+    [ProjectileAnim  (int tile number of animation, required with Projectile 1)]
+    [ProjectileSound (int soundID for projectile shoot, required with Projectile 1)]
 
     [TwoHanded       (0/1 {default 0})]
     [MinRange        (int minimum range to attack {default 2 if projectile weapon, 0 else})]
@@ -1709,7 +1743,7 @@ Weapon (objtype)
 Armor (objtype)
 {
     {everything Item can have, plus: }
-    AR               (int armor rating)
+    [AR              (int armor rating {default 0})]
     MaxHP            (int max)
     [OnHitScript     (string script name)]
     [Coverage        (string armor zone name {defaults to layer number zone})]
@@ -1733,6 +1767,7 @@ Armor (objtype)
     <explain>Cursed: Note that cursed gold coins (objtype 0x0EED) are still usable for commerce transactions with vendors in the core. 'Unspendable' cursed gold coins should be defined in a separate itemdesc entry with a different objtype using the same graphic as gold coins (0x0EED) with Cursed set to 1.</explain>
     <explain>Weapon: If Delay != 0 Core will use it to calculate Weapon speed. Speed Entry is optional ONLY if Delay is populated.</explain>
     <explain>AlternateMultiID: Specifies additional MultiIDs that can be used to switch a boat's graphic via boat method set_alternate_multiid().</explain>
+    <explain>ObjtypeName is accepted as another name for the Name key.</explain>
     <related>spells.cfg</related>
     <related>stacking.cfg</related>
 </cfgfile>
@@ -1811,7 +1846,7 @@ Packet (packet ID byte)
 {
   Length            (fixed integer length or 'variable' without quotes)
   [Version          (1,2 {default 1})]
-  [ClientVersion    (ClientVersion string {default 1.25.25.0})]
+  [Client           (client version string {default 1.25.25.0})]
   [ReceiveFunction  (string scriptname:functionname)]
   [SendFunction     (string scriptname:functionname)]
   [SubCommandOffset (int)]
@@ -1823,7 +1858,6 @@ SubPacket (main packet ID byte)
 {
   SubCommandID     (int sub-command id)
   [Version          (1,2 {default 1})]
-  [ClientVersion    (ClientVersion string {default 1.25.25.0})]
   [ReceiveFunction (string scriptname:functionname)]
   [SendFunction    (string scriptname:functionname)]
 }
@@ -1833,14 +1867,15 @@ SubPacket (main packet ID byte)
   <explain><i>Version:</i> is used to define multiple packethooks of the same packet type. This is due
 to major packet changes by EA. It allows you to hook packets that have a different
 packet structure based on the client version. Default is 1. Max right now is 2.</explain>
-  <explain><i>Client string:</i> is used to determine the minimum required client version for a
+  <explain><i>Client:</i> is used to determine the minimum required client version for a
 packethook to work with. Note, all pre-login packets before 6.0.5.0 do not know
 the client's version number in the core.</explain>
-  <explain><i>Length:</i> MUST be exactly correct for fixed-length packets and in bytes (i.e. message 0x20 is 19 bytes), or the string 'variable' for variable-length packets (i.e. 0xAE unicode speech).</explain>
+  <explain><i>Length:</i> MUST be exactly correct for fixed-length packets and in bytes (i.e. message 0x20 is 19 bytes), or the string 'variable' (lowercase) for variable-length packets (i.e. 0xAE unicode speech).</explain>
   <explain><i>ReceiveFunction:</i> is the function to intercept a packet coming from a client. SendFunction is to intercept an outgoing packet created by the core (i.e. player status update). Normally a Packet element will only define one of these two, unless the packet is bi-directional AND the core currently sends the packet.</explain>
-  <explain><i>SubCommandOffset:</i> is the 0-based offset into the packet that contains the sub-command ID number, if applicable for this packet. SubCommandLength is the number of bytes to extract to determine the sub command (ex. 2 for 0xBF, 1 for 0x12).</explain>
-  <explain><i>SubCommandID:</i> is the 2-byte ID to be found at the parent packet's SubCommandOffset. You need not define Receive and Send functions for the parent packet if you define subpacket entries. If a subcommand is received or being sent that is not hooked, the default behavior will occur. As normal, the parent packet entry must only be defined once.</explain>
+  <explain><i>SubCommandOffset:</i> is the 0-based offset into the packet that contains the sub-command ID number, if applicable for this packet. SubCommandLength is the number of bytes to extract to determine the sub command (ex. 2 for 0xBF, 1 for 0x12). A packet with SubPacket entries must define both SubCommandOffset and SubCommandLength, or loading the SubPacket fails.</explain>
+  <explain><i>SubCommandID:</i> is the ID to be found at the parent packet's SubCommandOffset. A SubPacket attaches to the parent entry with the same Version, so give it the parent's Version. Which version a client gets is decided by the parent's Client. You need not define Receive and Send functions for the parent packet if you define subpacket entries. If a subcommand is received or being sent that is not hooked, the default behavior will occur. As normal, the parent packet entry must only be defined once.</explain>
   <explain><i>Hint:</i> Please do not try to hook Sub-Sub-Commands (like the 0xBF 0x06 Party System subsubcommands), instead use a case statement in the subcommand hook.</explain>
+  <explain><i>ReceiveFunction and SendFunction:</i> name an exported function with exactly two parameters, as scriptname:functionname or :pkgname:scriptname:functionname. The script's program must return a true value, or the script is not loaded and the entry fails with "Export Script ... not found".</explain>
   <explain><i>Hint:</i> You can find examples in packethooks.txt</explain>
 </cfgfile>
 
@@ -1917,7 +1952,7 @@ HookList
     OnLootPermChange (string exported_func_name)
 }
 </structure>
-  <explain>HookList section is only needed if you wish to define party hooks.</explain>
+  <explain>HookList section is only needed if you wish to define party hooks. Each hook entry is optional.</explain>
 </cfgfile>
 
 
@@ -1939,7 +1974,8 @@ HookList
 [Rudder                         (int objtype {default 0x1F018})]
 [Sails                          (int objtype {default 0x1F019})]
 [Storage                        (int objtype {default 0x1F01A})]
-[Waponslot                      (int objtype {default 0x1F01B})]
+[Weaponslot                     (int objtype {default 0x1F01B})]
+[Boatmount                      (int objtype {default 0x1F01C})]
 
 [Wrestling                      (int objtype {default 0x1F020})]
 [Mount                          (int objtype {default 0x1F021})]
