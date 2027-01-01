@@ -6,8 +6,8 @@ program exportederror()
   return 1;
 endprogram
 
-// Ends the call the way a runtime error does, in the middle of a function. An exception would be
-// logged with a native stack, and resolving that takes over 10 seconds in some Linux builds.
+// Ends the call the way a runtime error does, in the middle of a function. Unlike an exception, it
+// does not log a stack trace for every call.
 function kill_self()
   GetProcess().kill();
 endfunction
