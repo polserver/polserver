@@ -226,7 +226,10 @@ exported function update_range_change( resmngr )
   if ( i == 0 )
     return ret_error( "item was never visible" );
   endif
-  disable_auto_delete( clientcon, 0 );
+  var res := disable_auto_delete( clientcon, 0 );
+  if ( !res )
+    return res;
+  endif
   char.client.visual_range := 0; // back to default
   i := 10;
   while ( --i > 0 )
@@ -239,7 +242,10 @@ exported function update_range_change( resmngr )
       break;
     endif
   endwhile
-  enable_auto_delete( clientcon, 0 );
+  res := enable_auto_delete( clientcon, 0 );
+  if ( !res )
+    return res;
+  endif
   if ( i == 0 )
     return ret_error( "item got never deleted" );
   endif
