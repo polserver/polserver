@@ -2643,10 +2643,10 @@ class Client:
     if expect and pkt.cmd not in [x.cmd for x in expect]:
       err = "Expecting "
       if len(expect) == 1:
-        err += "0x%0.2X packet" % expect.cmd
+        err += "0x%0.2X packet" % expect[0].cmd
       else:
         err += "one of %s packets" % '/'.join(["0x%0.2X"%x.cmd for x in expect])
-      err += ", got 0x%0.2X intead" % pkt.cmd
+      err += ", got 0x%0.2X instead" % pkt.cmd
       raise UnexpectedPacketError(err)
 
     return pkt

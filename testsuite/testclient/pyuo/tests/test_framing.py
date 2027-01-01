@@ -12,9 +12,13 @@ rather than against recorded output: the one in net.py walks a whole byte per
 lookup and memoizes the result, which is a different algorithm reaching the same
 answer, and only comparing the two says so.
 
+Also pins the error receive() raises for a packet the login did not expect. A
+login that goes well never gets there.
+
 Run: python tests/test_framing.py
 '''
 
+import asyncio
 import os
 import random
 import sys
@@ -22,6 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pyuo import packets
+from pyuo.client import Client, UnexpectedPacketError
 from pyuo.net import Network
 
 
@@ -316,6 +321,29 @@ def testRecvNowaitDecodes():
   pkt = net.recvNowait()
   check(isinstance(pkt, packets.PingPacket), "recvNowait decompresses too")
   checkEq(pkt.seq, 0x42, "recvNowait keeps the sequence through compression")
+
+
+def testReceiveUnexpected():
+  '''receive() names the packets it wanted, given one of them or several.'''
+  class Net:
+    async def recv(self):
+      po = packets.PingPacket()
+      po.fill(0x42)
+      return po
+
+  async def receive(expect):
+    client = Client()
+    client.net = Net()
+    try:
+      await client.receive(expect)
+    except UnexpectedPacketError as e:
+      return str(e)
+    return None
+
+  checkEq(asyncio.run(receive(packets.ServerListPacket)),
+          "Expecting 0xA8 packet, got 0x73 instead", "one expected packet")
+  checkEq(asyncio.run(receive((packets.ServerListPacket, packets.LoginDeniedPacket))),
+          "Expecting one of 0xA8/0x82 packets, got 0x73 instead", "two expected packets")
 
 
 # ----------------------------------------------------------------

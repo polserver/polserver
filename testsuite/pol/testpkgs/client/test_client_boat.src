@@ -371,7 +371,10 @@ exported function boat_update_range( resmgn )
       break;
     endif
   endwhile
-  disable_auto_delete( clientcon, 0 );
+  var res := disable_auto_delete( clientcon, 0 );
+  if ( !res )
+    return res;
+  endif
 
   // move boat again out of range
   i := 20;
@@ -395,8 +398,8 @@ exported function boat_update_range( resmgn )
       break;
     endif
   endwhile
-  enable_auto_delete( clientcon, 0 );
-  return 1;
+  res := enable_auto_delete( clientcon, 0 );
+  return res ? 1 : res;
 endfunction
 
 exported function boat_nondefault_control_script( resources )

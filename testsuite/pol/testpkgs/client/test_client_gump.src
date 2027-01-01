@@ -44,6 +44,27 @@ exported function show_gump_simple()
   return 1;
 endfunction
 
+// The packet has no uncompressed length for the texts if there are none.
+exported function show_gump_no_texts()
+  Clear_Event_Queue();
+  var cmds := { "hello", "world" };
+  var res := SendDialogGump( char, cmds, {} );
+  var ev := waitForClient( 0, { EVT_GUMP } );
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.commands != cmds )
+    return ret_error( $"wrong gump cmdstring: {ev}" );
+  endif
+  if ( ev.texts != {} )
+    return ret_error( $"the gump came with texts: {ev}" );
+  endif
+  if ( res != 0 )
+    return ret_error( $"wrong response: {res}" );
+  endif
+  return 1;
+endfunction
+
 exported function show_gump_simple_button()
   Clear_Event_Queue();
   var cmds := { "button blubb" }; // client just checks for button

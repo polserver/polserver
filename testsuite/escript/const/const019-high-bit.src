@@ -1,0 +1,5 @@
+// A hex constant with the high bit set is a negative 32-bit integer.
+const X := 0x90000000;
+
+print( X );
+print( Hex( X ) );
