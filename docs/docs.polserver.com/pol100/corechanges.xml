@@ -8,6 +8,14 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">a script from LoadExportedScript() answered every call with &quot;Executor is still running&quot;<br/>
+after one of its functions had ended with a runtime error or was killed.</change>
+			<change type="Fixed">ExportedScript.call() could return a wrong result if another script called the same<br/>
+ExportedScript at the same moment. The other call is refused then.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">on Linux Clang builds with debug info, a logged script exception could stop the shard for<br/>
 several seconds.</change>
 			<change type="Fixed">crash reports and logged script exceptions of Linux Clang builds could name the wrong<br/>
