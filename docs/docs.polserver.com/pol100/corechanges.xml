@@ -8,6 +8,20 @@
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">uo::EnableEvents() without a range did not enable SYSEVENT_SPEECH, SYSEVENT_ENTEREDAREA<br/>
+or SYSEVENT_LEFTAREA. Leaving the range out now keeps the range the script already has,<br/>
+which starts as 1 for speech and 0 (the same tile) for the area events.</change>
+			<change type="Fixed">uo::SendQuestArrow() without an arrowid failed with &quot;ArrowID out of range&quot;. It now uses<br/>
+the pid of the calling script, and a later call without an arrowid from the same script<br/>
+moves or cancels that arrow.</change>
+			<change type="Fixed">the error of datafile::OpenDataFile() had no &quot;: &quot; between &quot;An exception occurred&quot; and the<br/>
+reason.</change>
+			<change type="Fixed">the uoclient.cfg MethodScript warning pointed to a syshook.cfg SystemMethod &quot;Mobile&quot;<br/>
+entry, which does not exist. It names Character and NPC now.</change>
+		</entry>
+		<entry>
+			<date>01-01-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">vitals::ConsumeVital() returned 0 if it used up the vital exactly. It returns 1 now.</change>
 			<change type="Fixed">a step that cost exactly the remaining stamina was refused, and the stamina was lost.</change>
 		</entry>
