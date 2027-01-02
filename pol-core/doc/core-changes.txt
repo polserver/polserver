@@ -1,5 +1,14 @@
 -- POL100.3.0 --
 01-02-2027 AsYlum:
+    Fixed: `SendSysMessageCL()`, `PrintTextAboveCL()` and `PrintTextAbovePrivateCL()` with more than
+           100 characters of arguments shut the server down.
+    Fixed: NPC `Say()` with a text of exactly 201 characters shut the server down.
+    Fixed: a malformed speech packet could make the server read past the packet and hand made-up
+           tokens to the SpeechMul hook, or crash.
+    Fixed: a cut-off book, text entry or buy packet could repeat data of the client's previous
+           packet.
+    Fixed: an account whose name or password is 30 characters long could not log in.
+01-02-2027 AsYlum:
     Fixed: Unpack() returned a wrong real and lost the error when an error followed a real, such as
            in { 7.6, error{ errortext := "oh no" } }
 01-01-2027 AsYlum:

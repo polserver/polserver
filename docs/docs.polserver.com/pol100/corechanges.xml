@@ -8,6 +8,18 @@
 		<entry>
 			<date>01-02-2027</date>
 			<author>AsYlum:</author>
+			<change type="Fixed">`SendSysMessageCL()`, `PrintTextAboveCL()` and `PrintTextAbovePrivateCL()` with more than<br/>
+100 characters of arguments shut the server down.</change>
+			<change type="Fixed">NPC `Say()` with a text of exactly 201 characters shut the server down.</change>
+			<change type="Fixed">a malformed speech packet could make the server read past the packet and hand made-up<br/>
+tokens to the SpeechMul hook, or crash.</change>
+			<change type="Fixed">a cut-off book, text entry or buy packet could repeat data of the client's previous<br/>
+packet.</change>
+			<change type="Fixed">an account whose name or password is 30 characters long could not log in.</change>
+		</entry>
+		<entry>
+			<date>01-02-2027</date>
+			<author>AsYlum:</author>
 			<change type="Fixed">Unpack() returned a wrong real and lost the error when an error followed a real, such as<br/>
 in { 7.6, error{ errortext := &quot;oh no&quot; } }</change>
 		</entry>
