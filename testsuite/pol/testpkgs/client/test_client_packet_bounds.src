@@ -1,0 +1,369 @@
+use os;
+use uo;
+use polsys;
+
+include "speech";
+include "clientpkt";
+
+// Packets whose fields say more than the packet carries: a count past its end, a length shorter
+// than the fixed part, and a fixed-width string with no terminator. The core may only use what
+// arrived. Its receive buffer keeps the bytes of earlier packets behind a short one, so several
+// cases send a well-formed packet first and then check that a short one does not bring it back.
+
+const REMOTE_SCRIPT := ":testnpc:ai_remote";
+const PROBE_NPC := ":testnpc:probe_npc";
+
+const BOOK := 0x400020;
+
+program packetboundstests()
+  return speech_setup();
+endprogram
+
+// Puts text into a packet one byte a character and without a terminator.
+function put_text( byref pkt, offset, text )
+  for i := 1 to text.length()
+    pkt.SetInt8( offset + i - 1, CAsc( text[i] ) );
+  endfor
+endfunction
+
+function repeated( ch, count )
+  var text := "";
+  for i := 1 to count
+    text += ch;
+  endfor
+  return text;
+endfunction
+
+// Sends the packet and returns once the core has handled it and the connection still answers.
+function send_and_sync( pkt )
+  var res := send_packet( clientcon, 0, pkt );
+  if ( !res )
+    return res;
+  endif
+  return client_sync( clientcon, 0 );
+endfunction
+
+// Sends the packet without waiting for the client's ack. What the core does with it can be reported
+// before the ack arrives, and waiting for the ack would throw that report away.
+function send_unacked( pkt )
+  clientcon.sendevent( struct{ todo := "raw_packet", arg := packet_bytes( pkt ), id := 0 } );
+endfunction
+
+function make_book( resmgr )
+  var book := resmgr.CreateItemInContainer( char.backpack, BOOK );
+  if ( !book )
+    return ret_error( $"failed to create the book: {book}" );
+  endif
+  SetObjProperty( book, "title", "The Title" );
+  SetObjProperty( book, "author", "The Author" );
+  SetObjProperty( book, "lines", { "one" } );
+  SetObjProperty( book, "writable", 1 );
+  return book;
+endfunction
+
+// Leaves a dialog that blocks its script unanswered, with dialogwaiter.src as that script.
+function hold_dialog( resmgr, dialog, kind, arrival, item := 0 )
+  Clear_Event_Queue();
+  clientcon.sendevent( struct{ todo := EVT_DIALOG_REPLY,
+                               arg := struct{ kind := dialog, skip := 1 }, id := 0 } );
+  var ev := waitForClient( 0, { EVT_DIALOG_REPLY } );
+  if ( !ev )
+    return ret_error( $"the client never acknowledged the armed {kind}" );
+  endif
+  var args := struct{ parent := GetProcess(), chr := char, kind := kind, item := item };
+  var waiter := resmgr.Start_Script( ":TestClient:dialogwaiter.ecl", args );
+  if ( !waiter )
+    return waiter;
+  endif
+  if ( !waitForClient( 0, { arrival } ) )
+    return ret_error( $"the held {kind} never reached the client" );
+  endif
+  return 1;
+endfunction
+
+// What the held dialog returned to its script, as the "answered" member of the event.
+function wait_answer( timeout := 10 )
+  var deadline := ReadMillisecondClock() + timeout * 1000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
+    if ( ev and ( ev.?answered ) )
+      return ev;
+    endif
+  endwhile
+  return ret_error( "the script holding the dialog was never resumed" );
+endfunction
+
+// A tokenized 0xAD announcing `count` speech tokens, with `tokenbytes` bytes behind the header.
+function token_speech( count, tokenbytes )
+  var pkt := CreatePacket( 0xAD, MSGLEN_VARIABLE );
+  pkt.SetInt8( 3, 0xC0 );
+  pkt.SetInt16( 4, 50 );
+  pkt.SetInt16( 6, 3 );
+  put_text( pkt, 8, "ENU" );
+  pkt.SetInt8( 11, 0 );
+  for i := 0 to tokenbytes - 1
+    pkt.SetInt8( 12 + i, 0 );
+  endfor
+  pkt.SetInt8( 12, ( count >> 4 ) & 0xFF );
+  pkt.SetInt8( 13, ( count & 0x0F ) << 4 );
+  return pkt;
+endfunction
+
+exported function bounds_speech_token_count( resmgr )
+  // The SpeechMul hook is handed the tokens before anything looks at the text, so it is what
+  // sees tokens that were never sent.
+  SetObjProperty( char, "#SpeechMulPid", GetPid() );
+  resmgr.AddCleanup( char, @( who ) { EraseObjProperty( who, "#SpeechMulPid" ); } );
+
+  // One token fills three bytes together with its count: the hook does work.
+  Clear_Event_Queue();
+  var pkt := token_speech( 1, 3 );
+  put_text( pkt, 15, "hi" );
+  pkt.SetInt8( 17, 0 );
+  send_unacked( pkt );
+  var res := wait_speechmul();
+  if ( !res )
+    return res;
+  endif
+  if ( res.count != 1 or res.text != "hi" )
+    return ret_error( $"one token with a text arrived as {res}" );
+  endif
+
+  // the largest count the field holds and one token too many
+  foreach entry in ( array{ array{ 4095, 2 }, array{ 2, 4 } } )
+    res := tokens_refused( token_speech( entry[1], entry[2] ), $"{entry[1]} in {entry[2]} bytes" );
+    if ( !res )
+      return res;
+    endif
+  endforeach
+  return 1;
+endfunction
+
+function wait_speechmul()
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
+    if ( ev and ev.type == "speechmul" )
+      return ev;
+    endif
+  endwhile
+  return ret_error( "the SpeechMul hook was never called" );
+endfunction
+
+function tokens_refused( pkt, what )
+  Clear_Event_Queue();
+  send_unacked( pkt );
+  var token := sync_send( clientcon, 0 );
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
+    if ( !ev )
+      continue;
+    elseif ( ev.type == "speechmul" )
+      return ret_error( $"{what}: the hook was handed {ev.count} tokens" );
+    elseif ( ev.type == EVT_SYNC and ev.token == token )
+      return 1;
+    endif
+  endwhile
+  return ret_error( $"{what}: the client never answered the barrier" );
+endfunction
+
+exported function bounds_speech_language( resmgr )
+  // The language is four bytes. The text follows it directly, and its first character here has
+  // no zero byte that could end the language by accident.
+  var npc := resmgr.CreateNPCFromTemplate( PROBE_NPC, char.x + 1, char.y + 1, char.z,
+                                           struct{ script := REMOTE_SCRIPT } );
+  if ( !npc )
+    return ret_error( $"Could not create the npc: {npc}" );
+  endif
+  SetObjProperty( npc, "#TestPid", GetPid() );
+  Clear_Event_Queue();
+  npc.process.sendevent( struct{ cmd := "enableevents", args := { 0x1, 10, EVMASK_ALL } } );
+  var res := wait_npc( "result" );
+  if ( !res )
+    return res;
+  endif
+
+  var pkt := CreatePacket( 0xAD, MSGLEN_VARIABLE );
+  pkt.SetInt8( 3, TEXTTYPE_NORMAL );
+  pkt.SetInt16( 4, 50 );
+  pkt.SetInt16( 6, 3 );
+  put_text( pkt, 8, "ENUX" );
+  pkt.SetInt16( 12, 0x4E2D );
+  pkt.SetInt16( 14, 0 );
+  send_unacked( pkt );
+  var heard := wait_npc( "heard" );
+  if ( !heard )
+    return heard;
+  endif
+  if ( heard.langcode != "ENUX" )
+    return ret_error( $"the npc heard the language \"{heard.langcode}\"" );
+  endif
+  return 1;
+endfunction
+
+function wait_npc( what )
+  var deadline := ReadMillisecondClock() + 10000;
+  while ( ReadMillisecondClock() < deadline )
+    var ev := Wait_For_Event( EVENT_WAIT_SECS );
+    if ( ev and ev.type == what )
+      return ev;
+    endif
+  endwhile
+  return ret_error( $"the npc never reported \"{what}\"" );
+endfunction
+
+exported function bounds_client_language()
+  // The language of a 0xBF 0x0B is three characters, whatever follows them.
+  foreach entry in ( array{ array{ "DEU", "deu" }, array{ "ENUXYZ", "enu" } } )
+    var pkt := CreatePacket( 0xBF, MSGLEN_VARIABLE );
+    pkt.SetInt16( 3, 0x0B );
+    put_text( pkt, 5, entry[1] );
+    pkt.SetInt8( 5 + entry[1].length(), 0 );
+    var res := send_and_sync( pkt );
+    if ( !res )
+      return res;
+    endif
+    if ( char.uclang != entry[2] )
+      return ret_error( $"\"{entry[1]}\" was stored as \"{char.uclang}\"" );
+    endif
+  endforeach
+  return 1;
+endfunction
+
+exported function bounds_prompt_language( resmgr )
+  // The answer to RequestInputUC(), whose language is four bytes with the text behind them.
+  var it := resmgr.CreateItemAtLocation( char.x + 1, char.y + 2, char.z, 0xE75 );
+  if ( !it )
+    return ret_error( $"could not create the item: {it}" );
+  endif
+  var res := hold_dialog( resmgr, DIALOG_PROMPT, "prompt_uc", EVT_PROMPT, it );
+  if ( !res )
+    return res;
+  endif
+
+  var pkt := CreatePacket( 0xC2, MSGLEN_VARIABLE );
+  pkt.SetInt32( 3, it.serial );
+  pkt.SetInt32( 7, it.serial );
+  pkt.SetInt32( 11, 1 );
+  put_text( pkt, 15, "ENUX" );
+  // the text of this packet is little endian
+  pkt.SetInt8( 19, CAsc( "o" ) );
+  pkt.SetInt8( 20, 0 );
+  pkt.SetInt8( 21, CAsc( "k" ) );
+  pkt.SetInt8( 22, 0 );
+  send_unacked( pkt );
+  var ev := wait_answer();
+  if ( !ev )
+    return ev;
+  endif
+  if ( ev.answered.text != "ok" or ev.answered.lang != "ENUX" )
+    return ret_error( $"the prompt was answered with {ev.answered}" );
+  endif
+  return 1;
+endfunction
+
+exported function bounds_textentry_length( resmgr )
+  // A full reply leaves its text in the receive buffer. The one after it announces the same
+  // length and ends right behind that field.
+  foreach entry in ( array{ array{ "typed", "typed" }, array{ "", 0 } } )
+    var res := hold_dialog( resmgr, DIALOG_TEXTENTRY, "textentry", EVT_TEXT_ENTRY );
+    if ( !res )
+      return res;
+    endif
+    var pkt := CreatePacket( 0xAC, MSGLEN_VARIABLE );
+    pkt.SetInt32( 3, char.serial );
+    pkt.SetInt16( 7, 0 );
+    pkt.SetInt8( 9, 1 );
+    pkt.SetInt16( 10, 6 );
+    if ( entry[1] )
+      put_text( pkt, 12, entry[1] );
+      pkt.SetInt8( 17, 0 );
+    endif
+    send_unacked( pkt );
+    var ev := wait_answer();
+    if ( !ev )
+      return ev;
+    endif
+    if ( ev.answered != entry[2] )
+      return ret_error( $"a reply of {pkt.GetSize()} bytes answered {ev.answered}" );
+    endif
+  endforeach
+  return 1;
+endfunction
+
+exported function bounds_book_page_short( resmgr )
+  // A page write that ends before its page number must not write the page of the one before it.
+  var book := make_book( resmgr );
+  if ( !book )
+    return book;
+  endif
+
+  var full := CreatePacket( 0x66, MSGLEN_VARIABLE );
+  full.SetInt32( 3, book.serial );
+  full.SetInt16( 7, 1 );
+  full.SetInt16( 9, 1 );
+  full.SetInt16( 11, 1 );
+  put_text( full, 13, "written" );
+  full.SetInt8( 20, 0 );
+  var res := send_and_sync( full );
+  if ( !res )
+    return res;
+  endif
+  var lines := GetObjProperty( book, "lines" );
+  if ( lines[1] != "written" )
+    return ret_error( $"the full page write left the book at {lines}" );
+  endif
+
+  foreach size in ( array{ 7, 12 } )
+    SetObjProperty( book, "lines", { "kept" } );
+    var pkt := CreatePacket( 0x66, MSGLEN_VARIABLE );
+    pkt.SetInt32( 3, book.serial );
+    if ( size == 12 )
+      pkt.SetInt16( 7, 1 );
+      pkt.SetInt16( 9, 1 );
+      pkt.SetInt8( 11, 0 );
+    endif
+    if ( pkt.GetSize() != size )
+      return ret_error( $"the short packet is {pkt.GetSize()} bytes, expected {size}" );
+    endif
+    res := send_and_sync( pkt );
+    if ( !res )
+      return res;
+    endif
+    lines := GetObjProperty( book, "lines" );
+    if ( lines.size() != 1 or lines[1] != "kept" )
+      return ret_error( $"a page write of {size} bytes changed the book to {lines}" );
+    endif
+  endforeach
+  return 1;
+endfunction
+
+exported function bounds_book_title( resmgr )
+  // Title and author fill their fields to the last byte.
+  var book := make_book( resmgr );
+  if ( !book )
+    return book;
+  endif
+  var title := repeated( "T", 60 );
+  var author := repeated( "A", 30 );
+
+  var pkt := CreatePacket( 0x93, 99 );
+  pkt.SetInt32( 1, book.serial );
+  pkt.SetInt8( 5, 1 );
+  pkt.SetInt8( 6, 1 );
+  pkt.SetInt16( 7, 1 );
+  put_text( pkt, 9, title );
+  put_text( pkt, 69, author );
+  var res := send_and_sync( pkt );
+  if ( !res )
+    return res;
+  endif
+  if ( GetObjProperty( book, "title" ) != title )
+    return ret_error( $"the title was stored as \"{GetObjProperty( book, "title" )}\"" );
+  endif
+  if ( GetObjProperty( book, "author" ) != author )
+    return ret_error( $"the author was stored as \"{GetObjProperty( book, "author" )}\"" );
+  endif
+  return 1;
+endfunction

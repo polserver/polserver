@@ -60,6 +60,7 @@
 #include "clib/rawtypes.h"
 #include "clib/refptr.h"
 #include "clib/stlutil.h"
+#include "clib/strutil.h"
 #include "plib/objtype.h"
 #include "plib/pkg.h"
 #include "plib/staticblock.h"
@@ -565,6 +566,8 @@ void oldBuyHandler( Client* client, PKTBI_3B* msg )
 
 void buyhandler( Client* client, PKTBI_3B* msg )
 {
+  if ( cfBEu16( msg->msglen ) < offsetof( PKTBI_3B, items ) )
+    return;
   if ( !settingsManager.ssopt.scripted_merchant_handlers )
   {
     oldBuyHandler( client, msg );
@@ -1829,7 +1832,9 @@ void handle_textentry( Client* client, PKTIN_AC* msg )
   if ( msg->retcode == PKTIN_AC::RETCODE_OKAY )
   {
     unsigned short datalen = cfBEu16( msg->datalen );
-    if ( datalen >= 1 && datalen <= 256 && msg->data[datalen - 1] == '\0' )
+    if ( datalen >= 1 && datalen <= 256 &&
+         offsetof( PKTIN_AC, data ) + datalen <= cfBEu16( msg->msglen ) &&
+         msg->data[datalen - 1] == '\0' )
     {
       // dave added isprint checking 4/13/3
       bool ok = true;
@@ -2578,6 +2583,8 @@ BObjectImp* UOExecutorModule::mf_SendOpenBook()
 
 void read_book_page_handler( Client* client, PKTBI_66* msg )
 {
+  if ( cfBEu16( msg->msglen ) < offsetof( PKTBI_66, text ) )
+    return;
   unsigned int book_serial = cfBEu32( msg->book_serial );
   u16 page = cfBEu16( msg->page );
   Item* book = find_legal_item( client->chr, book_serial );
@@ -2687,8 +2694,8 @@ void open_book_handler( Client* client, PKTBI_93* msg )
   // the title and author strings, so we were writing this garbage into save files. This caused
   // some
   //"No SERIAL property" bugs, because the parser barfed on the bad characters.
-  std::string title( msg->title, strlen( msg->title ) );
-  std::string author( msg->author, strlen( msg->author ) );
+  std::string title = Clib::fixed_width_string( msg->title );
+  std::string author = Clib::fixed_width_string( msg->author );
 
   // dave 1/20/3 cheaters insert cntrl chars into books causing severe problems
   std::transform( title.begin(), title.end(), title.begin(), strip_ctrl_chars );

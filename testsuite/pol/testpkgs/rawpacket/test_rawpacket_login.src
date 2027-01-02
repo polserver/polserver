@@ -1,0 +1,61 @@
+// An account name and password that fill their 30-byte fields to the last byte, so neither has a
+// terminator. Both logins, 0x80 and 0x91, have to read them as 30 characters. A refused login is
+// answered and closed; an accepted one is answered and stays open.
+use os;
+use uo;
+include "testutil";
+
+const RAWPEER_PORT := 5013;  // must match CONTROL_PORT in testsuite/rawpeer/rawpeer.py
+const SEED := "7f000001";
+const ACCOUNT := "rawlogin_account_of_30_letters";
+const PASSWORD := "rawlogin_password_of_30_letter";
+const LOGIN_DENIED_LEN := 2;  // 0x82 and its reason byte
+
+program test_rawpacket_login()
+  if ( ACCOUNT.length() != 30 or PASSWORD.length() != 30 )
+    return ret_error( "the account name and the password have to be 30 characters" );
+  endif
+  if ( !FindAccount( ACCOUNT ) )
+    var res := CreateAccount( ACCOUNT, PASSWORD, 1 );
+    if ( !res )
+      return ret_error( $"could not create the account: {res}" );
+    endif
+  endif
+  return 1;
+endprogram
+
+function hexstr( s )
+  var res := "";
+  for i := 1 to s.length()
+    res += $"{CAsc( s[i] ):x}";
+  endfor
+  return res;
+endfunction
+
+function expect_login( packet, what )
+  var conn := OpenConnection( "127.0.0.1", RAWPEER_PORT, "rawctl",
+                              params := struct{
+                                test_script_pid := GetPid(),
+                                command := $"SEND {SEED} {packet}" },
+                              assume_string := 1, keep_connection := 1,
+                              ignore_line_breaks := 0 );
+  if ( !conn )
+    return ret_error( $"could not reach the raw peer helper: {conn}" );
+  endif
+  var result := wait_for_event( 90 );
+  if ( !result )
+    return ret_error( "raw peer helper never reported a result" );
+  endif
+  if ( result.verdict != "OPEN" or result.read_back <= LOGIN_DENIED_LEN )
+    return ret_error( $"{what}: expected a login, got {result.verdict} with {result.read_back} bytes" );
+  endif
+  return 1;
+endfunction
+
+exported function rawlogin_full_width_0x80()
+  return expect_login( "80" + hexstr( ACCOUNT ) + hexstr( PASSWORD ) + "ff", "0x80" );
+endfunction
+
+exported function rawlogin_full_width_0x91()
+  return expect_login( "9100000000" + hexstr( ACCOUNT ) + hexstr( PASSWORD ), "0x91" );
+endfunction

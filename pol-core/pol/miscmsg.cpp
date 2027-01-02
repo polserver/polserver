@@ -35,6 +35,7 @@
 #include "clib/logfacility.h"
 #include "clib/rawtypes.h"
 #include "clib/refptr.h"
+#include "clib/strutil.h"
 #include "plib/systemstate.h"
 #include "plib/uconst.h"
 
@@ -314,7 +315,7 @@ void handle_msg_BF( Client* client, PKTBI_BF* msg )
   switch ( cfBEu16( msg->subcmd ) )
   {
   case PKTBI_BF::TYPE_CLIENT_LANGUAGE:
-    client->chr->uclang = Clib::strlowerASCII( msg->client_lang );
+    client->chr->uclang = Clib::strlowerASCII( Clib::fixed_width_string( msg->client_lang ) );
     break;
   case PKTBI_BF::TYPE_REQ_FULL_CUSTOM_HOUSE:
     if ( !client->acctSupports( Plib::ExpansionVersion::AOS ) )

@@ -179,6 +179,35 @@ void test_sanitize_unicode()
             "tab, newline and return survive" );
 }
 
+void test_fixed_width_string()
+{
+  UnitTest(
+      []()
+      {
+        const char field[4] = { 'a', 'b', '\0', 'c' };
+        return Clib::fixed_width_string( field );
+      },
+      std::string( "ab" ), "a fixed-width text ends at its terminator" );
+  UnitTest(
+      []()
+      {
+        const struct
+        {
+          char field[4];
+          char behind[4];
+        } data = { { 'a', 'b', 'c', 'd' }, { 'x', 'y', 'z', '\0' } };
+        return Clib::fixed_width_string( data.field );
+      },
+      std::string( "abcd" ), "a fixed-width text without a terminator ends with its field" );
+  UnitTest(
+      []()
+      {
+        const char field[4] = {};
+        return Clib::fixed_width_string( field );
+      },
+      std::string(), "an empty fixed-width text is empty" );
+}
+
 // normalized_dir_form and strip_one, the two path helpers the config readers lean on.
 void test_path_helpers()
 {
@@ -391,6 +420,7 @@ void clibutil_test()
   test_decodequotedstring_escapes();
   test_unicode_to_cp1252();
   test_sanitize_unicode();
+  test_fixed_width_string();
   test_path_helpers();
   test_directory_helpers();
   test_open_file();

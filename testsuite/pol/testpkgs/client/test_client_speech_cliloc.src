@@ -21,6 +21,7 @@ const CL_ABOVE := 1042767;
 const CL_ABOVE_ITEM := 1042768;
 const CL_OUT_OF_RANGE := 1042769;
 const CL_PRIVATE := 1042770;
+const CL_LONGEST := 1042771;
 
 // a latin small letter a with diaeresis and a CJK ideograph, built from their
 // code points rather than put in the source file. CChrZ takes code points, not
@@ -333,5 +334,39 @@ exported function textabovepvtcl_cross_realm( resmgn )
   elseif ( res.errortext != "Cannot print messages across realms!" )
     return ret_error( $"unexpected error across realms: {res.errortext}" );
   endif
+  return 1;
+endfunction
+
+// Arguments up to the 200 characters the functions accept arrive whole. Each one takes two bytes in
+// the packet.
+exported function cliloc_longest_arguments( unused resmgn )
+  foreach length in ( { 100, 101, 200 } )
+    var args := "";
+    for i := 1 to length
+      args += "x";
+    endfor
+
+    foreach kind in ( { "system", "above", "private" } )
+      Clear_Event_Queue();
+      var res := 0;
+      if ( kind == "system" )
+        res := SendSysMessageCL( char, CL_LONGEST, args );
+      elseif ( kind == "above" )
+        res := PrintTextAboveCL( char, CL_LONGEST, args );
+      else
+        res := PrintTextAbovePrivateCL( char, char, CL_LONGEST, args );
+      endif
+      if ( !res )
+        return ret_error( $"{kind} with {length} characters was refused: {res}" );
+      endif
+      var ev := wait_for_cliloc( 0, CL_LONGEST );
+      if ( !ev )
+        return ev;
+      endif
+      if ( ev.msg != args )
+        return ret_error( $"{kind} with {length} characters arrived as {ev.msg.length()}" );
+      endif
+    endforeach
+  endforeach
   return 1;
 endfunction

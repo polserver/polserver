@@ -13,7 +13,6 @@
 #include <stdlib.h>
 
 #include <algorithm>
-#include <cstring>
 #include <fmt/ranges.h>
 #include <iterator>
 #include <string>
@@ -26,6 +25,7 @@
 #include "clib/logfacility.h"
 #include "clib/rawtypes.h"
 #include "clib/refptr.h"
+#include "clib/strutil.h"
 #include "plib/objtype.h"
 #include "plib/systemstate.h"
 #include "plib/uconst.h"
@@ -212,11 +212,6 @@ struct CreateCharacterRequest
   std::vector<std::pair<u8, u8>> skills;  ///< skill number and its starting value
 };
 
-std::string packet_name( const char* field, size_t width )
-{
-  return std::string( field, strnlen( field, width ) );
-}
-
 /**
  * Check a request before anything is built from it, logging and disconnecting on the first fault.
  * @param noskills answers whether the request asked for a profession's skills rather than its own
@@ -366,7 +361,7 @@ void ClientCreateChar( Network::Client* client, PKTIN_00* msg )
     }
   }
 
-  CreateCharacterRequest req{ .name = packet_name( msg->Name, sizeof msg->Name ),
+  CreateCharacterRequest req{ .name = Clib::fixed_width_string( msg->Name ),
                               .strength = msg->Strength,
                               .dexterity = msg->Dexterity,
                               .intelligence = msg->Intelligence,
@@ -636,7 +631,7 @@ void ClientCreateCharKR( Network::Client* client, PKTIN_8D* msg )
     graphic = ( gender == Plib::GENDER_FEMALE ) ? UOBJ_GARGOYLE_FEMALE : UOBJ_GARGOYLE_MALE;
 
 
-  CreateCharacterRequest req{ .name = packet_name( msg->name, sizeof msg->name ),
+  CreateCharacterRequest req{ .name = Clib::fixed_width_string( msg->name ),
                               .strength = msg->strength,
                               .dexterity = msg->dexterity,
                               .intelligence = msg->intelligence,
@@ -973,7 +968,7 @@ void ClientCreateChar70160( Network::Client* client, PKTIN_F8* msg )
     }
   }
 
-  CreateCharacterRequest req{ .name = packet_name( msg->Name, sizeof msg->Name ),
+  CreateCharacterRequest req{ .name = Clib::fixed_width_string( msg->Name ),
                               .strength = msg->Strength,
                               .dexterity = msg->Dexterity,
                               .intelligence = msg->Intelligence,

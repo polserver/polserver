@@ -22,6 +22,7 @@
 #include "clib/logfacility.h"
 #include "clib/random.h"
 #include "clib/rawtypes.h"
+#include "clib/strutil.h"
 #include "plib/systemstate.h"
 
 #include "pol/globals/settings.h"
@@ -223,13 +224,14 @@ void SendUnicodeSpeech( Network::Client* client, PKTIN_AD* msgin, const std::str
 
   u16 textfont = cfBEu16( msgin->font );
 
+  const std::string lang = Clib::fixed_width_string( msgin->lang );
+
   Mobile::Character* chr = client->chr;
 
   chr->last_textcolor( textcol );
 
   if ( text[0] == '.' || text[0] == '=' )
   {
-    std::string lang( msgin->lang );
     if ( !process_command( client, text, lang ) )
     {
       std::string tmp( "Unknown command: " + text );
@@ -369,7 +371,7 @@ void SendUnicodeSpeech( Network::Client* client, PKTIN_AD* msgin, const std::str
           [&]( Mobile::Character* otherchr )
           {
             Mobile::NPC* npc = static_cast<Mobile::NPC*>( otherchr );
-            npc->on_pc_spoke( chr, text, msgin->type, msgin->lang, speechtokens.get() );
+            npc->on_pc_spoke( chr, text, msgin->type, lang, speechtokens.get() );
           } );
     }
     else
@@ -379,10 +381,10 @@ void SendUnicodeSpeech( Network::Client* client, PKTIN_AD* msgin, const std::str
           [&]( Mobile::Character* otherchr )
           {
             Mobile::NPC* npc = static_cast<Mobile::NPC*>( otherchr );
-            npc->on_ghost_pc_spoke( chr, text, msgin->type, msgin->lang, speechtokens.get() );
+            npc->on_ghost_pc_spoke( chr, text, msgin->type, lang, speechtokens.get() );
           } );
     }
-    ListenPoint::sayto_listening_points( client->chr, text, msgin->type, msgin->lang,
+    ListenPoint::sayto_listening_points( client->chr, text, msgin->type, lang.c_str(),
                                          speechtokens.get() );
   }
 }
@@ -407,6 +409,9 @@ void UnicodeSpeechHandler( Network::Client* client, PKTIN_AD* msgin )
   {
     numtokens = Get12BitNumber( (u8*)( msgin->wtext ), 0 );
     int wtextoffset = ( ( ( ( numtokens + 1 ) * 3 ) / 2 ) + ( ( numtokens + 1 ) % 2 ) );
+    // The count is the client's claim, and every token is read out of the packet.
+    if ( cfBEu16( msgin->msglen ) < offsetof( Core::PKTIN_AD, wtext ) + wtextoffset )
+      return;
     int bytemsglen = cfBEu16( msgin->msglen ) - wtextoffset - offsetof( Core::PKTIN_AD, wtext ) - 1;
     if ( bytemsglen < 0 )
       bytemsglen = 0;

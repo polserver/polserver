@@ -424,3 +424,37 @@ exported function vendor_sell_seen_in_storage( resources )
   close_stored_vendor( v );
   return res;
 endfunction
+
+exported function vendor_buy_short_answer_ignored( resources )
+  // A buy answer that ends before its status byte. The status the core would find behind it is the
+  // one of the answer before, which names another vendor and so changes nothing itself. The window
+  // has to stay open for the real answer.
+  var gold := resources.CreateItemInContainer( char.backpack, "goldcoin", 1000 );
+  if ( !gold )
+    return ret_error( $"failed to create gold: {gold}" );
+  endif
+  var v := open_vendor( resources, "shirt_plain", 1, 1 );
+  if ( !v )
+    return v;
+  endif
+
+  var other := CreatePacket( 0x3B, MSGLEN_VARIABLE );
+  other.SetInt32( 3, char.serial );
+  other.SetInt8( 7, 2 );
+  var res := send_packet( clientcon, 0, other );
+  if ( !res )
+    return res;
+  endif
+  var short_answer := CreatePacket( 0x3B, MSGLEN_VARIABLE );
+  short_answer.SetInt32( 3, v.npc.serial );
+  res := send_packet( clientcon, 0, short_answer );
+  if ( !res )
+    return res;
+  endif
+
+  res := buy( clientcon, v.npc.serial, { struct{ serial := v.ware.serial, amount := 1 } } );
+  if ( !res )
+    return res;
+  endif
+  return wait_for_container( v.ware, char.backpack, "the short answer closed the buy window" );
+endfunction

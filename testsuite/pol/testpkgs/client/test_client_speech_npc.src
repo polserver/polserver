@@ -197,6 +197,34 @@ exported function npc_sayuc_langcode( resmgn )
   return 1;
 endfunction
 
+// Say cuts its text to 200 characters.
+exported function npc_say_clips_long_text( resmgn )
+  var npc := make_npc( resmgn );
+  if ( !npc )
+    return npc;
+  endif
+  foreach length in ( { 200, 201, 202 } )
+    var text := "";
+    for i := 1 to length
+      text += "x";
+    endfor
+
+    Clear_Event_Queue();
+    var res := remote( npc, "say", { text, TEXTTYPE_ARG_DEFAULT, DOEVENT_DISABLE } );
+    if ( !res )
+      return res;
+    endif
+    var heard := wait_for_speech_like( 0, "xxxx" );
+    if ( !heard )
+      return heard;
+    endif
+    if ( heard.msg.length() != 200 )
+      return ret_error( $"{length} characters arrived as {heard.msg.length()}" );
+    endif
+  endforeach
+  return 1;
+endfunction
+
 /**
  * Helper functions
  */

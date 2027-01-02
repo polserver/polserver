@@ -1,0 +1,17 @@
+use os;
+use uo;
+
+// The SpeechMul hook is global, so it only reports for a character whose #SpeechMulPid cprop names
+// the test waiting for it.
+program speechmulhook()
+  return 1;
+endprogram
+
+exported function SpeechMulHook( who, tokens, text )
+  var pid := GetObjProperty( who, "#SpeechMulPid" );
+  if ( pid )
+    GetProcess( pid ).SendEvent( struct{ type := "speechmul", count := tokens.size(),
+                                         text := text } );
+  endif
+  return 1;
+endfunction
