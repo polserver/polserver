@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="File.em">
     <filedesc>File Access functions</filedesc>
-    <datemodified>11/10/2019</datemodified>
+    <datemodified>01/02/2027</datemodified>
     <constant>// LogToFile constants</constant>
     <constant>const LOG_DATETIME := 1; // log Core-Style DateTimeStr in front of log entry</constant>
     <constant>//BinaryFile constants</constant>
@@ -32,10 +32,10 @@
     <prototype>FileExists( filename )</prototype>
     <parameter name="filename" value="string" />
     <explain>Checks for the existence of a file based on Filename parameter.</explain>
-    <return>1 on success</return>
-    <error>"Invalid parameter type"</error>
-    <error>"Error in filename descriptor"</error>
-    <error>"No parent path traversal please."</error>
+    <return>1 if the file exists, 0 if not</return>
+    <error>"Invalid parameter type."</error>
+    <error>"Error in filename descriptor."</error>
+    <error>"No parent path traversal allowed."</error>
     <relatedcfg>fileaccess.cfg</relatedcfg>
   </function>
 

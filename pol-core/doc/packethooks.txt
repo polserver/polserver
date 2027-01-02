@@ -1,533 +1,340 @@
-Packet Hook Implementation Notes
---------------------------------
-WARNING: Packethooks all run as critical scripts. Be sure to consider this
-when using them for packets that are used a lot by the client or server!
+Packet Hooks
+------------
 
-MuadDib 08/03/2009
--Version 6
-uopacket.cfg option is6017 removed.
-uppacket.cfg options added. Version 1/2, and Client <string>
+Packet hooks let a script intercept packets a client sends to the server, and
+packets the server is about to send to a client. A hook can read and change the
+packet, let the core carry on with it, or stop it. Scripts can also build and
+send packets of their own with the Packet object.
 
-MuadDib 03/20/2009
--Version 5
-uopacket.cfg option is6017 0/1 added to packethook system.
+You need a description of the UO network protocol to use them: the id, length
+and field offsets of every packet you touch. Not every client feature can be
+done in a hook; some need core support.
 
-MuadDib 12/17/2008
--Version 4
-All Set..() methods can now also return an Error Struct if you try to use
-an offset that is beyond the length of the packet. The Error given is
-"Offset value out of range on a fixed length packet"
-
-Racalac 4/17/2004
--Version 3
-Added realm parameter to SendAreaPacket
-
-Racalac 8/12/2003
--Version 2: 
-Offsets are now 0-based, changed example to reflect plus const offsets.
-encoded size for variable length packets is now maintained automatically
-changed CreatePacket param list
-Added SubPacket entry stuff and example
-
-Racalac 7/13/2003
--Initial Version 1
---------------------------------
-
-Packet Hooks allow the scripter to intercept incoming client messages and
-outgoing server messages. This allows the scripter to decide how to implement
-the UO client's feature-of-the-week, without having to wait for the POL team to
-create a customizable solution for each packet. You will need a UO Network
-Protocol document to successfully create packet hook scripts. We will try to
-provide one with our future releases that is more up to date than most. Note not 
-all client features can be completely implemented in packet hook scripts, some
-will require core support, which we will endevour to provide.
+Packet hooks run to completion while the core handles the packet. They cannot
+sleep, wait for a target or open a blocking gump, and they run every time the
+packet passes. Hook only the packets you need, and keep the functions fast.
+Hooking a packet the client sends constantly, such as 0x02 (walk request),
+costs a script call per step of every player.
 
 
-Configuration:
+Configuration: uopacket.cfg
+---------------------------
 
-To define a packet hook, create a packaged uopacket.cfg: () = arbitrary value,
-[] = optional entry.
-Packet (packet ID byte)
+Hooks are defined in a uopacket.cfg in a package. The file is read once, at
+startup. () is a value you supply, [] is optional.
+
+Packet (packet id)
 {
-  Length (fixed integer length or 'variable' without quotes)
-  [ReceiveFunction (scriptname:functionname)]
-  [SendFunction    (scriptname:functionname)]
-  [SubCommandOffset (integer)]
+  Length            (fixed length in bytes, or variable)
+  [ReceiveFunction  (scriptname:functionname)]
+  [SendFunction     (scriptname:functionname)]
+  [SubCommandOffset (offset of the sub-command id)]
   [SubCommandLength (1, 2 or 4)]
-  [Version (1 or 2)]
-  [Client (client version string)]
+  [Version          (1 or 2, default 1)]
+  [Client           (minimum client version, default 1.25.25.0)]
 }
-[Packet...]
 
-Packet ID must be a byte integer, i.e. 12 or 0xAE.
+SubPacket (packet id)
+{
+  SubCommandID      (sub-command id)
+  [ReceiveFunction  (scriptname:functionname)]
+  [SendFunction     (scriptname:functionname)]
+  [Version          (1 or 2, default 1)]
+}
 
-Length MUST be exactly correct for fixed-length packets and in bytes (i.e.
-message 0x20 is 19 bytes), or the string 'variable' for variable-length packets
-(i.e. 0xAE unicode speech).
+Comments must be on a line of their own, starting with # or //. Config files
+have no end-of-line comments: text after a value becomes part of the value.
 
-ReceiveFunction is the function to intercept a packet coming from a client.
+Packet id: a number from 0x00 to 0xFF, for example 0xAE or 174.
 
-SendFunction is to intercept an outgoing packet created by the core (i.e. player
-status update). Normally a Packet element will only define one of these two, 
-unless the packet is bi-directional AND the core currently sends the packet. For
-example, 0xB8 is the character profile packet, it is bi-directional with
-different structure for the client and server versions. Since the core currently
-never sends this packet, a SendFunction for this packet is meaningless. A
-ReceiveFunction is all you would need to implement the character profile (see
-below for example implementation). The method of specifying the function is
-exactly the same as vitals.cfg and the vital max, regen, etc functions.
+Length: required. The exact size in bytes for a fixed length packet (0x20 is
+19 bytes), or the word variable, in lowercase, for a variable length packet.
+A variable length packet carries its length in the 2 bytes at offset 1.
 
-SubCommandOffset is the 0-based offset into the packet that contains the
-sub-command ID number, if applicable for this packet. SubCommandLength is the
-number of bytes to extract to determine the sub command (ex. 2 for 0xBF, 1 for 
-0x12).
+ReceiveFunction: called for a packet that arrived from a client, before the
+core handles it.
 
-Version is used to define multiple packethooks of the same packet type. This is due
-to major packet changes by EA. It allows you to hook packets that have a different
-packet structure based on the client version. Default is 1. Max right now is 2.
+SendFunction: called for a packet the core is about to send to a client. A
+packet the core never sends never reaches a SendFunction.
 
-Client string is used to determine the minimum required client version for a
-packethook to work with. Note, all pre-login packets before 6.0.5.0 do not know
-the client's version number in the core.
+Both name an exported function as scriptname:functionname, or
+:pkgname:scriptname:functionname for a script in another package. The function
+must take exactly two parameters. If the script or the function cannot be
+found, loading uopacket.cfg fails with "Export Script ... not found" or
+"Exported Function ... not found in ...".
 
-The example below, is how you can hook 0xB9 that was changed from 3 bytes to 5
-bytes in client 6.0.14.2. If you want a hook for the older version, just set
-Version to 1 as default Client is 1.25.25.0 and it will work on all previous
-client versions to your 6.0.14.2 hook.
+SubCommandOffset, SubCommandLength: where the sub-command id sits in the
+packet, as a 0-based offset and a width of 1, 2 or 4 bytes (0xBF: offset 3,
+length 2). A packet with SubPacket entries must define both, or the SubPacket
+entries fail to load.
+
+Version and Client: a packet whose layout changed between client versions can
+be hooked twice. The core uses the Version 2 entry for a client at least as new
+as that entry's Client string, and the Version 1 entry for every other client.
+Before 6.0.5.0 the core does not know the client version during login, so a
+Version 2 entry is not used for login packets of older clients. For example,
+0xB9 grew from 3 to 5 bytes with client 6.0.14.2:
+
 Packet 0xB9
 {
-  5
-  SendFunction    scriptname:functionname
-  Version 2
-  Client 6.0.14.2
+  Length       3
+  SendFunction features:SendOld
 }
 
-To define a SubPacket (an entry for hooking a sub-command of a packet), put this
-in a packaged uopacket.cfg:
-
-SubPacket (main packet ID byte)
+Packet 0xB9
 {
-  SubCommandID (sub-command id)
-  [ReceiveFunction (scriptname:functionname)]
-  [SendFunction    (scriptname:functionname)]
-  [Version (integer)]
+  Length       5
+  Version      2
+  Client       6.0.14.2
+  SendFunction features:SendNew
 }
 
-SubCommandID is the 2-byte ID to be found at the parent packet's SubCommandOffset.
-You need not define Receive and Send functions for the parent packet if you define
-subpacket entries. If a subcommand is received or being sent that is not hooked, 
-the default behavior will occur.
-As normal, the parent packet entry must only be defined once.
-Please do not try to hook Sub-Sub-Commands (like the 0xBF 0x06 Party System 
-subsubcommands), instead use a case statement in the subcommand hook.
+SubPacket: hooks one sub-command of a packet that has a Packet entry with
+SubCommandOffset and SubCommandLength. SubCommandID is the id found at that
+offset. The SubPacket attaches to the Packet entry with the same Version, so
+give it the parent's Version; which version a client gets is decided by the
+parent's Client string. Each SubCommandID may appear only once per packet and
+version.
+
+When a packet arrives or is sent, a sub-command with its own function runs that
+function. Any other sub-command goes to the parent Packet's function, or to the
+core's normal handling when the parent defines none. The parent does not need a
+function of its own. Do not try to hook sub-sub-commands (such as the party
+commands inside 0xBF 0x06); switch on them inside the sub-command's function.
 
 
-Script Prototype:
+The hook script
+---------------
 
-As with other syshooks, you must define a "program" named scriptname (from above
-cfg examples) in the file scriptname. This program should perform any substantive
-initialization for supporting the individual packet hooks in the file. Return 1
-to install the hooks, or 0 to disable. This will be run only once on startup.
+As with system hooks, the script needs a program. It runs once at startup and
+must return a true value; return 1. If it returns 0, the script is
+not loaded and every uopacket.cfg entry naming it fails to load.
 
-A Packet Hook Script has the following prototype:
+A hook function looks like this:
 
-exported function functionname( character, byref packet )
+exported function functionname( who, byref packet )
 
-If this is a ReceiveFunction, 'character' is a MobileRef (not and NPC) to the
-character that sent the packet. If it is a SendFunction, it is the character the 
-packet is being sent to. In either case, 'packet' is a Packet Object (detailed 
-below) that provides an interface to the data received or being sent. Also if 
-there is no character logged in yet for this client (i.e. you hooked a character 
-select packet) this can be uninitialized.
+who is the character that sent the packet (ReceiveFunction) or will receive it
+(SendFunction). Before the client has selected a character, during login, it is
+the Client object instead, with members such as .ip and .acctname.
 
-This function should return 0 if you wish POL to perform its normal data
-processing on the packet (if any default packet handler exists for this packet
-ID), or 1 if you wish POL to do no processing on the packet (i.e. your script
-handled it fully). For example, the character profile packet has no internal
-packet handler, so returning 0 would have no effect.
+packet is a Packet object holding a copy of the packet's bytes. Declare it byref
+and pass it byref to helper functions; otherwise a helper changes a copy.
 
-It is important that the packet be passed 'byref', especially if you wish POL to
-act on a modified packet. Also make sure it is passed byref to any helper
-functions you might write. If it is not passed byref, a copy is made, so any
-changes you might make to the packet would not be in the calling function's
-reference.
+Return 0 to let the core carry on: it handles the received packet, or sends the
+outgoing packet, as it is after your changes. Return 1 if the hook dealt with
+the packet: the core does not handle it, or does not send it. A function that
+ends without a return counts as 0. For a packet the core has no handler for,
+returning 0 does nothing more.
 
-Remember, these functions are Run-to-Completion, so be very careful about which
-packets you hook (i.e. Walk Request would be insane to hook), and write the
-fastest code you can manage to keep your sysload down.
+A SendFunction runs once per recipient. A packet sent to every player in range,
+such as a mobile moving, calls it once for each of them.
+
+In a SendFunction, do not call SendPacket or SendAreaPacket on the packet you
+were given; change it and return 0. You may build and send a different packet.
+Packets sent from scripts pass through the SendFunction hooks too, so sending a
+packet with the same id from its own SendFunction loops. A packet you send this
+way is queued and goes out after the hooked packet.
 
 
-Packet Object Reference
+The Packet object
+-----------------
 
-This object should totally replace the UO.EM::SendPacket function which forces 
-you to make a text representation of a packet. The packet object allows you to 
-set binary data without unnecessary text processing. The Packet Scripting Object 
-implements the following methods:
+Offsets are 0-based and count the id byte at offset 0. "Big endian" is the
+network byte order the UO protocol uses; the Flipped methods use little endian.
 
-SendPacket(character)
-  Sends this packet to character.
-  Returns 1 if sent, 0 if NPC or client not ready
-
-SendAreaPacket(x,y,range,realm)
-  Sends this packet to all the players in range of x,y
-  Returns integer number of clients this packet was successfully sent to
- 
 GetSize()
-  Returns size of packet data in bytes
+  Returns the size of the packet in bytes.
 
 GetInt8(offset)
-  Gets 8-bit (1 byte) value at offset (0-based).
-  Returns integer value, or error if offset too high.
-
 GetInt16(offset)
-  Gets 16-bit (2 byte) value at offset (0-based).
-  Returns integer value, or error if offset too high, or any of the bytes
-referenced are past the size of packet. Automatically converts to Big-Endian.
- 
 GetInt32(offset)
-  Gets 32-bit (4 byte) value at offset (0-based).
-  Returns integer value, or error if offset too high, or any of the bytes
-referenced are past the size of packet. Automatically converts to Big-Endian.
- 
 GetInt16Flipped(offset)
-  Gets 16-bit (2 byte) value at offset (0-based).
-  Returns integer value, or error if offset too high, or any of the bytes
-referenced are past the size of packet. Automatically converts to Little-Endian.
- 
 GetInt32Flipped(offset)
-  Gets 32-bit (4 byte) value at offset (0-based).
-  Returns integer value, or error if offset too high, or any of the bytes
-referenced are past the size of packet. Automatically converts to Little-Endian.
- 
-GetString(offset,length)
-  Gets a string (1-byte characters) at offset (0-based) for length characters.
-  Returns string, or error if offset too high, or any of the bytes referenced
-are past the size of packet.
- 
-GetUnicodeString(offset,length)
-  Gets a 'unicode string' (2-byte characters) at offset (0-based) for length
-characters (NOT BYTES).
-  Returns a 'unicode string', or error if offset too high, or any of the bytes 
-referenced are past the size of packet. Automatically converts to Big-Endian.
- 
-GetUnicodeStringFlipped(offset,length)
-  Gets a 'unicode string' (2-byte characters) at offset (0-based) for length
-characters (NOT BYTES).
-  Returns a 'unicode string', or error if offset too high, or any of the bytes 
-referenced are past the size of packet. Automatically converts to Little-Endian.
- 
+  Return the 1, 2 or 4 byte value at offset, big endian (Flipped: little
+  endian). A 32 bit value with the top bit set comes back negative.
+  Error "Offset too high" if any byte is past the end of the packet.
+
+GetString(offset, length)
+  Returns at most length bytes from offset, stopping at the first 0 byte.
+
+GetUnicodeString(offset, length)
+GetUnicodeStringFlipped(offset, length)
+  Return the text of length 2-byte characters (characters, not bytes) at
+  offset, big endian (Flipped: little endian), as a normal string.
+
+  The string readers accept a length of 0 at any offset up to the size of the
+  packet and return "". Any other read past the end is "Offset too high".
+
+SetInt8(offset, value)
+SetInt16(offset, value)
+SetInt32(offset, value)
+SetInt16Flipped(offset, value)
+SetInt32Flipped(offset, value)
+  Write a 1, 2 or 4 byte value at offset, big endian (Flipped: little endian).
+  SetInt32(offset, 0xFFFFFFFF) writes FF FF FF FF. Returns 1. The 1 and 2 byte
+  methods accept only 0 to 65535, and SetInt8 writes the low byte. For a
+  negative z pass z & 0xFF or z & 0xFFFF.
+
+SetString(offset, text, nullterminate)
+  Writes text one byte per character, converted to the client code page. With
+  nullterminate 1 a 0 byte follows. Returns 1.
+
+SetUtf8String(offset, text, nullterminate)
+  Writes the UTF-8 bytes of text unchanged. With nullterminate 1 a 0 byte
+  follows. Returns 1.
+
+SetUnicodeString(offset, text, nullterminate)
+SetUnicodeStringFlipped(offset, text, nullterminate)
+  Write text as 2-byte characters, big endian (Flipped: little endian). With
+  nullterminate 1 a 2-byte 0 follows. text is a string; an array of character
+  codes is still accepted. Returns 1.
+
+  Writing past the end of a variable length packet grows it and updates the
+  length at offset 1. A fixed length packet cannot grow: the write returns the
+  error "Offset value out of range on a fixed length packet" and changes
+  nothing. No packet can grow past 0xFFFF bytes ("Offset value out of range").
+
 SetSize(newsize)
-  Sets the new size of the packet, possibly destroying data if packet size was
-decreased. Updates the encoded size for variable length packets, not allowed
-for fixed-length packets and will result in returning an Error Struct.
-  Returns the old size of the packet.
- 
-SetInt8(offset,value)
-  Sets an 8-bit (1-byte) value at offset (0-based). If offset is greater than
-current size, the packet is resized to fit the new data and the encoded size is 
-updated for variable length packets. Resizing is not allowed for fixed-length 
-packets and will result in returning an Error Struct.
-  Returns 1.
+  Resizes a variable length packet, cutting off data when it shrinks, and
+  updates the length at offset 1. Returns the old size. A fixed length packet
+  returns "Attempted to resize a fixed length packet"; a size below 3 returns
+  "Variable length packets cannot be smaller than 3 bytes".
 
-SetInt16(offset,value)
-  Sets a 16-bit (2-byte) value at offset (0-based). If offset is greater than
-current size, the packet is resized to fit the new data and the encoded size is 
-updated for variable length packets. Resizing is not allowed for fixed-length 
-packets and will result in returning an Error Struct. Automatically converts to 
-Big-Endian.
-  Returns 1.
- 
-SetInt32(offset,value)
-  Sets a 32-bit (4-byte) value at offset (0-based). If offset is greater than
-current size, the packet is resized to fit the new data and the encoded size is 
-updated for variable length packets. Resizing is not allowed for fixed-length 
-packets and will result in returning an Error Struct. Automatically converts to 
-Big-Endian. NOTE: currently there's a compiler problem setting 0xFFFFFFFF, it 
-gets converted to 0x7FFFFFFF. Use multiple SetInt16 or SetInt8 calls for now.
-  Returns 1.
- 
-SetInt16Flipped(offset,value)
-  Sets a 16-bit (2-byte) value at offset (0-based). If offset is greater than
-current size, the packet is resized to fit the new data and the encoded size is 
-updated for variable length packets. Resizing is not allowed for fixed-length 
-packets and will result in returning an Error Struct. Automatically converts to 
-Little-Endian.
-  Returns 1.
- 
-SetInt32Flipped(offset,value)
-  Sets a 32-bit (4-byte) value at offset (0-based). If offset is greater than
-current size, the packet is resized to fit the new data and the encoded size is 
-updated for variable length packets. Resizing is not allowed for fixed-length 
-packets and will result in returning an Error Struct. Automatically converts to 
-Little-Endian. NOTE: currently there's a compiler problem setting 0xFFFFFFFF, it 
-gets converted to 0x7FFFFFFF. Use multiple SetInt16 or SetInt8 calls for now.
-  Returns 1.
- 
-SetString(offset,string,nullterminate)
-  Sets a string value at offset (0-based). If offset plus length of string is
-greater than current size, the packet is resized to fit the new data and the 
-encoded size is updated for variable length packets. Resizing is not allowed for 
-fixed-length packets and will result in returning an Error Struct. Set nullterminate 
-to 1 if you want to automatically append a 0 terminator.
-  Returns 1.
- 
-SetUnicodeString(offset,unicode character array,nullterminate)
-  Sets a unicode string at offset (0-based). If offset plus length of string
-(2*number of members in the array) is greater than current size, the packet is
-resized to fit the new data and the encoded size is updated for variable length 
-packets. Resizing is not allowed for fixed-length packets and will result in 
-returning an Error Struct.Set nullterminate to 1 if you want to automatically 
-append a double 0 terminator. Unicode strings in eScript are arrays of 2-byte 
-values. See unicode.em for useful functions. CAscZ in basic.em is useful for 
-character sets that use the ascii/ansi standard. Automatically converts to 
-Big-Endian.
-  Returns 1.
- 
-SetUnicodeStringFlipped(offset,unicode character array,nullterminate)
-  Sets a unicode string at offset (0-based). If offset plus length of string
-(2*number of members in the array) is greater than current size, the packet is
-resized to fit the new data and the encoded size is updated for variable length 
-packets. Resizing is not allowed for fixed-length packets and will result in
-returning an Error Struct. Set nullterminate to 1 if you want to automatically 
-append a double 0 terminator. Unicode strings in eScript are arrays of 2-byte
-values. See unicode.em for useful functions. CAscZ in basic.em is useful for 
-character sets that use the ascii/ansi standard. Automatically converts to 
-Little-Endian.
-  Returns 1.
- 
-TypeOf(packet)
-  Returns "Packet"
- 
-print(packet)
-  Returns string of packet contents, i.e. B800140012345678....
- 
-polsys.em: CreatePacket(type, size)
-  Returns a new packet object. Type is the byte command id that always is set as
-the first byte (no need to set it yourself). Size is the fixed-length size for 
-this packet, or MSGLEN_VARIABLE if it is variable length (no need to figure out 
-the size in advance, the packet buffer will be resized as need by using the Set* 
-methods).
+  Do not write the length at offset 1 yourself; the methods above keep it
+  right. If a SendFunction leaves a length larger than the packet, the core
+  logs an error and sends the whole packet, as it does for a length below 3.
+  Any other smaller length sends only that many bytes.
+
+SendPacket(who)
+  Sends the packet to a character or a Client object. Returns 1 if it was
+  queued, 0 if the character has no client attached. "Client is disconnected"
+  for a Client object that is gone. "Packet is empty" for a packet with no
+  bytes.
+
+SendAreaPacket(x, y, range, realm)
+  Sends the packet to every player within range of x,y in realm. Returns how
+  many players it was sent to.
+
+Assign(other)
+  Makes this packet a copy of the packet other, including whether it is
+  variable length. Returns 1.
+
+TypeOf(packet) is "Packet". Printing a packet gives its bytes in hex, for
+example 1c0034...
+
+CreatePacket(type, size) (polsys.em)
+  Returns a new packet with type in byte 0. size is the fixed length in bytes,
+  zero filled, or MSGLEN_VARIABLE (polsys.em) for a variable length packet,
+  which starts 1 byte long and grows as you write. Errors: "Packet type too
+  high" above 0xFF, "Invalid packet size" for a negative size or one above
+  0xFFFF.
 
 
-Using the Packets: ReceiveFunction
+Example: hooking a sub-command (ReceiveFunction)
+------------------------------------------------
 
-Here is a sample implementation of the character profile packet.
+0x34 is a client asking for a status; its request type at offset 5 is used as
+the sub-command, and the serial of the mobile asked about is at offset 6. This
+stops players from requesting the status of a hidden staff member.
 
-Packet 0xB8
-{
-  Length variable
-  ReceiveFunction charprofile:HandleCharProfileRequest
-}
-
-use uo;
-use os;
-use polsys;
-use unicode;
-use util;
-
-program charprofile()
-  Print( "Hooking Character Profile..." );
-  return 1;
-endprogram
-
-const PROFILE_MSGTYPE := 0xB8;
-const PROFILE_TITLE := "Profile for ";
-const PROFILE_UPDATE_MODE := 1;
-const PROFILE_REQUEST_MODE := 0;
-const HEADER_SIZE := 7;
-const NULL_SIZE := 1;
-const UNULL_SIZE := 2;
-const UCHAR_SIZE := 2;
-
-const OFFSET_MSGTYPE := 0;
-const OFFSET_MSGLEN := 1;
-const OFFSET_MODE := 3;
-const OFFSET_SERIAL_OUT := 3;
-const OFFSET_SERIAL_IN := 4;
-const OFFSET_TITLE_STR := 7;
-const OFFSET_CMDTYPE := 8;
-const OFFSET_NEW_PROFILE_TEXTLEN := 10;
-const OFFSET_NEW_PROFILE := 12;
-
-exported function HandleCharProfileRequest( character, byref packet )
-  var size := packet.GetSize();
-  var mode := packet.GetInt8(OFFSET_MODE); //mode 0 for request, 1 for update
-  var id := packet.GetInt32(OFFSET_SERIAL_IN);  //serial of requested profile 
-                                                //character
-  var chr := SystemFindObjectBySerial(id);
-    if(!chr || !chr.isa(POLCLASS_MOBILE))
-      return; //don't bother working on nonexistant or items :P
-    endif 
-
-  if(mode == PROFILE_UPDATE_MODE)
-    //profile update
-    var cmdtype := packet.GetInt16(OFFSET_CMDTYPE); //only 1 command, update
-    
-    //number of unicode characters
-    var msglen := packet.GetInt16(OFFSET_NEW_PROFILE_TEXTLEN);
-    
-    //updated profile str
-    var uctext := packet.GetUnicodeString(OFFSET_NEW_PROFILE,msglen);
-    if(chr.serial == character.serial) //don't allow setting profile for others
-      SetObjProperty(chr,"profile_uctext",uctext); //set my profile
-    endif
-  elseif(mode == PROFILE_REQUEST_MODE)
-    //profile request, send profile back
-    var profile_uctext := GetObjProperty(chr,"profile_uctext");
-    if(profile_uctext == error)
-      profile_uctext := array; //empty array if no profile was set prev.
-    endif
-  
-    //create the response packet
-    var title_str := PROFILE_TITLE + chr.name; //goes at the top of scroll
-    
-    var outpkt := CreatePacket(PROFILE_MSGTYPE, MSGLEN_VARIABLE);
-                
-    outpkt.SetInt16(OFFSET_MSGLEN, outpkt.GetSize()); //set the size of the packet
-    outpkt.SetInt32(OFFSET_SERIAL_OUT, chr.serial); //set the serial of the character
-    outpkt.SetString(OFFSET_TITLE_STR,title_str,1); //set the title string+terminator
-  
-    //profile packet includes an uneditable string and an editable one.
-    //if this is "my" profile, put the profile text in the editable
-    //location. if this is another character's profile, put it in the
-    //uneditable location. This is why we reserved 2 bytes twice for the
-    //terminators. only one of the strings will be filled, the other will
-    //only include a 2-byte terminator.
-    var uneditable_profile_offset := OFFSET_TITLE_STR+len(title_str)+NULL_SIZE; //edit comes first
-    var editable_profile_offset;
-  
-    if(chr.serial != character.serial)
-      //not me, set the string at the uneditable offset
-      outpkt.SetUnicodeString(uneditable_profile_offset,profile_uctext,1);
-      //calculate the editable string offset
-      editable_profile_offset := uneditable_profile_offset +
-                                 (profile_uctext.size()*UCHAR_SIZE);
-      //set just a double terminator at the editable offset                  
-      outpkt.SetInt16(editable_profile_offset,0);
-    else
-      //it's my profile, no text at uneditable
-      outpkt.SetInt16(uneditable_profile_offset,0);
-      //editable offset past the 2 byte terminator
-      editable_profile_offset := uneditable_profile_offset + UNULL_SIZE;
-      //set the unicode text
-      outpkt.SetUnicodeString(editable_profile_offset,profile_uctext,1);
-    endif
-
-    //send the packet to the _requesting_ character, not the character
-    //whose profile this is.
-    outpkt.SendPacket(character);
-  else
-    SysLog("Unknown profile mode: " + mode);
-  endif
- 
-  return 1;
-endfunction
-
-
-Using the Packets: SendFunction
-
-The SendFunction hook is for looking at or modifying a packet POL is sending
-before it is actually sent. You must be careful when using this function,
-especially making sure the packet's size (from CreatePacket, SetSize, or any of
-the Set data functions) is what you expect, as the packet's encoded length (for
-variable-length packets) will be set to this size. Also, you MUST NOT use the
-SendPacket or SendAreaPacket methods on the passed-in packet with SendFunction.
-Rather, edit the packet as you wish, and return 0. POL will send the packet as
-normal. You may create and send a different packet (NOT the same Packet ID, else
-the send functions will loop) from within this function, but note the sending
-order will be created packet, then hooked packet (if you return 0).
-
-The serial of the "source" object is often encoded into the packet. Extract the
-32-bit serial and use SystemFindObjectBySerial to get a reference to the object.
-
-Packets sent to all players in a certain area will have their SendFunction
-called multiple times. For example, when a player changes warmode, the update is
-sent to all the players around him. If you hook this packet with a SendFunction,
-it will be called for each player around the changing player.
-
-Example Implementation of Speech LOS Checking:
-
-Packet 0xAE
-{
-  Length variable
-  SendFunction speech_hooks:HandleUCOutgoing
-}
-
-use uo;
-
-program speech_hooks()
-  Print( "Hooking Outgoing Speech..." );
-  return 1;
-endprogram
-
-const OFFSET_SERIAL := 3;
-
-exported function HandleUCOutgoing( character, byref packet )
-  var serial := packet.GetInt32(OFFSET_SERIAL);
-  var source := SystemFindObjectBySerial(serial);
-  if(CheckLineOfSight(source, character))
-    return 0; //I didn't handle it, send this packet on to character
-  else
-    return 1; //I handled it, don't send the speech
-  endif
-endfunction
-
-
-
-Example of hooking subcommands:
 uopacket.cfg:
-Packet 0xBF
+
+Packet 0x34
 {
-	Length variable
-	SubCommandOffset 3
-	ReceiveFunction command_bf:HandleBF  //not necessary, but you can do it
-}
-SubPacket 0xBF
-{
-	SubCommandID 0x5 //client screen size
-	ReceiveFunction command_bf:HandleSub5
-}
-SubPacket 0xBF
-{
-	SubCommandID 0x6 //party scroll commands
-	ReceiveFunction command_bf:HandlePartySystem
+  Length           10
+  SubCommandOffset 5
+  SubCommandLength 1
 }
 
-command_bf.src:
+SubPacket 0x34
+{
+  SubCommandID     0x04
+  ReceiveFunction  statushooks:BasicStatus
+}
 
-use os;
+statushooks.src:
 
-program command_bf()
-	Print( "Hooking Command 0xBF..." );
-	return 1;
+use uo;
+
+const OFFSET_SERIAL := 6;
+
+program statushooks()
+  return 1;
 endprogram
 
-//the main HandleBF will catch any subcommand that are not hooked, but
-//since you should hook those seperately, it is a good idea to either
-//not define this, or simply return 0 to let POL handle it.
-exported function HandleBF( character, byref packet )
-	print(packet);
-	return 0;
-endfunction
-
-exported function HandleSub5( character, byref packet )
-	print("handled sub5");
-	return 1;
-endfunction
-
-const OFFSET_PARTY_CMD := 5;
-exported function HandlePartySystem( character, byref packet )
-	var party_cmd := packet.GetInt8(OFFSET_PARTY_CMD);
-	case(party_cmd)
-		//.....implementation
-	endcase
-	return 1;
+exported function BasicStatus( who, byref packet )
+  var asked := SystemFindObjectBySerial( packet.GetInt32( OFFSET_SERIAL ) );
+  if ( !asked )
+    return 0;
+  endif
+  if ( asked.hidden && asked.cmdlevel > who.cmdlevel )
+    return 1; // handled: the core sends no status
+  endif
+  return 0;
 endfunction
 
 
-Things To Do:
+Example: changing an outgoing packet (SendFunction)
+---------------------------------------------------
 
--packing a packet?
--make uopacket.cfg and packet hook scripts unloadable
--make sure negative numbers are handled correctly. What packet even expects
-negative number data?
+0x77 tells a client that a mobile it can see has moved: serial at 1, body at
+5. This shows a disguised mobile with another body to everyone but staff. 0x78,
+which draws a mobile when it comes into view, needs the same change.
+
+uopacket.cfg:
+
+Packet 0x77
+{
+  Length       17
+  SendFunction disguise:MobileMoving
+}
+
+disguise.src:
+
+use uo;
+
+const OFFSET_SERIAL := 1;
+const OFFSET_BODY := 5;
+
+program disguise()
+  return 1;
+endprogram
+
+exported function MobileMoving( who, byref packet )
+  if ( who.cmdlevel )
+    return 0;
+  endif
+  var mob := SystemFindObjectBySerial( packet.GetInt32( OFFSET_SERIAL ) );
+  if ( mob )
+    var body := GetObjProperty( mob, "DisguiseBody" );
+    if ( body )
+      packet.SetInt16( OFFSET_BODY, body );
+    endif
+  endif
+  return 0; // send the changed packet
+endfunction
+
+
+Example: building and sending a packet
+--------------------------------------
+
+0x1C is plain text speech: length at 1, serial at 3, body at 7, type at 9,
+colour at 10, font at 12, a 30 byte name at 14 and the text from 44 to the end.
+The packet grows as it is written; SetString at 44 leaves the unused part of
+the name field zero filled.
+
+use uo;
+use polsys;
+
+function SendFakeSpeech( who, speaker, text )
+  var pkt := CreatePacket( 0x1C, MSGLEN_VARIABLE );
+  pkt.SetInt32( 3, speaker.serial );
+  pkt.SetInt16( 7, speaker.graphic );
+  pkt.SetInt8( 9, 0 );
+  pkt.SetInt16( 10, 0x3B2 );
+  pkt.SetInt16( 12, 3 );
+  pkt.SetString( 14, speaker.name, 1 );
+  pkt.SetString( 44, text, 1 );
+  return pkt.SendPacket( who );
+endfunction

@@ -6,22 +6,21 @@
     <fname>POL System Events</fname>
     <hdesc>This document describes all the "System Events" (Sysevents) that the POL core uses. These are enabled in Control Scripts using the EnableEvents() function. Only these events listed here should be used in the EnableEvents() function. You may not define User Events with any of these values (or any of the reserved values in sysEvent.inc). To use a user event in your script, you must not use EnableEvents(), just send it using SendEvent() (or process_obj.sendevent()) and look for it normally in the receiving script. Some of the Sysevents below are ranged, meaning you may specify a world distance in EnableEvents() beyond which the script will not receive the event. Use DisableEvents() to disable any of the Sysevents.
     </hdesc>
-    <datemodified>03/14/2026</datemodified>
+    <datemodified>01/02/2027</datemodified>
 </header>
 
 
 <event>
   <name>SYSEVENT_SPEECH</name>
-  <explain>This event comes in two types: Normal and Unicode. The latter is sent when the source is a client speaking in Unicode speech.</explain>
+  <explain>Ghost speech and token speech arrive as this same event: their type member is SYSEVENT_SPEECH too. The SYSEVENT_GHOST_SPEECH, SYSEVENT_TOKEN_SPEECH and SYSEVENT_TOKEN_GHOST_SPEECH bits only choose which speech the script receives in EnableEvents().</explain>
   <ID>0x00000001</ID>
   <member mname="type" value="SYSEVENT_SPEECH (0x00000001)"/>
   <member mname="source" value="Character Reference"/>
-  <member mname="text" value="string normal text (junk if unicode)"/>
+  <member mname="text" value="string, the spoken text"/>
   <member mname="texttype" value="type of speech: &quot;yell&quot;, &quot;whisper&quot;, &quot;emote&quot;, or &quot;default&quot;"/>
-  <member mname="uc_text" value="(Unicode only) a &quot;Unicode array&quot; of 2-byte &quot;Big Endian&quot; integers corresponding to the unicode characters sent. will be an 'error' type if the Unicode input is &quot;bad&quot;.  will be uninitialized if no Unicode text is available (ie, when a non-Unicode client types the command)"/>
-  <member mname="langcode" value="(Unicode only) string 3-character, uppercase language code, i.e. &quot;ENU&quot;, &quot;DEU&quot;, etc."/>
-  <member mname="tokens" value="(Unicode only) if speech has (speech.mul) Tokens, gives array of spoken TokenIDs"/>
-  <whensent>When a player speaks in range of an item listening point, or NPC that has enabled the event. Note Ghost speech is a seperate event.</whensent>
+  <member mname="langcode" value="(only when the client sent one) string 3-character, uppercase language code, i.e. &quot;ENU&quot;, &quot;DEU&quot;, etc."/>
+  <member mname="tokens" value="(only when present) if speech has (speech.mul) Tokens, gives array of spoken TokenIDs"/>
+  <whensent>When a player speaks in range of an item listening point, or NPC that has enabled the event. Dead players are heard only by NPC scripts that enabled SYSEVENT_GHOST_SPEECH (or SYSEVENT_TOKEN_GHOST_SPEECH), and by item scripts that registered with LISTENPT_HEAR_GHOSTS.</whensent>
   <ranged>Yes</ranged>
 </event>
 
@@ -62,6 +61,7 @@
 
 <event>
   <name>SYSEVENT_ENTEREDAREA</name>
+  <explain>The third parameter of EnableEvents() limits who triggers it: EVMASK_ALL (default), EVMASK_ONLY_PC or EVMASK_ONLY_NPC.</explain>
   <explain>A character entered inside a range around the NPC or top-level item. Note, ignores Z distance.</explain>
   <ID>0x00000010</ID>
   <member mname="type" value="SYSEVENT_ENTEREDAREA (0x00000010)"/>
@@ -73,6 +73,7 @@
 
 <event>
   <name>SYSEVENT_LEFTAREA</name>
+  <explain>The third parameter of EnableEvents() limits who triggers it: EVMASK_ALL (default), EVMASK_ONLY_PC or EVMASK_ONLY_NPC.</explain>
   <explain>A character left the range around the NPC or top-level item. Note, ignores Z distance.</explain>
   <ID>0x00000020</ID>
   <member mname="type" value="SYSEVENT_LEFTAREA (0x00000020)"/>
@@ -88,7 +89,7 @@
   <ID>0x00000040</ID>
   <member mname="type" value="SYSEVENT_OPPONENT_MOVED (0x00000040)"/>
   <member mname="source" value="Character Reference"/>
-  <whensent>The NPC's current opponent moved. Inhibits the Enter/Leave events for the NPC's opponent.</whensent>
+  <whensent>The NPC's current opponent moved. Not sent for a move that already sent SYSEVENT_ENTEREDAREA or SYSEVENT_LEFTAREA to the NPC.</whensent>
   <ranged>No</ranged>
 </event>
 
@@ -154,7 +155,7 @@
 
 <event>
   <name>SYSEVENT_GHOST_SPEECH</name>
-  <explain>Dead players generate this event when speaking, not SYSEVENT_SPEECH. Otherwise, see SYSEVENT_SPEECH for the struct members.</explain>
+  <explain>Enable this to hear dead players. Their speech arrives as a SYSEVENT_SPEECH event: the type member is SYSEVENT_SPEECH, not SYSEVENT_GHOST_SPEECH, so test for that. See SYSEVENT_SPEECH for the struct members.</explain>
   <ID>0x00001000</ID>
   <whensent>A dead player speaks.</whensent>
   <ranged>Yes</ranged>
@@ -179,14 +180,14 @@
   <ID>n/a</ID>
   <member mname="type" value="string &quot;recv&quot;"/>
   <member mname="value" value="unpacked scripting object"/>  
-  <whensent>When an external application connected to an AUX handler script sends packed data, wait_for_event() will return this struct.</whensent>
-  <ranged>Yes</ranged>
+  <whensent>When an external application connected to an AUX handler script sends packed data, wait_for_event() will return this struct. When the connection closes, wait_for_event() returns an error with errortext "connection closed" instead.</whensent>
+  <ranged>No</ranged>
 </event>
 
 
 <event>
   <name>SYSEVENT_TOKEN_SPEECH</name>
-  <explain>Used for token speech if SeperateSpeechTokens is enabled in servspecopt.cfg.</explain>
+  <explain>Used for token speech if SeperateSpeechTokens is enabled in servspecopt.cfg. The event arrives with type SYSEVENT_SPEECH and a tokens member.</explain>
   <ID>0x00004000</ID>
   <whensent>Like SYSEVENT_SPEECH but only when tokens are present.</whensent>
   <ranged>Yes</ranged>
@@ -195,7 +196,7 @@
 
 <event>
   <name>SYSEVENT_TOKEN_GHOST_SPEECH</name>
-  <explain>Used for token speech if SeperateSpeechTokens is enabled in servspecopt.cfg.</explain>
+  <explain>Used for token speech if SeperateSpeechTokens is enabled in servspecopt.cfg. The event arrives with type SYSEVENT_SPEECH and a tokens member.</explain>
   <ID>0x00008000</ID>
   <whensent>Like SYSEVENT_GHOST_SPEECH but only when tokens are present.</whensent>
   <ranged>Yes</ranged>

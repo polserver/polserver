@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="POLsys.em">
     <filedesc>Functions to access POL system data.</filedesc>
-    <datemodified>12/12/2026</datemodified>
+    <datemodified>01/02/2027</datemodified>
 <constant>const MSGLEN_VARIABLE := -1;</constant>
   </fileheader>
 
@@ -90,16 +90,22 @@ endforeach</code></explain>
                     "mapid"
                     "toplevel_item_count"
                     "mobile_count"
+                    "offline_mobs_count"
+                    "multi_count"
                     "season"</code></explain>
     <return>A dictionary of structs of Realms or struct of single Realm</return>
+    <error>"Realm not found."</error>
+    <error>"Parameter must be a String or empty, got X" (X is the type passed)</error>
 </function>
 
   <function name="GetCmdLevelName">
     <prototype>GetCmdLevelName(number)</prototype>
-    <parameter name="number" value="Integer" />
+    <parameter name="number" value="Integer, or String with an alias of the command level" />
     <explain>Will get a command level's name.</explain>
     <return>CmdLevelName or Error</return>
 	<error>"Invalid parameter type."</error>
+    <error>"Could not find a command level with that alias."</error>
+    <error>"Could not find a command level with that alias."</error>
 	<relatedcfg>cmds.cfg</relatedcfg>
   </function>
 
@@ -199,19 +205,21 @@ const MSGLEN_VARIABLE := -1;</code></explain>
     <error>"Realm is not a ShadowRealm."</error>
     <error>"Mobiles in Realm."</error>
     <error>"Items in Realm."</error>
+    <error>"Offline characters in Realm"</error>
+    <error>"Multis in Realm."</error>
   </function>
 
   <function name="GetRealmDecay">
-    <prototype>GetRealmDecay(realm_name)</prototype>
-    <parameter name="realm_name" value="String - case-sensitive name of the realm" />
+    <prototype>GetRealmDecay( realm )</prototype>
+    <parameter name="realm" value="String - case-sensitive name of the realm" />
     <explain>Returns whether realm has decay or enabled or not.</explain>
     <return>Boolean</return>
     <error>"Realm not found."</error>
   </function>
 
   <function name="SetRealmDecay">
-    <prototype>SetRealmDecay(realm_name, has_decay)</prototype>
-    <parameter name="realm_name" value="String - case-sensitive name of the realm" />
+    <prototype>SetRealmDecay( realm, has_decay )</prototype>
+    <parameter name="realm" value="String - case-sensitive name of the realm" />
     <parameter name="has_decay" value="Boolean - whether decay should be enabled or not" />
     <explain>Enables or disables decay for realm.</explain>
     <return>1</return>
@@ -232,6 +240,8 @@ const MSGLEN_VARIABLE := -1;</code></explain>
     <prototype>LogCPropProfile()</prototype>
     <explain>Writes the CProp profiling info into cpprofile.log file (see ProfileCProps option in pol.cfg).</explain>
     <return>1 or Error</return>
+    <error>"Unable to open file: X", where X is the file name</error>
+    <error>"Error during write."</error>
   </function>
 
   <function name="CheckItemIntegrity">

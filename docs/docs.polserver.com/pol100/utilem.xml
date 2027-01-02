@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="Util.em">
     <filedesc>Utility functions</filedesc>
-    <datemodified>08/16/2020</datemodified>
+    <datemodified>01/02/2027</datemodified>
     <constant>const UUID_NIL := "00000000-0000-0000-0000-000000000000";</constant>
     <constant>const UUID_MAX := "ffffffff-ffff-ffff-ffff-ffffffffffff";</constant>
   </fileheader>
@@ -21,8 +21,8 @@
     <prototype>RandomIntMinMax(minValue, maxValue)</prototype>
     <parameter name="minValue" value="Integer" />
     <parameter name="maxValue" value="Integer" />
-    <explain>Returns a random integer between the Min and Max integers passed. Accepts negative Integers and if parameters in wrong order swaps them.</explain>
-    <return>Integer Randomly between Min and Max parameters</return>
+    <explain>Returns a random integer between the Min and Max integers passed. Accepts negative Integers.</explain>
+    <return>Integer from Min to Max - 1 when Min is less than Max. Otherwise an integer from Max - 1 to Min, both included: (5,5) returns 4 or 5.</return>
 	<error>"RandomIntMinMax() expects an integer"</error>
   </function>
 
@@ -51,10 +51,13 @@ d6-2
 2d8-4
 </code></explain>
     <return>Valkyrie's pedantic wording: "returns an integer greater or equal to N+X and not more than N*S+X"</return>
+    <error>"RandomDiceRoll() expects a String as parameter"</error>
+    <error>an error describing what is wrong with dice_string</error>
   </function>
 
   <function name="RandomUUID">
     <prototype>RandomUUID( version := 4 )</prototype>
+    <parameter name="version" value="Integer UUID version, 4 or 7 (optional)" />
     <explain>Returns a UUID according to RFC 9562. Supported versions are 4 (random) and 7 (timestamp + random)</explain>
     <return>String</return>
     <error>"Invalid parameter type"</error>

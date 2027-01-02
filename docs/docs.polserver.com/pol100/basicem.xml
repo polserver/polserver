@@ -4,7 +4,7 @@
 <ESCRIPT>  
   <fileheader fname="Basic.em">
     <filedesc>Functions for converting and manipulating number, character, and string values.</filedesc>
-    <datemodified>12/31/2026</datemodified>
+    <datemodified>01/02/2027</datemodified>
 <constant>const TRIM_LEFT  := 0x1; // Trim whitespace from Left of string.</constant>
 <constant>const TRIM_RIGHT := 0x2; // Trim whitespace from Right of string.</constant>
 <constant>const TRIM_BOTH  := 0x3; // Trim whitespace from Left and Right of string.</constant>
@@ -61,9 +61,10 @@
     <prototype>CAsc(str)</prototype>
     <parameter name="str" value="String to convert" />
     <explain>
-      Converts the first character of string to an ASCII code
+      Converts the first character of string to its character code (a UTF-16 code unit, so 0 to 0xFFFF; plain ASCII characters give their ASCII code)
     </explain>
-    <return>ASCII code</return>
+    <return>Integer character code; 0 for an empty string</return>
+    <error>"Cannot be represented by a single number" for a character outside the Basic Multilingual Plane, such as an emoji</error>
   </function>
 
   <function name="CAscZ"> 
@@ -80,7 +81,7 @@
     <prototype>CChr(number)</prototype>
     <parameter name="number" value="Integer to convert" />
     <explain>
-      Converts an ASCII value to a string consisting of one character.
+      Converts a character code (0 to 0xFFFF) to a string consisting of one character.
     </explain>
     <return>A character</return>
   </function>
@@ -109,7 +110,7 @@ Ints will be expanded.
     <prototype>CInt(expr)</prototype>
     <parameter name="expr" value="A variable Real or String" />
     <explain>
-      Converts a string or real to an integer. Only strings containing digits and '.' will return a predicatable 
+      Converts a string or real to an integer. Strings are read as C integers, so "0x10" gives 16 and "010" gives 8. Only strings containing digits and '.' will return a predicatable 
 result. Doubles will be truncated.
     </explain>
     <return>An Int</return>
@@ -157,7 +158,7 @@ result. Doubles will be truncated.
     <prototype>Lower(str)</prototype>
     <parameter name="str"  value="A string to convert" />
     <explain>
-      Converts 'string' to lowercase (doesn't work with high-ascii characters or unicode)
+      Converts 'string' to lowercase. Non-ASCII letters are converted too.
     </explain>
     <return>A string</return>
   </function>
@@ -172,8 +173,8 @@ result. Doubles will be truncated.
   </function>
 
   <function name="SizeOf">
-    <prototype>SizeOf(obj)</prototype>
-    <parameter name="obj" value="Any object" />
+    <prototype>SizeOf( expr )</prototype>
+    <parameter name="expr" value="Any object" />
     <explain>
       Returns an estimate of the memory used in bytes.
     </explain>
@@ -186,7 +187,7 @@ result. Doubles will be truncated.
     <parameter name="delimiter" value="The delimiter to use" />
     <parameter name="max_split" value="Number of max splits. -1 = unlimited" />
     <explain>
-      Returns an array of words contained in 'string'. Words are separated by the delimiter.
+      Returns an array of words contained in 'string'. Words are separated by the delimiter. With the default delimiter " ", any run of whitespace separates words. With another delimiter, empty fields between two delimiters are kept, but an empty last field is dropped ("a,,b," gives { a, , b }). An empty delimiter splits the string into single characters. After max_split splits the rest of the string is the last element.
     </explain>
     <return>An array</return>
   </function>
@@ -199,7 +200,7 @@ result. Doubles will be truncated.
       "AccountRef", "ConfigFileRef", "ConfigElemRef", "DataFileRef", "DataElemRef", "ScriptExRef", "GuildRef", 
       "BoundingBox", "DebugContext", "Package", "MenuRef", "MobileRef", "OfflineMobileRef",
       "ItemRef", "BoatRef", "MultiRef", "Unknown", "Uninit", "String", "Integer", "Double", "Array", "ApplicPtr",
-      "ApplicObj", "Error", "Struct", "Packet".
+      "ApplicObj", "Error", "Struct", "Packet", "Boolean", "FunctionReference", and others for newer object types.
     </explain>
     <return>A string</return>
   </function>
@@ -217,7 +218,7 @@ result. Doubles will be truncated.
     <prototype>Upper(str)</prototype>
     <parameter name="str" value="A string to convert" />
     <explain>
-      Converts 'string' to uppercase (doesn't work with high-ascii characters or unicode)
+      Converts 'string' to uppercase. Non-ASCII letters are converted too.
     </explain>
     <return>A string</return>
   </function>
@@ -285,6 +286,7 @@ const TRIM_LEFT  := 0x1; // Trim whitespace from Left of string.
 const TRIM_RIGHT := 0x2; // Trim whitespace from Right of string.
 const TRIM_BOTH  := 0x3; // Trim whitespace from Left and Right of string.</code></explain>
     <return>A String</return>
+    <error>"Param 1 must be a string."</error>
   </function>
 
   <function name="RegExp">
@@ -304,6 +306,8 @@ const TRIM_BOTH  := 0x3; // Trim whitespace from Left and Right of string.</code
     <parameter name="replace_with" value="The string to replace with" />
     <explain>Replace all instances of to_replace in the string with replace_with. </explain>
     <return>A String</return>
+    <error>"Cannot use empty string for string haystack." when str is ""</error>
+    <error>"Cannot use empty string for string needle." when to_replace is ""</error>
   </function>
 
   <function name="SubStrReplace">
@@ -329,10 +333,10 @@ const TRIM_BOTH  := 0x3; // Trim whitespace from Left and Right of string.</code
   </function>
 
   <function name="PackJSON">
-    <prototype>PackJSON( expr, prettify )</prototype>
+    <prototype>PackJSON( expr, pretty := 0 )</prototype>
     <parameter name="expr" value="An object to pack" />
-    <parameter name="prettify" value="If true, prettify the output string" />
-    <explain>Returns a JSON-serialization of the object to pack. If `prettify` is true, the output string will be indented with new lines.</explain>
+    <parameter name="pretty" value="If true, prettify the output string (optional)" />
+    <explain>Returns a JSON-serialization of the object to pack. If `pretty` is true, the output string will be indented with new lines.</explain>
     <explain>The following conversions are done:</explain>
     <explain>eScript -&gt; JSON</explain>
     <explain>double -&gt; number</explain>
@@ -347,8 +351,8 @@ const TRIM_BOTH  := 0x3; // Trim whitespace from Left and Right of string.</code
   </function>
 
   <function name="UnpackJSON">
-    <prototype>UnpackJSON( str )</prototype>
-    <parameter name="str" value="A JSON serialized string" />
+    <prototype>UnpackJSON( jsonStr )</prototype>
+    <parameter name="jsonStr" value="A JSON serialized string" />
     <explain>Returns an eScript object representing the serialized JSON string.</explain>
     <explain>The following conversions are done:</explain>
     <explain>JSON -&gt; eScript</explain>

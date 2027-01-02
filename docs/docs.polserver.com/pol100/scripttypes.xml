@@ -4,7 +4,7 @@
 <ESCRIPT>
 <fileheader name="POL Script Types">
   <desc>This is a list of all the different script types used in the POL system. Some only pertain to specific objects, and/or specifc events, as described.</desc>
-  <datemodified>2026-12-18</datemodified>
+  <datemodified>2027-01-02</datemodified>
 </fileheader>
 
 
@@ -18,8 +18,7 @@
     <whencalled>When a client double clicks on an item with a defined use script.</whencalled>
     <wherelives>The 'program' in a .src file, in a package or /scripts/items</wherelives>
     <todefine>In the item's itemdesc.cfg entry, the 'Script' property defines the location of the double-click script. This is in package format ':pkgname:scriptname', or if just 'scriptname' in the same package, or /scripts/items. Also item.usescript is writable in the same format.</todefine>
-    <explain>This interactive script is called when a client double clicks on an item. This script is then attached to the character (meaning, no other script may be attached to the character until this script exits or calls Detach()).
-             If the itemdesc.cfg entry also defines 'RequiresAttention 1' then using that item will cause the player to unhide. </explain>
+    <explain>This interactive script is called when a client double clicks on an item. If the itemdesc.cfg entry has RequiresAttention 1 (the default), the script is attached to the character, so no other script may be attached until it exits or calls Detach(), the character must not be busy with another script, and using the item unhides the player. With RequiresAttention 0 the script is not attached.</explain>
     <explain>By default the player needs to have line-of-sight to the item. Use the 'UseRequiresLOS' property in the itemdesc.cfg entry to change this per-item template.</explain>
     <explain>By default ghosts may not use items. Use the 'GhostsCanUse' property in the itemdesc.cfg entry to change this per-item template.</explain>
     <explain>The default maximum distance away from the item to use it is 2 or the defined 'DefaultDoubleclickRange' in servspecopt.cfg. To override this, use the 'DoubleclickRange' property in the itemdesc.cfg entry to change this per-item template.</explain>
@@ -62,7 +61,7 @@ endprogram</example>
 </scripttype>
 
 <scripttype name="WalkOnScript">
-    <prototype>program walkonscript(character, item, lastx, lasty, lastz)</prototype>
+    <prototype>program walkonscript(character, item, lastx, lasty, lastz, lastrealm)</prototype>
     <parameter name="character" value="Character Ref"/>
     <parameter name="item" value="Item Ref" />
     <parameter name="lastx" value="Character's previous integer world coordinate" />
@@ -171,17 +170,17 @@ endprogram</example>
 
 
 <scripttype name="MethodScript">
-    <prototype>exported function methodname(params,...)</prototype>
+    <prototype>exported function methodname(item, params,...)</prototype>
     <parameter name="item" value="Item Ref" />
-    <return>core ignores return value, except for Install() see below</return>
-    <schedtype>Install() Run To Completion, methods normal</schedtype>
-    <def_prio>Install() critical, methods 10</def_prio>
+    <return>The value a method function returns is the result of the item.method() call in the calling script. Install(): see below.</return>
+    <schedtype>Run To Completion (methods run inside the calling script's call)</schedtype>
+    <def_prio>critical</def_prio>
     <whencalled>When a script calls the method for the item, i.e. item.methodname()</whencalled>
     <wherelives>In a .src file, and MUST BE in a package.</wherelives>
-    <todefine>In the item's itemdesc.cfg entry, the 'MethodScript' property defines the location of the create script. This is in package format ':pkgname:scriptname', or if just 'scriptname' in the same package.</todefine>
+    <todefine>In the item's itemdesc.cfg entry, the 'MethodScript' property defines the location of the method script. This is in package format ':pkgname:scriptname', or if just 'scriptname' in the same package.</todefine>
     <explain>Method Scripts allow new object methods to be defined, and can override built-in methods. For example, you may define a method door.wackymethod() or override door.open().</explain>
     <explain>To enable the exported functions in the script, the 'program' in the file must return 1. This is the 'Install()' program that enables the exported methods.</explain>
-    <explain>The exported functions may take any number of parameters</explain>
+    <explain>The object is passed as the first parameter, followed by any number of parameters</explain>
     <explain>To instead call the built-in methods for an object, preceed the name with an underscore '_'. So if you override door.close(), use door._close() to instead call the built-in version.</explain>
     <example>
 // This simple example shows how to override the door.open() method
@@ -221,7 +220,7 @@ program install()
     return 1;
 endprogram
 
-exported function discombobulate(flag1, message) //pass by reference here is ok too!
+exported function discombobulate(widget, flag1, message) //the item comes first, pass by reference is ok too!
     if(flag1 > 3)
         print(message);
         return 1;
@@ -245,7 +244,7 @@ widget.discombobulate(4,"Meaningless message");</example>
     <parameter name="inserttype" value="integer" />
     <parameter name="adding_item" value="Item Ref" />
     <parameter name="existing_stack" value="Item Ref" />
-    <parameter name="amt_to_add" value="integer" />
+    <parameter name="amount_to_add" value="integer" />
 
     <return>If 1, item is allowed to be inserted into the container, else it is not inserted.</return>
     <schedtype>Run To Completion</schedtype>
@@ -255,7 +254,7 @@ widget.discombobulate(4,"Meaningless message");</example>
     <todefine>In the item's itemdesc.cfg entry, the 'CanInsertScript' property defines the location of the can insert script. This is in package format ':pkgname:scriptname', or if just 'scriptname' in the same package, or /scripts/control.</todefine>
     <explain>This script allows control over what items may be inserted into a container by returning 1 or 0. This script is called fairly often, and is run critical, so try not to do too many calculations in it.</explain>
     <explain>IMPORTANT: the first parameter (character) MAY be passed as an uninitialized object if the item was not moved by character (i.e. by a script function or the core), so please check it before you use it.</explain>
-    <explain>inserttype will be INSERT_ADD_ITEM if a new item is being inserted into the container (existing_stack and amt_to_add are uninit), or INSERT_INCREASE_STACK if an existing item's amount is merely being increased (note 'adding_item' can be uninit if one of the CreateItem functions is merely adding to an existing stack, as opposed to a client action)</explain>
+    <explain>inserttype will be INSERT_ADD_ITEM if a new item is being inserted into the container (existing_stack and amount_to_add are uninit), or INSERT_INCREASE_STACK if an existing item's amount is merely being increased (note 'adding_item' can be uninit if one of the CreateItem functions is merely adding to an existing stack, as opposed to a client action)</explain>
     <explain>These are the times when canInsert scripts are called: Client drag/drop, vendor buy: when moving items to the player's backpack, vendor sell: when putting gold in the player's backpack, secure trade, when cancelling or confirming a trade, MoveItemToContainer, CreateItemInContainer, CreateItemInInventory, CreateItemInBackpack.</explain>
     <explain>You should not destroy the adding_item in the CanInsert script.</explain>
     <example>
@@ -366,7 +365,7 @@ const MOVETYPE_COREMOVE   := 1; // moved by the core (eg, MoveItemToLocation().)
     <todefine>In the item's itemdesc.cfg entry, the 'OnInsertScript' property defines the location of the on-insert script. This is in package format ':pkgname:scriptname', or if just 'scriptname' in the same package, or /scripts/control.</todefine>
     <explain>This script allows side effects to be triggered as a result of the item insertion.</explain>
     <explain>IMPORTANT: the first parameter (character) MAY be passed as an uninitialized object if the item was not moved by character (i.e. by a script function or the core), so please check it before you use it.</explain>
-    <explain>inserttype will be INSERT_ADD_ITEM if a new item is being inserted into the container (existing_stack and amt_to_add are uninit), or INSERT_INCREASE_STACK if an existing item's amount is merely being increased (and adding_item is uninit).</explain>
+    <explain>inserttype will be INSERT_ADD_ITEM if a new item is being inserted into the container (existing_stack is the stack the item could join, or uninit if there is none; amount_to_add is the new item's amount), or INSERT_INCREASE_STACK if an existing item's amount is merely being increased (and adding_item is uninit).</explain>
     <explain>These are the times when onInsert scripts are called: Client drag/drop, vendor buy: when moving items to the player's backpack, vendor sell: when putting gold in the player's backpack, secure trade, when cancelling or confirming a trade, MoveItemToContainer, CreateItemInContainer, CreateItemInInventory, CreateItemInBackpack.</explain>
     <example>
 use uo;
@@ -525,7 +524,7 @@ endprogram</example>
     <schedtype>Run To Completion</schedtype>
     <def_prio>critical</def_prio>
     <whencalled>When the item is being unequipped by character, either by client dragging or script function.</whencalled>
-    <wherelives>The 'program' in the unequiptest.src file, in a package or /scripts/misc (only one should exist in the system)</wherelives>
+    <wherelives>The 'program' in a unequiptest.src file in /scripts/misc and in any package. Every one of them is called, and all must return true.</wherelives>
     <todefine></todefine>
     <explain>This script allows side effects to be triggered as a result of the item being unequipped by a character.</explain>
     <explain>This script is common for all items, and is called for each. useful for unequip checks that are the same for all items, so the code does not need to be replicated in all UnEquipScripts.</explain>
@@ -560,7 +559,7 @@ endprogram</example>
     <schedtype>Run To Completion</schedtype>
     <def_prio>critical</def_prio>
     <whencalled>When the item is being equipped by character, either by client dragging or script function.</whencalled>
-    <wherelives>The 'program' in the equiptest.src file, in a package or /scripts/misc (only one should exist in the system)</wherelives>
+    <wherelives>The 'program' in a equiptest.src file in /scripts/misc and in any package. Every one of them is called, and all must return true.</wherelives>
     <todefine></todefine>
     <explain>This script allows side effects to be triggered as a result of the item being equipped by a character.</explain>
     <explain>This script is common for all items, and is called for each. useful for equip checks that are the same for all items, so the code does not need to be replicated in all EquipScripts.</explain>
@@ -589,7 +588,7 @@ endprogram</example>
 <scripttype name="HitScript">
     <prototype>program hitscript(attacker, defender, weapon, armor, basedamage, rawdamage )</prototype>
     <parameter name="attacker" value="Character Ref of player attacking with weapon" />
-    <parameter name="defender" value="Character Ref" />
+    <parameter name="defender" value="Character Ref, or an Item Ref when an attackable item was hit" />
     <parameter name="weapon" value="Weapon Ref" />
     <parameter name="armor" value="Armor Ref, or 0 if no armor was hit." />
     <parameter name="basedamage" value="Integer damage amount due to random weapon damage, strength, and tactics." />
@@ -599,7 +598,7 @@ endprogram</example>
     <def_prio>100</def_prio>
     <whencalled>When a weapon with a hit script defined successfully hits an opponent. (note not called automatically if Attack syshook is called)</whencalled>
     <wherelives>The 'program' in a .src file, in a package or /scripts/items</wherelives>
-    <todefine>In the weapon's itemdesc.cfg entry, the 'HitScript' property defines the location of the hit script. This is in package format ':pkgname:scriptname', or if just 'scriptname' in the same package, or /scripts/control. Also, setting weapon.hitscript allows you to change the script.</todefine>
+    <todefine>In the weapon's itemdesc.cfg entry, the 'HitScript' property defines the location of the hit script. This is in package format ':pkgname:scriptname', or if just 'scriptname' in the same package, or /scripts/items. Also, setting weapon.hitscript allows you to change the script.</todefine>
     <explain>This script allows the scripter to control damage dealt to a defender, equipment, and to trigger extra effects like poisoned weapons.</explain>
     <explain>Only one core-called hitscript may be defined per weapon.</explain>
     <example>
@@ -770,7 +769,7 @@ endprogram</example>
 
 
 <scripttype name="TextCommandScript">
-    <prototype>program textcommand(character, text, uc_text, langcode)</prototype>
+    <prototype>program textcommand(character, text, langcode)</prototype>
     <parameter name="character" value="Character ref activating this script" />
     <parameter name="text" value="String after command name" />
     <parameter name="langcode" value="3-character string, representing the client's language code, i.e. 'ENU', 'DEU', 'RUS', etc.(exist if client used unicode speech)" />
@@ -784,7 +783,6 @@ endprogram</example>
     <explain>Lots of things can be done with this script type, including creating objects, destroying them, showing gump menus, teleporting, or anything that the core functions allow!</explain>
     <explain>'text' is all the text after the command name. I.e. '.createstack 0xEED 100' would make 'text' be '0xEED 100'. This is a great place to use SplitWords (note result is still a string, so use Cint() if expecting integers).</explain>
     <explain>Only one text command script may be active on a player at a time.</explain>
-    <explain>Unicode array: array of integers representing unicode characters</explain>
     <example>
 // a teleport script. Should be entered with x y z numbers after the name.
 use uo;
@@ -868,6 +866,7 @@ endfunction
     <whencalled>When a player double clicks a item.</whencalled>
     <wherelives>The 'program' in dblclickitem.src file, only in /scripts/misc</wherelives>
     <todefine>If the compiled file exists it is automatically called on doubleclick.</todefine>
+    <explain>It runs in addition to the normal double-click handling: the item's use script (or snoop script) still runs afterwards.</explain>
     <relatedobj>Character</relatedobj>
 </scripttype>
 
@@ -994,7 +993,7 @@ endprogram</example>
     <parameter name="skillids" value="Array of the 3 integer skill IDs chosen." />
     <parameter name="profession" value="Integer" />
     <return>return value ignored</return>
-    <schedtype>Run To Completion</schedtype>
+    <schedtype>Normal, critical (runs after the logon script)</schedtype>
     <def_prio>critical</def_prio>
     <whencalled>When a new player character is created by a client.</whencalled>
     <wherelives>The 'program' in oncreate.src file, only in /scripts/misc</wherelives>
@@ -1187,7 +1186,7 @@ endfunction</example>
     <wherelives>As exported functions in a .src, as defined in syshook.cfg or uopacket.cfg.</wherelives>
     <todefine>Define a system hook script in a syshook.cfg or a packet hook script in a uopacket.cfg.</todefine>
     <explain>The valid system hook names are:</explain>
-    <explain><code>CheckSkill, OpenSpellbook, GetBookPage, CombatAdvancement, ParryAdvancement, Attack, Pushthrough, SpeechMul, HitMiss, OnCast, CanDecay, Ouch, CanDie, UnHide, CloseCustomHouse, WarmodeChange, CanTrade, ConsumeAmmunition</code></explain>
+    <explain><code>CheckSkill, OpenSpellbook, GetBookPage, CombatAdvancement, ParryAdvancement, Attack, Pushthrough, SpeechMul, HitMiss, OnCast, CanDecay, Ouch, CanDie, UnHide, CloseCustomHouse, WarmodeChange, CanTrade, TradeCurrencyBalance, OnTradeComplete, ConsumeAmmunition</code></explain>
     <explain>You can use any name in packet hook script (ReceiveFunction/SendFunction - you can find examples in packethooks.txt).</explain>
 	  <explain>Note: You must define a "program" named scriptname in the file scriptname. This program should perform any substantive initialization for supporting the individual hooks in the file. Return 1 to install the hooks, or 0 to disable. This will be run only once on startup.</explain>
     <explain><code>CheckSkill:</code></explain>
@@ -1197,11 +1196,11 @@ endfunction</example>
     <explain><code>GetBookPage:</code></explain>
     <explain>not implimented</explain>
     <explain><code>CombatAdvancement:</code></explain>
-    <explain>params: CharRef character, WeaponRef weapon, CharRef opponent. When called: Whenever a character attacks another, before hit is determined. Used to override normal combat skill advancement.</explain>
+    <explain>params: CharRef character, WeaponRef weapon, opponent (a CharRef, or an ItemRef for an attackable item). When called: Whenever a character attacks another, before hit is determined. Used to override normal combat skill advancement.</explain>
     <explain><code>ParryAdvancement:</code></explain>
     <explain>params: CharRef character, WeaponRef weapon, CharRef opponent, ItemRef opponent_shield. When called: A Character attacks another whom wields a shield, before parry success is determined. Used to override 'parry' skill advancement.</explain>
     <explain><code>Attack:</code></explain>
-    <explain>params: CharRef character, CharRef opponent. When called: A Character attacks another. IMPORTANT: completely overrides core handling of combat, including the above advancement hooks and ammunition hooks. You must handle all of combat yourself in a script if you use this hook (determining hits, applying damage, destroying ammo, skill advancement, etc). Since it is called for every attack, this is a very CPU expensive hook to implement.</explain>
+    <explain>params: CharRef character, opponent (a CharRef, or an ItemRef for an attackable item). When called: A Character attacks another. IMPORTANT: completely overrides core handling of combat, including the above advancement hooks and ammunition hooks. You must handle all of combat yourself in a script if you use this hook (determining hits, applying damage, destroying ammo, skill advancement, etc). Since it is called for every attack, this is a very CPU expensive hook to implement. Return: 1 if the script handled the attack, 0 to let the core carry on with its normal combat.</explain>
     <explain><code>Pushthrough:</code></explain>
     <explain>params: CharRef character, Array of CharRefs in destination tile. When called: on EVERY move of EVERY character, whenever the target tile already has other mobiles in it. Return: true if walk ok, false to block walk. Used to override the default core behavior of blocking the movement if a tile is already occupied by another mobile (see MobilesBlockNpcMovement in servspecopt.cfg). NOTE: The client also performs pushthrough checks (for some realms) and must be patched if you only want server-side checks. Since this critical script is called so often, it should be kept short.</explain>
     <explain><code>SpeechMul:</code></explain>
@@ -1221,13 +1220,17 @@ endfunction</example>
 	  <explain><code>ReceiveFunction:</code></explain>
 	  <explain>params: CharRef character, Packet byref packet. When called: When the server receives a packet by client. Return: 0 if you wish POL to perform its normal data processing on the packet (if any default packet handler exists for this packet ID), or 1 if you wish POL to do no processing on the packet (i.e. your script handled it fully).</explain>
 	  <explain><code>SendFunction:</code></explain>
-	  <explain>params: CharRef character, Packet byref packet. When called: When the server will send a packet to the client. Return: 0 if you wish POL to perform its normal data processing on the packet (if any default packet handler exists for this packet ID), or 1 if you wish POL to do no processing on the packet (i.e. your script handled it fully). You MUST NOT use the SendPacket or SendAreaPacket methods on the passed-in packet with SendFunction. Rather, edit the packet as you wish, and return 0. POL will send the packet as normal. You may create and send a different packet (NOT the same Packet ID, else the send functions will loop) from within this function, but note the sending order will be created packet, then hooked packet (if you return 0).</explain>
+	  <explain>params: CharRef character, Packet byref packet. When called: When the server will send a packet to the client. Return: 0 if you wish POL to perform its normal data processing on the packet (if any default packet handler exists for this packet ID), or 1 if you wish POL to do no processing on the packet (i.e. your script handled it fully). You MUST NOT use the SendPacket or SendAreaPacket methods on the passed-in packet with SendFunction. Rather, edit the packet as you wish, and return 0. POL will send the packet as normal. You may create and send a different packet (NOT the same Packet ID, else the send functions will loop) from within this function, but note that it is queued and goes out after the hooked packet (if you return 0).</explain>
     <explain><code>CloseCustomHouse:</code></explain>
     <explain>params: CharRef mobile, MultiRef multi. When called: When mobiles quits house editing. Return: Ignored.</explain>
     <explain><code>WarmodeChange:</code></explain>
     <explain>params: CharRef mobile, Integer new_status. When called: When mobile changes the warmode. Return: Ignored.</explain>
     <explain><code>CanTrade:</code></explain>
     <explain>params: CharRef mobile, CharRef drop_on, ItemRef item. When called: When dropping an item on a character or when trying to add an item to a tradewindow. Return: 0 disallow trade, 1 core will continue.</explain>
+    <explain><code>TradeCurrencyBalance:</code></explain>
+    <explain>params: CharRef character. When called: When the core sends or checks how much the character may offer in the secure trade window, so keep it cheap. Only called if EnableTradeCurrency in servspecopt.cfg is on. Return: struct{ gold, platinum }. A missing member is left to the core: the gold coins in the backpack, and no platinum. Any other return value leaves both to the core. Platinum needs an OnTradeComplete hook too. See syshook.cfg.</explain>
+    <explain><code>OnTradeComplete:</code></explain>
+    <explain>params: CharRef character1, CharRef character2, Struct offer1, Struct offer2. character1 is the one who accepted last. Each offer is a struct{ gold, platinum }. When called: When both sides have accepted a secure trade, before anything changes hands, also if EnableTradeCurrency is off. Return: 1 core moves the gold, 2 the script has moved it, 0 cancel the trade. The core never moves platinum. See syshook.cfg for the cases in which the trade does not complete although the hook has run.</explain>
     <explain><code>ConsumeAmmunition:</code></explain>
     <explain>params: CharRef attacker, ItemRef weapon. When called: the combat system goes to perform the ammunition consumption check. Note: This is overruled by an active Combat Hook Return: 0 disallow fire, 1 fire weapon, -1 use core consumption.</explain>
     <example>
@@ -1445,7 +1448,7 @@ endprogram</example>
     <parameter name="character" value="Character ref" />
     <parameter name="of_who" value="Character ref" />
     <parameter name="mode" value="Integer" />
-    <parameter name="uctext" value="Unicode character array" />
+    <parameter name="uctext" value="String with the new profile text in update mode, 0 in request mode" />
     <return>return value ignored</return>
     <schedtype>Normal</schedtype>
     <def_prio>100</def_prio>
@@ -1453,7 +1456,7 @@ endprogram</example>
     <wherelives>The 'program' in charprofile.src file, only in /scripts/misc</wherelives>
     <todefine>Automatically called if file exists.</todefine>
     <explain>if mode==0 (request) uctext is 0<br/>
-        if mode==1 (update) uctext is new unicode array</explain>
+        if mode==1 (update) uctext is the new profile text as a string</explain>
     <example>
 use uo;
 program CharProfile(character, of_who, mode, uctext)
@@ -1474,7 +1477,7 @@ endprogram</example>
     <parameter name="what" value="Object, reference to the item or mobile clicked" />
     <return>return value ignored</return>
     <schedtype>Normal</schedtype>
-    <def_prio>10</def_prio>
+    <def_prio>100</def_prio>
     <whencalled>When a player single clicks an item, another player or an npc and UOFeatureEnable 0x08 is set.</whencalled>
     <wherelives>The 'program' in popupmenu.ecl file, only in /scripts/misc</wherelives>
     <todefine>Automatically called if file exists.</todefine>
@@ -1506,8 +1509,9 @@ endprogram</example>
     <wherelives>The 'program' in customhousecommit.ecl file, only in /scripts/misc</wherelives>
     <todefine>Automatically called if file exists.</todefine>
     <explain>To accept the changes call new method house.acceptcommit(chr,1) or
-        house.acceptcommit(chr,0) to drop them. Unless you drop changes explicitly,
-        the changes will be implicitly accepted.</explain>
+        house.acceptcommit(chr,0) to drop them. The design is applied only when the script calls
+        house.acceptcommit(chr,1); until it calls acceptcommit, further commits of that house are refused. Without a
+        customhousecommit script the changes are accepted directly.</explain>
     <explain>Main purpose should be calculation of cost (with delta support for later changes),
         link establishing of houseteleporters (0x181D - 0x1828)
         and adding a signhanger/sign if you didnt added it during multifoundation buildup.</explain>

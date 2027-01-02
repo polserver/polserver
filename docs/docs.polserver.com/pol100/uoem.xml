@@ -4,14 +4,17 @@
 <ESCRIPT>
   <fileheader fname="UO.em">
     <filedesc>Functions that interact with and alter UO game world data, including server-client messages.</filedesc>
-    <datemodified>01/01/2027</datemodified>
+    <datemodified>01/02/2027</datemodified>
 
 <constant>// CreateMulti flags</constant>
-<constant>// only for house creation:</constant>
+<constant>// only for house creation and house.set_multiid():</constant>
 <constant>const CRMULTI_IGNORE_MULTIS     := 0x0001;  // ignore intersecting multis</constant>
 <constant>const CRMULTI_IGNORE_OBJECTS    := 0x0002;  // ignore dynamic objects</constant>
 <constant>const CRMULTI_IGNORE_WORLDZ     := 0x0004;  // ignore standability, relative Z, world height</constant>
 <constant>const CRMULTI_IGNORE_ALL        := 0x0007;</constant>
+<constant>// only for house.set_multiid():</constant>
+<constant>const CRMULTI_KEEP_COMPONENTS     := 0x0000;</constant>
+<constant>const CRMULTI_RECREATE_COMPONENTS := 0x0008;</constant>
 <constant>// only for boat creation:</constant>
 <constant>const CRMULTI_FACING_NORTH      := 0x0000;</constant>
 <constant>const CRMULTI_FACING_EAST       := 0x0100;</constant>
@@ -221,8 +224,8 @@
 <constant>const CLOSE_PROFILE   := 8;</constant>
 <constant>const CLOSE_CONTAINER := 12;</constant>
 <constant>//SendCharProfile</constant>
-<constant>const CHARPROFILE_NO_UNEDITABLE_TEXT := array;</constant>
-<constant>const CHARPROFILE_NO_EDITABLE_TEXT := array;</constant>
+<constant>const CHARPROFILE_NO_UNEDITABLE_TEXT := "";</constant>
+<constant>const CHARPROFILE_NO_EDITABLE_TEXT := "";</constant>
 <constant>//Accessible</constant>
 <constant>const ACCESSIBLE_DEFAULT := -1; // uses the default from ssopt</constant>
 <constant>const ACCESSIBLE_IGNOREDISTANCE := -2; // ignores the range check</constant>
@@ -287,12 +290,16 @@ container
   INVENTORIES! For normal containers, use CreateItemInContainer().
   </explain>
   <explain>Note: Will call the container's canInsert and onInsert scripts.</explain>
+  <explain>If the item's create script returns a false value, that value is returned instead of the item.</explain>
   <return>Item reference or Error</return>
   <error>"A parameter was invalid"</error>
   <error>"That is not a container" if container.isa(POLCLASS_CONTAINER) == false</error>
   <error>"That container is full" if weight would be > 65535, or if would exceed maximum # of items</error>
   <error>"Failed to create that item type"</error>
   <error>"Could not insert item into container." if canInsert script returns false</error>
+  <error>"No slots available in this container"</error>
+  <error>"Item was destroyed in CanInsert Script"</error>
+  <error>"Could not add the item to the container."</error>
   <related>Container</related>
   <related>Item</related>
   <relatedcfg>itemdesc.cfg</relatedcfg>
@@ -628,13 +635,12 @@ type:
   <parameter name="enabled" value="integer (0 or 1)" />
   <explain>Creates a new player account with the specified account name, password.</explain>
   <explain>Notes: If enabled == 0, player cannot log in.</explain>
-  <explain>Only accepts Alphanumeric characters for account name. Control characters, '{' '}', and spaces not allowed.</explain>
-  <explain>Passwords cannot contain whitespace or control characters.</explain>
+  <explain>Account names and passwords may use ASCII letters, digits and punctuation. Spaces, control characters, '{' and '}' are not allowed.</explain>
   <return>Account Reference for the new account on success</return>
   <error>"Account already exists"</error>
   <error>"Invalid parameter type"</error>
-  <error>"Attempted to create account with non-alphanumeric characters."</error>
   <error>"Attempted to use password in account creation with non-allowed characters."</error>
+  <error>"Attempted to use username in account creation with non-allowed characters."</error>
   <related>Account</related>
 </function>
 
@@ -662,12 +668,14 @@ type:
   <explain>Deletes a Multi item from the world.</explain>
   <explain>Notes: House: Moves all characters and items inside multi to ground.
          Boat: Requires hold be empty, deck be empty, and have no mobiles logged-out on boat.</explain>
+  <explain>The multi's itemdesc.cfg DestroyScript runs first; if it returns a false value, that value is returned and the multi is kept.</explain>
   <return>1 on success</return>
   <error>"WTF!? Don't know what kind of multi that is!" if not a boat or a house</error>
   <error>"Invalid parameter type"</error>
   <error>Boat Errors:"There is cargo in the ship's hold"</error>
   <error>"There are logged-out characters on the deck"</error>
   <error>"The deck is not empty"</error>
+  <error>"House currently being customized."</error>
   <related>House</related>
   <related>Boat</related>
 </function>
@@ -683,8 +691,8 @@ type:
 <function name="SendEvent">
   <prototype>SendEvent( npc, event )</prototype>
   <parameter name="npc" value="Character Reference to an NPC" />
-  <parameter name="event" value="integer" />
-  <explain>Sends the integer event (either a combination of system events, or one user-defined event) to the 
+  <parameter name="event" value="any value; usually a struct with a type member" />
+  <explain>Sends the event (an integer, a struct or any other value) to the 
 NPC's control script.</explain>
   <return>1 on success</return>
   <error>"Invalid parameter"</error>
@@ -719,7 +727,7 @@ NPC's control script.</explain>
   <parameter name="propertyname" value="string" />
   <parameter name="minvalue" value="integer" />
   <explain>Each element's objtype in "objlist" is looked up in the config file referenced by "configfile".
-        if the object's value for "propertyname" is less than "minvalue", its objtype is included in the returned array.</explain>
+        if the object's value for "propertyname" is less than or equal to "minvalue", its objtype is included in the returned array.</explain>
   <explain>Notes: Example: gets all the bowcraft items you can make given the amount of logs selected.
 <code>
 //Returns all the objtypes in the "BowcraftCarving" entry in menus.cfg:
@@ -829,9 +837,11 @@ return objtypes;</code></explain>
   <parameter name="character" value="Character Reference" />
   <explain>Disconnects the character's client.</explain>
   <explain>Notes: Fun!</explain>
+  <explain>Accepts a character or a Client object.</explain>
   <return>1 on success</return>
-  <error>"Invalid parameter"</error>
-  <error>"No client is attached"</error>
+  <error>"Invalid parameter type"</error>
+  <error>"No client attached"</error>
+  <error>"Client is disconnected"</error>
   <related>Character</related>
 </function>
 
@@ -887,6 +897,7 @@ const LH_FLAG_INCLUDE_HIDDEN    := 2;       // include hidden characters</code><
   <error>"Invalid parameter type"</error>
   <error>"No client attached"</error>
   <error>"Client is already selecting a color"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>Character</related>
   <related>Item</related>
 </function>
@@ -943,6 +954,7 @@ const SENDDIALOGMENU_FORCE_OLD  := 0x01;</code></explain>
   <error>"No client attached"</error>
   <error>"Buffer length exceeded" (64K byte)</error>
   <error>"GumpID out of range"</error>
+  <error>"Script can't be blocked" when called from a script that may not wait, such as a run-to-completion hook. Use DisplayDialogGump there.</error>
   <related>Character</related>
   <related>Dictionary</related>
   <related>Array</related>
@@ -959,6 +971,7 @@ Instares.</explain>
   <error>"Invalid parameter type"</error>
   <error>"No client attached"</error>
   <error>"Client busy with another instares dialog"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>Character</related>  
 </function> 
 
@@ -1033,7 +1046,8 @@ exported function GetContents(book)   // returns an array of all lines</code></e
   <explain>Notes: Core will send Item Description using AoS Tooltips in any case if flag VENDOR_SEND_AOS_TOOLTIP is set. This will correct problems with Item Descriptions in newer Clients, but maybe freeze ancient Clients...</explain>
   <explain>Notes: uo.em constants for this function:
 <code>
-const VENDOR_SEND_AOS_TOOLTIP   := 0x01;</code></explain>
+const VENDOR_SEND_AOS_TOOLTIP   := 0x01;
+const VENDOR_BUYABLE_CONTAINER_FILTER := 0x02; // filter items by what is in the buyable container</code></explain>
   <return>1 on success</return>
   <error>"A parameter was invalid"</error>
   <error>"No client connected to character"</error>
@@ -1041,6 +1055,7 @@ const VENDOR_SEND_AOS_TOOLTIP   := 0x01;</code></explain>
   <error>"Parameter 2 must be a container"</error>
   <error>"Character has no backpack"</error>
   <error>"The sell list is too long to send" when what the character could sell does not fit into one packet. No window is opened.</error>
+  <error>"Parameter 3 must be a container" with VENDOR_BUYABLE_CONTAINER_FILTER</error>
   <related>Character</related>
   <related>Container</related>
 </function>
@@ -1088,10 +1103,13 @@ const TE_CANCEL_ENABLE  := 1;
 const TE_STYLE_DISABLE  := 0;
 const TE_STYLE_NORMAL   := 1;
 const TE_STYLE_NUMERICAL:= 2;</code></explain>
+  <explain>If the reply contains any character that is not printable ASCII, the function returns 0 instead of the text.</explain>
   <return>A String on success
        0 if gump was cancelled.</return>
   <error>"Invalid parameter"</error>
   <error>"No client attached"</error>
+  <error>"Client busy with another textentry dialog"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>Character</related>
 </function>
 
@@ -1216,7 +1234,6 @@ const TE_STYLE_NUMERICAL:= 2;</code></explain>
   <error>"Invalid parameter"</error>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for Realm"</error>
-  <error>"Location out of bounds"</error>
   <error>"Nowhere" if one could not stand at any z value of x,y</error>
 </function>
 
@@ -1265,6 +1282,7 @@ const TE_STYLE_NUMERICAL:= 2;</code></explain>
   <return>0 if sight blocked</return>
   <return>1 if object1 has LOS to object2</return>
   <error>none (returns 0 on invalid parameter)</error>
+  <error>"Object is in no realm to look out from" when the object is in a storage area or on a cursor</error>
   <related>UObject</related>
 </function>
 
@@ -1288,8 +1306,9 @@ const TE_STYLE_NUMERICAL:= 2;</code></explain>
   <explain>Tests if character has Line-of-sight to coordinate</explain>
   <return>1 if character has line-of-sight to (x,y,z)</return>
   <return>0 if character does not have line-of-sight to (x,y,z)</return>
-  <error>(returns 0 on invalid parameter)</error>
+  <error>(returns uninit on invalid parameter)</error>
   <error>"Invalid Coordinates for realm"</error>
+  <error>"Object is in no realm to look out from" when the object is in a storage area or on a cursor</error>
   <related>Character</related>
 </function>
 
@@ -1310,16 +1329,18 @@ const TE_STYLE_NUMERICAL:= 2;</code></explain>
   <parameter name="z" value="Integer world coordinates" />
   <parameter name="realm" value="String - case-sensitive name of the realm" />
   <parameter name="objtype" value="Integer objtype, OR String ObjtypeName, OR GetItemDescriptor struct." />
-  <parameter name="amount" value="Integer (0..60000)" />
+  <parameter name="amount" value="Integer (1..60000)" />
   <explain>Creates an item at an arbitrary location. </explain>
   <explain> Amount specifies how large the stack should be. </explain>
   <explain>Runs the item's create script, if any.</explain>
+  <explain>If the item's create script returns a false value, that value is returned instead of the item.</explain>
   <return>Item Reference on success</return>
   <error>"Invalid parameter type"</error>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for Realm"</error>
   <error>"That item is not stackable.  Create one at a time."</error>
   <error>"Unable to create item of objtype X"</error>
+  <error>"Could not place the item in the world."</error>
   <related>Item</related>
   <relatedcfg>itemdesc.cfg</relatedcfg>
 </function>
@@ -1328,19 +1349,24 @@ const TE_STYLE_NUMERICAL:= 2;</code></explain>
   <prototype>CreateItemInBackpack( of_character, objtype, amount := 1, x := -1, y := -1 )</prototype>
   <parameter name="of_character" value="Character Reference" />
   <parameter name="objtype" value="Integer objtype, OR String ObjtypeName, OR GetItemDescriptor struct." />
-  <parameter name="amount" value="Integer (optional, 0..60000)" />
+  <parameter name="amount" value="Integer (optional, 1..60000)" />
   <parameter name="x" value="Integer coords inside container gump (optional)" />
   <parameter name="y" value="Integer coords inside container gump (optional)" />
   <explain>Creates an item in a character's backpack. </explain>
   <explain>Notes: Adds to an existing stack in the top level of the container, if an appropriate stack can be found (meaning, can hold the new amount, the existing item stack has color equal to its itemdesc.cfg color property AND has equal CProps as its itemdesc.cfg entry (not counting locally and globally ignored cprops).  If no appropritate stack is found, creates a new stack. </explain>
   <explain>Runs the item's create script, if any.</explain>
   <explain>Calls the container's canInsert and onInsert scripts, if any.</explain>
+  <explain>If the item's create script returns a false value, that value is returned instead of the item.</explain>
   <return>Item Reference on success</return>
   <error>"A parameter was invalid."</error>
   <error>"Character has no backpack."</error>
   <error>"That item is not stackable.  Create one at a time."</error>
   <error>"That container is full"</error>
   <error>"Failed to create that item type"</error>
+  <error>"Could not insert item into container." when the CanInsert script refuses</error>
+  <error>"No slots available in this container"</error>
+  <error>"Item was destroyed in CanInsert Script"</error>
+  <error>"Could not add the item to the container."</error>
   <related>Character</related>
   <related>Item</related>
   <relatedcfg>itemdesc.cfg</relatedcfg>
@@ -1351,19 +1377,24 @@ const TE_STYLE_NUMERICAL:= 2;</code></explain>
   <prototype>CreateItemInContainer( container, objtype, amount := 1, x := -1, y := -1 )</prototype>
   <parameter name="container" value="Container Reference" />
   <parameter name="objtype" value="Integer objtype, OR String ObjtypeName, OR GetItemDescriptor struct." />
-  <parameter name="amount" value="Integer (optional, 0..60000)" />
+  <parameter name="amount" value="Integer (optional, 1..60000)" />
   <parameter name="x" value="Integer coords inside container gump (optional)" />
   <parameter name="y" value="Integer coords inside container gump (optional)" />
   <explain>Creates an item in a container. </explain>
   <explain>Notes: Adds to an existing stack in the top level of the container, if an appropriate stack can be found (meaning, can hold the new amount, the existing item stack has color equal to its itemdesc.cfg color property AND has equal CProps as its itemdesc.cfg entry (not counting locally and globally ignored cprops).  If no appropritate stack is found, creates a new stack. </explain>
   <explain>Runs the item's create script, if any.</explain>
   <explain>Calls the container's canInsert and onInsert scripts, if any.</explain>
+  <explain>If the item's create script returns a false value, that value is returned instead of the item.</explain>
   <return>Item Reference on success</return>
   <error>"A parameter was invalid"</error>
   <error>"That is not a container"</error>
   <error>"That item is not stackable.  Create one at a time."</error>
   <error>"That container is full"</error>
   <error>"Failed to create that item type"</error>
+  <error>"Could not insert item into container." when the CanInsert script refuses</error>
+  <error>"No slots available in this container"</error>
+  <error>"Item was destroyed in CanInsert Script"</error>
+  <error>"Could not add the item to the container."</error>
   <related>Item</related>
   <related>Container</related>
   <relatedcfg>itemdesc.cfg</relatedcfg>
@@ -1371,7 +1402,7 @@ const TE_STYLE_NUMERICAL:= 2;</code></explain>
 </function>
 
 <function name="CreateNpcFromTemplate">
-  <prototype>CreateNpcFromTemplate( template, x, y, z, override_properties := 0, realm := _DEFAULT_REALM)</prototype>
+  <prototype>CreateNpcFromTemplate( template, x, y, z, override_properties := 0, realm := _DEFAULT_REALM, forcelocation := 0 )</prototype>
   <parameter name="template" value="String" />
   <parameter name="x" value="Integer world coordinates" />
   <parameter name="y" value="Integer world coordinates" />
@@ -1567,6 +1598,7 @@ const LIST_IGNORE_Z             := 0x40000000; // Ignore Z-Value and list everyt
   <explain>Notes: Finds living, non-hidden mobiles within range tiles of object, that have LOS with it. </explain>
   <return>An Array of Character References on success</return>
   <error>"Invalid parameter"</error>
+  <error>"Object is in no realm to look out from" when the object is in a storage area or on a cursor</error>
   <related>UObject</related>
 </function>
 
@@ -1607,7 +1639,9 @@ const LIST_IGNORE_Z             := 0x40000000; // Ignore Z-Value and list everyt
 const LISTEX_FLAG_NORMAL := 0x01;
 const LISTEX_FLAG_HIDDEN := 0x02;
 const LISTEX_FLAG_GHOST  := 0x04;
-const LISTEX_FLAG_CONCEALED  := 0x08;</code></explain>
+const LISTEX_FLAG_CONCEALED  := 0x08;
+const LISTEX_FLAG_PLAYERS_ONLY := 0x10;
+const LISTEX_FLAG_NPC_ONLY := 0x20;</code></explain>
 
   <explain>Notes: 19 is used for the Z-Range or use LIST_IGNORE_Z constant as Z Parameter to list all Items ignoring Z-Value.
     Rectangular range is used - x-range and y-range are compared independently.</explain>
@@ -1648,8 +1682,7 @@ const LIST_IGNORE_Z             := 0x40000000; // Ignore Z-Value and list everyt
 <code>
 const JOURNAL_PRINT_NAME  := 0x00; // Implicit.  Print's the object's description / npc's name in the journal.
 const JOURNAL_PRINT_YOU_SEE := 0x01; // Will print "You see:" in the journal.</code></explain>
-  <return>0 if text was too long (>200 characters)</return>
-  <return>1 on success</return>
+  <return>1 on success. Text longer than 200 characters is cut to 200.</return>
   <error>"A parameter was invalid"</error>
   <related>UObject</related>
 </function>
@@ -1669,8 +1702,7 @@ const JOURNAL_PRINT_YOU_SEE := 0x01; // Will print "You see:" in the journal.</c
 <code>
 const JOURNAL_PRINT_NAME  := 0x00; // Implicit.  Print's the object's description / npc's name in the journal.
 const JOURNAL_PRINT_YOU_SEE := 0x01; // Will print "You see:" in the journal.</code></explain>
-  <return>0 if text was too long (>200 characters)</return>
-  <return>1 on success</return>
+  <return>1 on success, 0 if the character has no client. Text longer than 200 characters is cut to 200.</return>
   <error>"A parameter was invalid"</error>
   <related>UObject</related>
   <related>Character</related>
@@ -1808,7 +1840,7 @@ const TGTOPT_NOCHECK_LOS    := 0x0000; // to be explicit
 const TGTOPT_HARMFUL        := 0x0002;
 const TGTOPT_NEUTRAL        := 0x0000; // to be explicit
 const TGTOPT_HELPFUL        := 0x0004;
-const TGTOPT_ALLOW_NONLOCAL :- 0x0008;</code></explain>
+const TGTOPT_ALLOW_NONLOCAL := 0x0008;</code></explain>
     <explain>
        The first 2 options specify if Line-of-sight to the targetting obejct should be checked or not.
        The last 3 options are involved with the reputation system. Use TGTOPT_HARMFUL if the effect that
@@ -1819,6 +1851,7 @@ const TGTOPT_ALLOW_NONLOCAL :- 0x0008;</code></explain>
   <error>"Invalid parameter type"</error>
   <error>"No client connected"</error>
   <error>"Client busy with another target cursor"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>UObject</related>
   <related>Character</related>
 </function>
@@ -1839,6 +1872,7 @@ members: structure.x,structure.y,structure.z,structure.realm - containing the lo
   <error>"Invalid parameter type"</error>
   <error>"Mobile has no active client"</error>
   <error>"Client has an active target cursor"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>Character</related>
 </function>
 
@@ -1884,6 +1918,7 @@ members: structure.x,structure.y,structure.z,structure.realm - containing the lo
   <error>"Client is busy, or menu is empty"</error>
   <error>"Menu too large"</error>
   <error>"No client attached"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>Character</related>
   <relatedcfg>menus.cfg</relatedcfg>
 </function>
@@ -1999,6 +2034,7 @@ const ACTION_REPEAT       := 1;</code></explain>
        explode = 0/1 show an explosion at destination at the end of the effect?</explain>
   <return>1 on success</return>
   <error>none (returns 0 if invalid parameter)</error>
+  <error>"Realms must match"</error>
   <related>UObject</related>
 </function>
 
@@ -2094,6 +2130,7 @@ const ACTION_REPEAT       := 1;</code></explain>
   <explain>Calls the item's original container's (if any) canRemove and onRemove scripts, if any.</explain>
   <explain>If add_to_existing_stack == 1 and there is no stack in the container, it will return Error "There is no existing stack", so its up to scripts to check this.</explain>
   <explain>If add_to_existing_stack == 2 and there is no stack in the container, it will just add as a new item like when add_to_existing_stack == 0.</explain>
+  <explain>When the item joins an existing stack, the moved item is merged into that stack and destroyed; the function still returns 1.</explain>
   <return>1 on success</return>
   <error>"Invalid parameter type"</error>
   <error>"That is immobile"</error>
@@ -2104,6 +2141,15 @@ const ACTION_REPEAT       := 1;</code></explain>
   <error>"Container is too full to add that"</error>
   <error>"Item cannot be unequipped"</error>
   <error>"There is no existing stack"</error>
+  <error>"Could not remove item from its container." when the CanRemove script refuses</error>
+  <error>"Item was destroyed in CanRemove script"</error>
+  <error>"Could not insert item into container." when the CanInsert script refuses</error>
+  <error>"Item was destroyed in CanInsert Script"</error>
+  <error>"Item was destroyed in Equip Script"</error>
+  <error>"Item was destroyed in OnRemove script"</error>
+  <error>"Item was destroyed in OnInsert script"</error>
+  <error>"Could not add to existing stack" when the stack's CanInsert script refuses</error>
+  <error>"No slots available in new container"</error>
   <related>Item</related>
   <related>Container</related>
 </function>
@@ -2113,6 +2159,7 @@ const ACTION_REPEAT       := 1;</code></explain>
   <parameter name="item" value="Item Reference" />
   <parameter name="amount" value="Integer" />
   <explain>Decreases the stack size of an item.  If nothing is left, deletes the item. </explain>
+  <explain>amount must be between 1 and the item's stack limit from itemdesc.cfg.</explain>
   <return>1 on success</return>
   <error>"Invalid parameter type"</error>
   <error>"That item is being used."</error>
@@ -2134,7 +2181,12 @@ houses only:
 const CRMULTI_IGNORE_MULTIS     := 0x0001; //ignore intersecting multis
 const CRMULTI_IGNORE_OBJECTS    := 0x0002; //ignore dynamic objects
 const CRMULTI_IGNORE_WORLDZ     := 0x0004; //ignore standability,relative Z,world height
-const CRMULTI_IGNORE_ALL        := 0x0007; </code></explain>
+const CRMULTI_IGNORE_ALL        := 0x0007;
+boats only:
+const CRMULTI_FACING_NORTH      := 0x0000;
+const CRMULTI_FACING_EAST       := 0x0100;
+const CRMULTI_FACING_SOUTH      := 0x0200;
+const CRMULTI_FACING_WEST       := 0x0300;</code></explain>
   <explain>objtype must be a multi type as defined in itemdesc.cfg having a type House or Boat.</explain>
   <explain>For Boats: Position must be passable - every part of the hull sits on water, and no
                 hull location is occupied by the hull of another ship, nor a static or
@@ -2183,11 +2235,12 @@ const CRMULTI_FACING_WEST       := 0x0300;</code></explain>
     var loc := TargetMultiPlacement( who, 0x6071, 0, 0, dims.ymax );
     if(!loc) return; endif
     var house := CreateMultiAtLocation( loc.x, loc.y - dims.ymax, loc.z, 0x6071, 0, who.realm );</code></explain>
-  <return>A Structure (x,y,z) containing the location targetted on success</return>
+  <return>The same struct as TargetCoordinates (x, y, z, objtype, realm, and the targeted item, mobile or multi if any) on success; 0 if cancelled.</return>
   <error>"Invalid parameter type"</error>
   <error>"No client attached"</error>
   <error>"Client busy with another target cursor"</error>
   <error>"Object Type is out of range for Multis"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>House</related>
   <related>Boat</related>
   <related>Character</related>
@@ -2202,7 +2255,9 @@ const CRMULTI_FACING_WEST       := 0x0300;</code></explain>
         speech events, which are sent to "at_object"'s control script (use wait_for_event()
         to retreive the event).</explain>
   <explain>uo.em constants for flags:
-          const LISTENPT_HEAR_GHOSTS      := 0x01;</explain>
+          const LISTENPT_HEAR_GHOSTS      := 0x01; // hear ghost speech in addition to living speech
+          const LISTENPT_HEAR_TOKENS      := 0x02; // also hear speech tokens (only with servspecopt SeperateSpeechTokens)
+          const LISTENPT_NO_SPEECH        := 0x04; // hear no normal speech (only with servspecopt SeperateSpeechTokens)</explain>
   <return>1 on success</return>
   <error>"Invalid parameter type"</error>
   <error>"Already registered for speech events"</error>
@@ -2272,6 +2327,7 @@ equal to n.  Thus you can request 0-40  units in groups of 5, etc. </explain>
   <error>"Invalid Coordinates for Realm"</error>
   <error>"No resource by that name"</error>
   <error>"No resource region at that location"</error>
+  <error>"b must be &gt;= 0" when b is 0 or less</error>
   <relatedcfg>resource.cfg</relatedcfg>
 </function>
 
@@ -2455,7 +2511,7 @@ const FP_IGNORE_DOORS           := 0x02;    // ignore Doors (you've to open door
   <explain>Returns struct with coords of _relative_ distances from center. xmin and ymin are _negative_.</explain>
   <return>Struct with "xmin", "xmax", "ymin", "ymax".</return>
   <error>"Invalid parameter"</error>
-  <error>"Multi Graphic not found"</error>
+  <error>"MultiID not found"</error>
   <related>Multi</related>
 </function>
 
@@ -2576,7 +2632,7 @@ const ITEMS_IGNORE_MULTIS       := 0x02;    // Don't list Multi Items
 
 // special value for List[Items/Mobiles/Statics]*
 const LIST_IGNORE_Z             := 0x40000000; // Ignore Z-Value and list everything</code></explain>
-  <return>Array of Structs with members "x", "y", "z", "objtype" and "hue" or Error.</return>
+  <return>Array of Structs with members "x", "y", "z", "objtype" and, for statics only, "hue", or Error.</return>
   <error>"Invalid parameter"</error>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for Realm"</error>
@@ -2603,7 +2659,7 @@ const ITEMS_IGNORE_MULTIS       := 0x02;    // Don't list Multi Items
 
 // special value for List[Items/Mobiles/Statics]*
 const LIST_IGNORE_Z             := 0x40000000; // Ignore Z-Value and list everything</code></explain>
-  <return>Array of Structs with members "x", "y", "z", "objtype" and "hue" or Error.</return>
+  <return>Array of Structs with members "x", "y", "z", "objtype" and, for statics only, "hue", or Error.</return>
   <error>"Invalid parameter"</error>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for Realm"</error>
@@ -2632,7 +2688,7 @@ const ITEMS_IGNORE_MULTIS       := 0x02;    // Don't list Multi Items
 
 // special value for List[Items/Mobiles/Statics]*
 const LIST_IGNORE_Z             := 0x40000000; // Ignore Z-Value and list everything</code></explain>
-  <return>Array of Structs with members "x", "y", "z", "objtype" and "hue" or Error.</return>
+  <return>Array of Structs with members "x", "y", "z", "objtype" and, for statics only, "hue", or Error.</return>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for Realm"</error>
   <related>Item</related>
@@ -2689,7 +2745,7 @@ const TILEDATA_FLAG_STAIRRIGHT  := 0x80000000; //StairRight</code></explain>
 <code>
 // special value for List[Items/Mobiles/Statics]*
 const LIST_IGNORE_Z             := 0x40000000; // Ignore Z-Value and list everything</code></explain>
-  <return>Array of Structs with members "x", "y", "z", "objtype" and "hue" or Error.</return>
+  <return>Array of Structs with members "x", "y", "z", "objtype" and, for statics only, "hue", or Error.</return>
   <error>"Invalid parameter"</error>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for Realm"</error>
@@ -2769,7 +2825,7 @@ const MAPDATA_FLAG_ALL          := 0xffffffff; // All</code></explain>
 // ListStatics* flags
 const ITEMS_IGNORE_STATICS      := 0x01;    // Don't list Static Items
 const ITEMS_IGNORE_MULTIS       := 0x02;    // Don't list Multi Items</code></explain>
-  <return>Array of Structs with members "x", "y", "z" and "objtype" or Error.</return>
+  <return>Array of Structs with members "x", "y", "z", "objtype" and, for statics only, "hue", or Error.</return>
   <error>"Invalid parameter"</error>
   <error>"Realm not found"</error>
   <related>Item</related>
@@ -2811,11 +2867,12 @@ const ITEMS_IGNORE_MULTIS       := 0x02;    // Don't list Multi Items</code></ex
 const MOVEOBJECT_NORMAL   := 0x0;
 const MOVEITEM_IGNOREMOVABLE := 0x20000000;
 const MOVEOBJECT_FORCELOCATION  := 0x40000000;</code></explain>
+  <explain>For a boat, a failed move returns 0 without an error.</explain>
   <return>1 on success</return>
   <error>"Invalid parameter"</error>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for Realm"</error>
-  <error>"Can't handle that object type yet."</error>
+  <error>"Can't handle that object type."</error>
   <error>Can't move multis at this time.</error>
   <error>Mobile:</error>
   <error>"Can't go there"</error>
@@ -2824,7 +2881,6 @@ const MOVEOBJECT_FORCELOCATION  := 0x40000000;</code></explain>
   <error>Item or Container:</error>
   <error>"That is immobile"</error>
   <error>"That item is being used."</error>
-  <error>"Location (x, y, z) is out of bounds"</error>
   <error>"Invalid location selected"</error>
   <error>"Could not remove item from its container."</error>
   <error>"Item was destroyed in CanRemove script"</error>
@@ -2832,6 +2888,10 @@ const MOVEOBJECT_FORCELOCATION  := 0x40000000;</code></explain>
   <error>"Item was destroyed in Equip script"</error>
   <error>"Item was destroyed in OnRemove script"</error>
   <error>"That character is piloting a boat and cannot be moved"</error>
+  <error>"Boat does not fit into map"</error>
+  <error>"Could not place the item in the world."</error>
+  <error>"Could not move the item."</error>
+  <error>"Could not remove the item from its container."</error>
   <related>Boat</related>
   <related>Character</related>
   <related>Container</related>
@@ -2891,8 +2951,11 @@ const MOVEOBJECT_FORCELOCATION  := 0x40000000;</code></explain>
   <parameter name="item1" value="Item 1" />
   <parameter name="item2" value="Item 2" />
   <explain>Compares 2 items to determine if they can be stacked together.</explain>
-  <return>1 if the 2 items can be stacked, 0 if not or Error</return>
-  <error>"Invalid parameter"</error>
+  <return>1 if the 2 items can be stacked, otherwise an error saying why</return>
+  <error>"Invalid parameter type"</error>
+  <error>"Objtypes differs"</error>
+  <error>"That item type is not stackable."</error>
+  <error>"Failed to stack"</error>
   <related>Item</related>
 </function> 
 
@@ -2996,7 +3059,6 @@ const UPDATEMOBILE_UPDATE   := 0;</code></explain>
   <return>1 on success</return>
   <error>"Realm not found"</error>
   <error>"Invalid Coordinates for realm"</error>
-  <error>"Realm not found"</error>
   <related>UObject</related>
 </function>
 
@@ -3108,7 +3170,7 @@ const UPDATEMOBILE_UPDATE   := 0;</code></explain>
 If the gump was sent without specifying a gumpid, then use the sender script's pid.</explain>
   <explain>Closes the gump, returning 'response' to the script that called SendDialogGump(), or SYSEVENT_GUMP_RESPONSE with 'response' to the script that called DisplayDialogGump.</explain>
   <return>1 on success</return>
-  <error>"Invalid Parameters"</error>
+  <error>"Invalid parameter"</error>
   <error>"No client attached"</error>
   <error>"Couldnt find script"</error>
   <related>Character</related>
@@ -3122,7 +3184,7 @@ If the gump was sent without specifying a gumpid, then use the sender script's p
   <parameter name="music_id" value="Integer - ID of the music to be played on client" />
   <explain>Plays music on client, as if it had just entered a new region</explain>
   <return>1 on success</return>
-  <error>"Invalid Parameters"</error>
+  <error>"Invalid parameter"</error>
   <related>Character</related>
 </function>
 
@@ -3141,7 +3203,7 @@ If the gump was sent without specifying a gumpid, then use the sender script's p
 <code>
 const CANWALK_DIR := -1;</code></explain>
   <return>new z value on success</return>
-  <error>"Invalid Parameters"</error>
+  <error>"Invalid parameter"</error>
   <error>"Realm not found."</error>
   <error>"Invalid coordinates for realm."</error>
   <error>"Cannot walk there"</error>
@@ -3162,7 +3224,7 @@ const CLOSE_STATUS    := 2;
 const CLOSE_PROFILE   := 8;
 const CLOSE_CONTAINER := 12;</code></explain>
   <return>1 on success</return>
-  <error>"Invalid Parameters"</error>
+  <error>"Invalid parameter"</error>
   <error>"No client attached"</error>
   <error>"Invalid object, has to be a containerRef"</error>
   <error>"Invalid object, has to be a mobRef"</error>
@@ -3180,12 +3242,12 @@ const CLOSE_CONTAINER := 12;</code></explain>
   <explain>will send the serverside charprofile packet back to client and display it for the player.</explain>
   <explain>uo.em constants for type:
 <code>
-const CHARPROFILE_NO_UNEDITABLE_TEXT := array;
-const CHARPROFILE_NO_EDITABLE_TEXT := array;</code></explain>
+const CHARPROFILE_NO_UNEDITABLE_TEXT := "";
+const CHARPROFILE_NO_EDITABLE_TEXT := "";</code></explain>
   <return>1 on success</return>
-  <error>"Invalid Parameters"</error>
-  <error>"Mobile must be online."</error>
   <error>"Invalid parameter type"</error>
+  <error>"Mobile must be online."</error>
+  <error>"Text exceeds maximum size."</error>
   <related>Character</related>
 </function>
 
@@ -3196,7 +3258,7 @@ const CHARPROFILE_NO_EDITABLE_TEXT := array;</code></explain>
   <explain>Used to send the Season packet 0xBC to all clients logged on.</explain>
   <explain>This function doesnt resend the lightlevel or weather after it sends season, that has to be done by scripts.</explain>
   <return>1 on success</return>
-  <error>"Invalid Parameters"</error>
+  <error>"Invalid parameter"</error>
   <error>"Invalid season id"</error>
   <related>Character</related>
   <relatedcfg>weather.cfg</relatedcfg>
@@ -3261,6 +3323,7 @@ const CHARPROFILE_NO_EDITABLE_TEXT := array;</code></explain>
   <error>"Cliloc out of range in menu"</error>
   <error>"Missing cliloc for menu element"</error>
   <error>"Invalid cliloc for menu element"</error>
+  <error>"Script can't be blocked" when called from a run-to-completion script</error>
   <related>Character</related>
   <related>Item</related>
   <related>Mobile</related>
@@ -3269,8 +3332,8 @@ const CHARPROFILE_NO_EDITABLE_TEXT := array;</code></explain>
 </function>
 
 <function name="DisplayDialogGump">
-  <prototype>DisplayDialogGump( chr_or_array, layout, textlines, x := 0, y := 0, flags := 0, gumpid := 0 )</prototype>
-  <parameter name="chr_or_array" value="Character Reference or Array of Character References" />
+  <prototype>DisplayDialogGump( who_or_array, layout, textlines, x := 0, y := 0, flags := 0, gumpid := 0 )</prototype>
+  <parameter name="who_or_array" value="Character Reference or Array of Character References" />
   <parameter name="layout" value="String Array" />
   <parameter name="textlines" value="String Array" />
   <parameter name="x" value="Integer-Offset" />
@@ -3288,7 +3351,7 @@ const CHARPROFILE_NO_EDITABLE_TEXT := array;</code></explain>
   <explain>Notes: uo.em constants for this function:
 <code>
 const SENDDIALOGMENU_FORCE_OLD  := 0x01;</code></explain>
-  <return>1 on sucess or error</return>
+  <return>Array of the characters the gump was sent to. Characters without an active client are left out.</return>
   <error>"Invalid parameter"</error>
   <error>"No client attached"</error>
   <error>"Buffer length exceeded" (64K byte)</error>

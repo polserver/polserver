@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="OS.em">
     <filedesc>POL System Environment Functions</filedesc>
-    <datemodified>12/28/2026</datemodified>
+    <datemodified>01/02/2027</datemodified>
     <constant>// set_script_option constants</constant>
     <constant>const SCRIPTOPT_NO_INTERRUPT := 1; // if 1, script runs until it sleeps</constant>
     <constant>const SCRIPTOPT_DEBUG        := 2; // if 1, prints any debug info included</constant>
@@ -52,7 +52,9 @@
 const SCRIPTOPT_NO_INTERRUPT := 1;      // if 1, script runs until it sleeps
 const SCRIPTOPT_DEBUG        := 2;      // if 1, prints any debug info included
 const SCRIPTOPT_NO_RUNAWAY   := 3;      // if 1, doesn't warn about runaway conditions
-const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
+const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;
+const SCRIPTOPT_AUXSVC_ASSUME_STRING        := 5;
+const SCRIPTOPT_SURVIVE_ATTACHED_DISCONNECT := 6; // if 1, do not kill script if attached character's client disconnects</code></explain>
     <explain>set_script_option(SCRIPTOPT_NO_INTERRUPT,1) is the same as set_critical(1)</explain>
     <explain>set_script_option(SCRIPTOPT_DEBUG,1) is the same as set_debug(1)</explain>
     <return>previous value</return>
@@ -66,6 +68,7 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>Puts the current script to sleep for num_seconds. No further instructions in this script will be processed in this script until the time expires.</explain>
     <explain>DO NOT USE IN A CRITICAL BLOCK! Your server will freeze for the duration!</explain>
     <explain>If this script is attached to a character (like a UseScript), calling detach() before the sleep will allow other scripts to run while this script sleeps.</explain>
+    <explain>A value of 0 or less still sleeps for 1 second.</explain>
     <return>0 after sleep</return>
 </function>
 
@@ -76,6 +79,7 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>DO NOT USE IN A CRITICAL BLOCK! Your server will freeze for the duration!</explain>
     <explain>If this script is attached to a character (like a UseScript), calling detach() before the sleep will allow other scripts to run while this script sleeps.</explain>
     <explain>You're not likely to get any faster resolution than 10ms</explain>
+    <explain>A value of 0 or less still sleeps for 1 millisecond.</explain>
     <return>0 after sleep</return>
 </function>
 
@@ -85,6 +89,7 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>The primary access to a script's event queue. If there is an event waiting, the function immediately returns with the event (could be a string, int, struct, etc).</explain>
     <explain>If no event is waiting, the script sleeps for num_seconds_timeout or until a new event arrives, with a resolution of 10ms (ie. a <code>num_seconds_timeout</code> of <code>0.01</code>). If the timeout is reached, the function returns 0.</explain>
     <explain>if timeout is 0, returns immediately</explain>
+    <explain>A timeout that is not a number returns 0 at once. A negative integer timeout waits 1 second. A real timeout below 0.01, other than 0, waits 0.01 seconds.</explain>
     <return>object on event recv, 0 on timeout</return>
 </function>
 
@@ -147,7 +152,12 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>param is any UObject given to skill script as second param (first is chr)</explain>
     <explain>performs the same checks like normal skillusage (death,frozen,skilldelay,...)</explain>
     <explain>Tip: write your script to expect a struct or array as its only parameter, so you may pass multiple pieces of data through the struct or array.</explain>
-    <return>A Script object for the started script on success.</return>
+    <return>1 if the skill script was started, or if the character already has a script attached, in which case the new one does not start. 0 if the character cannot use the skill now (dead, frozen, skill delay, ...) or the script could not be loaded.</return>
+    <error>"Invalid parameter type"</error>
+    <error>"Attribute not defined: X" when no attribute X exists</error>
+    <error>"Error in script name"</error>
+    <error>"Script X does not exist." (X is the script name)</error>
+    <error>"No script defined for attribute X." (X is the attribute name)</error>
     <related>Script</related>
 </function>
 
@@ -158,10 +168,10 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <explain>Starts a new NON-CRITICAL script. Runs until the script exits, returns the return value of the started script.</explain>
     <explain>Tip: write your script to expect a struct or array as its only parameter, so you may pass multiple pieces of data through the struct or array.</explain>
     <return>The return value of the started script, or 1 if no value was returned</return>
-    <error>"Unable to read script"</error>
-    <error>"Script exited with an error condition"</error>
-    <error>"Script does not exist"</error>
-    <error>"Script descriptor error"</error>
+    <error>"Error in script name"</error>
+    <error>"Script X does not exist." (X is the script name)</error>
+    <error>"Unable to run script"</error>
+    <error>"Invalid parameter type"</error>
 </function>
 
 <function name="Run_Script_To_Completion">
@@ -170,7 +180,7 @@ const SCRIPTOPT_CAN_ACCESS_OFFLINE_MOBILES := 4;</code></explain>
     <parameter name="param" value="object to pass to the script. Only one param may be passed. (optional)"/>
     <explain>Starts a new CRITICAL script. Runs until the script exits, returns the return value of the started script.</explain>
     <explain>Tip: write your script to expect a struct or array as its only parameter, so you may pass multiple pieces of data through the struct or array.</explain>
-    <explain>Every 1000 instructions, "Script X running.." is printed to the console</explain>
+    <explain>With pol.cfg ReportRunToCompletionScripts enabled, "Script X running.." is printed to the console every 1000 instructions.</explain>
     <return>The return value of the started script, or 1 if no value was returned</return>
     <error>"Unable to read script"</error>
     <error>"Script exited with an error condition"</error>
@@ -329,13 +339,16 @@ Example: create a POST request to a REST endpoint with custom header:
 });
         </code>
     </explain>
+    <explain>A failed request (for example, a connection error) returns an error with the curl error text.</explain>
   <return>If HTTPREQUEST_EXTENDED_RESPONSE is passed as flags, returns a Dictionary with members: 'status', the numeric HTTP status code; 'statusText', the reason phrase; 'headers', a Dictionary of key-values for each header; 'body', the response text body. Otherwise, returns response body as a string.</return>
+    <error>"Script can't be blocked" when called from a run-to-completion script</error>
+    <error>"curl_easy_init() failed"</error>
 </function>
 
 <function name="LoadExportedScript">
-  <prototype>LoadExportedScript( script_name, params := {} )</prototype>
-    <parameter name="script_name" value="String name and path of script to run" />
-    <parameter name="params" value="array of objects to pass to the script. Array will be unpacked and as single arguments passed (optional)"/>
+  <prototype>LoadExportedScript( name, args := {} )</prototype>
+    <parameter name="name" value="String name and path of script to run" />
+    <parameter name="args" value="array of objects to pass to the script. Array will be unpacked and as single arguments passed (optional)"/>
     <explain>Starts a new script, to be able to later call exported functions. Non-critical or critical depending on the current state of the calling script. Blocks until the program part of the script is finished. See ExportedScript documentation how to call exported functions.</explain>
     <return>Array{ExportedScript,return value} The value returned is the return value of the started script, or 1 if no value was returned</return>
     <related>ExportedScript</related>

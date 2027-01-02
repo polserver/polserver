@@ -4,7 +4,7 @@
 <ESCRIPT>  
   <fileheader fname="Party.em">
     <filedesc>Functions for working with parties in eScript.</filedesc>
-    <datemodified>08/31/2015</datemodified>
+    <datemodified>01/02/2027</datemodified>
   </fileheader>
 
 <function name="CreateParty">
@@ -19,6 +19,8 @@
 	<error>"First Member is already in a party"</error>
 	<error>"First Member is already candidate of a party"</error>
 	<error>"Invalid parameter type"</error>
+	<error>"Leader is already offline member of a party"</error>
+	<error>"First Member is already offline member of a party"</error>
 	<related>Party</related>
 	<relatedcfg>party.cfg</relatedcfg>
 </function>
@@ -46,11 +48,10 @@
 	<prototype>SendPartyMsg( party, character, uctext )</prototype>
 	<parameter name="party" value="Party Reference" />
 	<parameter name="character" value="Character Reference" />
-	<parameter name="uctext" value="Array of 2-byte integers, where each integer is a Unicode character" />	
+	<parameter name="uctext" value="String (an array of 2-byte Unicode character codes is still accepted)" />	
 	<explain>Sends a Party Message with character=Sender</explain>
 	<return>1 on success</return>
-	<error>"Unicode array exceeds maximum size."</error>
-	<error>"Invalid value in Unicode array."</error>
+	<error>"Text exceeds maximum size." (more than 200 characters)</error>
 	<error>"Invalid parameter type"</error>
 	<related>Party</related>
 	<related>Array</related>
@@ -62,11 +63,10 @@
 	<parameter name="party" value="Party Reference" />
 	<parameter name="character" value="Character Reference" />
 	<parameter name="tocharacter" value="Character Reference" />
-	<parameter name="uctext" value="Array of 2-byte integers, where each integer is a Unicode character" />	
+	<parameter name="uctext" value="String (an array of 2-byte Unicode character codes is still accepted)" />	
 	<explain>Sends a Private Party Message with character=Sender</explain>
 	<return>1 on success</return>
-	<error>"Unicode array exceeds maximum size."</error>
-	<error>"Invalid value in Unicode array."</error>
+	<error>"Text exceeds maximum size." (more than 200 characters)</error>
 	<error>"Invalid parameter type"</error>
 	<related>Party</related>
 	<related>Array</related>

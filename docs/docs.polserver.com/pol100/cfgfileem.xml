@@ -5,14 +5,14 @@
 <ESCRIPT>
   <fileheader fname="CFGfile.em">
     <filedesc>Functions for accessing configuration files.</filedesc>
-    <datemodified>09/26/2026</datemodified>
+    <datemodified>01/02/2027</datemodified>
   </fileheader>
 
   <function name="ReadConfigFile"> 
     <prototype>ReadConfigFile(filename)</prototype>
     <parameter name="filename" value="String (not including '.cfg')" />
     <explain>Reads a given config file and returns a reference to it for use with other functions in this EM file.</explain>
-    <explain>Note, takes the usual package filespec: '::cfgfile' is in /pol/config, '::regions/cfgfile' is in /pol/regions, ':*:cfgfile' is a combination of all configs named 'cfgfile' in all pacakages, and ':pkgname:cfgfile' is a specific cfgfile inside a package. If only 'cfgfile' is passed, POL looks for it first in /pol/config and then in each package sequentially.</explain>
+    <explain>Note, takes the usual package filespec: '::cfgfile' is in /pol/config, '::regions/cfgfile' is in /pol/regions, ':*:cfgfile' is a combination of all configs named 'cfgfile' in all pacakages, and ':pkgname:cfgfile' is a specific cfgfile inside a package. If only 'cfgfile' is passed, POL reads it from the calling script's own package, or from /pol/config when the script is not in a package. It does not search other packages.</explain>
     <explain>Each property value is stored as an Integer, a Real or a String when the file is read. A value that is all one number becomes that number: 42, -42, 0x1F (hex), 1.5, or 42 followed by a // comment. Anything else stays a String, including 1e3, 42abc and an integer outside -2147483648..2147483647.</explain>
     <explain>Beware leading zeros: 010 and 0123 are read as octal, 8 and 83, while 08 and 09 are read as decimal. Because the value is converted when the file is read, GetConfigString returns the converted number too, "8" for 010 and "83" for 0123. Keep zero-padded codes out of numeric-looking values, or add a character that makes them a String.</explain>
     <return>A ConfigFileRef on success.</return>
@@ -99,6 +99,7 @@ Use: 'var cals := GetConfigInt(element,&quot;Calories&quot;);'
     <error>"Invalid type in config file! (internal error)"</error>
     <error>"Property not found"</error>
     <error>"Invalid parameter type"</error>
+    <error>"Integer overflow error", also returned when the value does not start with a number</error>
     
 </function>
 
@@ -145,8 +146,17 @@ Dessert applepie
 Use: 'var madelike := GetConfigString(element,&quot;MadeLike&quot;);'
 </code></explain>
     <explain>A numeric value comes back as that number printed, not as it was written: 0x10 gives "16" and 010 gives "8". See ReadConfigFile.</explain>
-    <return>An Real value for the property</return>
-    <error>"Invalid type in config file! (internal error)"</error>
+    <return>A String value for the property</return>
+    <error>"Property not found"</error>
+    <error>"Invalid parameter type"</error>
+</function>
+
+<function name="GetElemProperty">
+    <prototype>GetElemProperty( element, property_name )</prototype>
+    <parameter name="element" value="ConfigElementRef"/>
+    <parameter name="property_name" value="String"/>
+    <explain>Deprecated: use GetConfigString(), which this function calls. It behaves the same way.</explain>
+    <return>A String value for the property</return>
     <error>"Property not found"</error>
     <error>"Invalid parameter type"</error>
 </function>
@@ -172,6 +182,7 @@ Use: 'var ingredients := GetConfigStringArray(element,&quot;Ingredient&quot;);'
 'ingredients' now contains 'flour', 'butter', and 'apples'.
 </code></explain>
     <explain>Value of the properties are always returned as strings. If the values are ints or reals, use CInt() or CDbl() to cast the values to the correct type.</explain>
+    <explain>Empty values are skipped.</explain>
     <return>An array of strings.</return>
     <error>"Invalid parameter type"</error>
 </function>
@@ -182,6 +193,7 @@ Use: 'var ingredients := GetConfigStringArray(element,&quot;Ingredient&quot;);'
     <parameter name="property_name" value="String"/>
     <explain>For elements with multiple occurrences of a given property, returns an array containing each occurrence.</explain>
     <explain>Value of the properties are always returned as integers.</explain>
+    <explain>Values that do not start with a number are skipped.</explain>
     <return>An array of integers.</return>
     <error>"Invalid parameter type"</error>
 </function>
@@ -216,7 +228,7 @@ Use: 'var ingredients := GetConfigStringDictionary(element,&quot;Ingredient&quot
     <parameter name="elemtype" value="String"/>
     <parameter name="elemkey" value="Int or String"/>
     <parameter name="properties" value="Array of Arrays {propname,value}, or array of structs { name, value }"/>
-    <explain>Appends an element to the config file specified. Properties must be an array of structures, where each element is a structure containing a name member first, and a value member second.</explain>
+    <explain>Appends an element to the config file specified. Properties must be an array of {name, value} arrays or of structs with members name and value.</explain>
     <explain>filename uses normal package descriptor format (see ReadConfigFile).</explain>
     <explain>elemtype is the string before the key in the config file, i.e. 'MyType' in the following:
 <code>

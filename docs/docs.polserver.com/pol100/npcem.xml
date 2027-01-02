@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="NPC.em">
     <filedesc>Functions for manipulating non-player character mobiles. All (most?) these functions are limited to use in an NPC context (meaning an AI script).</filedesc>
-    <datemodified>08/31/2015</datemodified>
+    <datemodified>01/02/2027</datemodified>
 
     <constant>// Constants for texttype flags in the Say() function</constant>
     <constant>const SAY_TEXTTYPE_DEFAULT := "default";</constant>
@@ -48,6 +48,13 @@
     <related>NPC</related>
 </function>
 
+<function name="position">
+    <prototype>position()</prototype>
+    <explain>Deprecated: use Self().x, Self().y and Self().z. The struct does not include the realm.</explain>
+    <return>A struct with members x, y and z, the NPC's coordinates</return>
+    <related>NPC</related>
+</function>
+
 <function name="Wander">
     <prototype>Wander()</prototype>
     <explain>walk, usually forward, sometimes turning</explain>
@@ -61,8 +68,7 @@
     <explain>A Direction String is one of: N, S, E, W, NW, NE, SW, SE</explain>
     <explain>A Facing Integer is 0 through 7 where 0 is North, 1 is NorthEast, etc.</explain>
     <explain>See MakeBoundingBox for info on the bounding box.</explain>
-    <return>Boolean for move success, or Direction String if bounding box was used</return>
-    <error>none, returns 0 on failures</error>
+    <return>1 if the NPC moved, 0 if not. With a bounding box: the direction string moved in, or "" if the move would leave the box. An invalid direction returns uninit.</return>
     <related>NPC</related>
 </function>
 
@@ -71,7 +77,7 @@
     <parameter name="object" value="UObject"/>
     <explain>Walk toward object one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -88,7 +94,7 @@
     <parameter name="object" value="UObject"/>
     <explain>Walk away from object one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -105,7 +111,7 @@
     <parameter name="object" value="UObject"/>
     <explain>Runs toward object one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -122,7 +128,7 @@
     <parameter name="object" value="UObject"/>
     <explain>Runs away from object one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -172,7 +178,7 @@ const FACE_FORCE := 0x1;</code></explain>
     <parameter name="y" value="Integer World Coordinate"/>
     <explain>Walk toward the given coordinates one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -189,7 +195,7 @@ const FACE_FORCE := 0x1;</code></explain>
     <parameter name="y" value="Integer World Coordinate"/>
     <explain>Walk away from the given coordinates one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -206,7 +212,7 @@ const FACE_FORCE := 0x1;</code></explain>
     <parameter name="y" value="Integer World Coordinate"/>
     <explain>Runs toward the given coordinates one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -223,7 +229,7 @@ const FACE_FORCE := 0x1;</code></explain>
     <parameter name="y" value="Integer World Coordinate"/>
     <explain>Runs away from the given coordinates one tile. Puts the script to sleep for a period of time proportional to the NPC's run_speed (or dexterity if not defined).</explain>
 	<explain>Note also, walking in range of your opponent may cause you to attack.</explain>
-	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. Also, this function will always return true as a result. If it is 0, the NPC will not attempt to adjust the move, and the function will return false.</explain>
+	<explain>See the NPC members run_speed and use_adjustments. If use_adjustments is 1 the NPC will adjust the direction of the move to attempt to avoid small obsticles. If it is 0, the NPC will not attempt to adjust the move. Either way the function returns 1 if the NPC moved and 0 if it did not.</explain>
 	<explain>The success of this function is affected by the NPC's anchor point. See SetAnchor().</explain>
 	<explain>In the future, this function will activate a pathfinding system.</explain>
 	<explain>servspecopt.cfg NpcMinimumMovementDelay setting controls the maximum speed of NPC.</explain>
@@ -265,12 +271,13 @@ const FACE_FORCE := 0x1;</code></explain>
 </function>	
 
 <function name="SetOpponent">
-    <prototype>SetOpponent( character )</prototype>
-    <parameter name="character" value="CharacterRef"/>
+    <prototype>SetOpponent( attackable )</prototype>
+    <parameter name="attackable" value="Mobile reference, or an item that can be attacked"/>
     <explain>Set your opponent.  If you are in range (or are carrying a projectile weapon and have LOS), you will attack. If a player character is connected, the NPC will highlight.</explain>
 	<explain>Implicitly sets war mode.</explain>
 	<explain>pass 0 to clear the opponent.</explain>
-	<return>0 on invalid param or clear, 1 on successful set</return>
+	<return>1 on successful set, 0 when the opponent was cleared</return>
+	<error>"Invalid parameter" when the object is an item that cannot be attacked</error>
 	<related>Character</related>
 	<related>NPC</related>
 </function>
@@ -287,7 +294,7 @@ const FACE_FORCE := 0x1;</code></explain>
 <function name="Say">
     <prototype>Say( text, text_type:=SAY_TEXTTYPE_DEFAULT, do_event:=SAY_DOEVENT_DISABLE )</prototype>
     <parameter name="text" value="String"/>
-    <parameter name="text_type" value="Integer"/>
+    <parameter name="text_type" value="String: SAY_TEXTTYPE_DEFAULT, SAY_TEXTTYPE_WHISPER or SAY_TEXTTYPE_YELL"/>
     <parameter name="do_event" value="Integer"/>
     <explain>Makes the NPC print text above its head. Uses the NPC member speech_font and speech_color.</explain>
     <explain>If do_event is enabled with SAY_DOEVENT_ENABLE, it will send a speech event to nearby npcs.</explain>
@@ -301,7 +308,7 @@ const SAY_TEXTTYPE_YELL := "yell";
 // Constants for doevent flag in Say() function
 const SAY_DOEVENT_DISABLE := 0x0;
 const SAY_DOEVENT_ENABLE := 0x1;</code></explain>
-    <return>0</return>
+    <return>Nothing (uninit) on success</return>
     <error>"NPC is squelched"</error>
     <error>"texttype string param must be either 'default', 'whisper', or 'yell'"</error>
     <related>NPC</related>
@@ -309,23 +316,19 @@ const SAY_DOEVENT_ENABLE := 0x1;</code></explain>
 
 <function name="SayUC">
     <prototype>SayUC( uc_text, text_type:=SAY_TEXTTYPE_DEFAULT, langcode:=SAY_LANG, do_event:=SAY_DOEVENT_DISABLE )</prototype>
-    <parameter name="uc_text" value="Array of 2-byte integers, where each integer is a Unicode character"/>
-    <parameter name="text_type" value="Integer"/>
+    <parameter name="uc_text" value="String (an array of 2-byte Unicode character codes is still accepted)"/>
+    <parameter name="text_type" value="String: SAY_TEXTTYPE_DEFAULT, SAY_TEXTTYPE_WHISPER or SAY_TEXTTYPE_YELL"/>
     <parameter name="langcode" value="3-character 'Originating Language' string code  e.g. ENU, CHT, DEU, RUS, KOR, etc." />
     <parameter name="do_event" value="Integer" />
     <explain>Makes the NPC print text above its head. Uses the NPC member speech_font and speech_color.</explain>
     <explain>If do_event is enabled with SAY_DOEVENT_ENABLE, it will send a speech event to nearby npcs.</explain>
-    <explain>uc_text MUST be an array of integers representing unicode characters.</explain>
-    <explain>Integers must be "Big Endian" (0x1234) and not "Little Endian" (0x3412).</explain>
-    <explain>Integers will be clipped internally to 2-bytes (value masked with 0xFFFF)</explain>
-    <explain>The Array must be terminated with zero. (0x0000)</explain>
-    <return>0</return>
+    <explain>uc_text is a string; an array of 2-byte Unicode character codes is still accepted.</explain>
+    <return>Nothing (uninit) on success</return>
     <error>"A parameter was invalid"</error>
     <error>"NPC is squelched"</error>
     <error>"texttype string param must be either 'default', 'whisper', or 'yell'"</error>
-    <error>"Unicode array exceeds maximum size."</error>
+    <error>"Text exceeds maximum size." (more than 200 characters)</error>
     <error>"langcode must be a 3-character code."</error>
-    <error>"Invalid value in Unicode array."</error>
     <related>NPC</related>
 </function>
 
@@ -375,9 +378,11 @@ const SAY_DOEVENT_ENABLE := 0x1;</code></explain>
 
 <function name="CanMove">
     <prototype>CanMove( direction )</prototype>
-    <parameter name="direction" value="String, one of N, S, E, W, NW, NE, SW, SE"/>
+    <parameter name="direction" value="String, one of N, S, E, W, NW, NE, SW, SE, or a facing Integer 0-7"/>
     <explain>Given current position and direction, would it be possible to move there?</explain>
-    <return>0 on invalid parameter, or illegal move. 1 on legal move</return>
+    <return>1 on a legal move, 0 on an illegal move</return>
+    <error>"Invalid facing value"</error>
+    <error>"Invalid parameter type"</error>
     <related>NPC</related>
 </function>
 
@@ -389,7 +394,8 @@ const SAY_DOEVENT_ENABLE := 0x1;</code></explain>
     <code>
 const FACE_NORMAL := 0x0;
 const FACE_FORCE := 0x1;</code></explain>
-    <return>0 on invalid parameter, illegal direction, or failed to face. New direction on success.</return>
+    <return>The new facing, 0-7, on success. 0 is returned both for north and when the NPC could not turn. Compare Self().facing to tell them apart. An invalid direction returns uninit.</return>
+    <error>"Invalid parameter type."</error>
     <related>NPC</related>
 </function>
 

@@ -4,7 +4,7 @@
 <ESCRIPT>
   <fileheader fname="Datafile.em">
     <filedesc>Functions to access generic data files.</filedesc>
-    <datemodified>10/27/2007</datemodified>
+    <datemodified>01/02/2027</datemodified>
 <constant>// OpenDataFile flags:</constant>
 <constant>// can specify only one of the following:</constant>
 <constant>const DF_KEYTYPE_STRING       := 0x00; // default</constant>
@@ -16,7 +16,7 @@
     <parameter name="filespec" value="String" />
     <parameter name="flags" value="Integer" />
     <explain>Creates a new data file.</explain>
-    <explain>filespec is in normal package descriptor format. 'filename' or '::filename' will create the new data file /data/ds/filename. ':pkgname:filename' will create /data/ds/pkgname/filename.</explain>
+    <explain>filespec is in normal package descriptor format. '::filename' will create the new data file /data/ds/filename. A bare 'filename' in a packaged script means ':thispkg:filename', so it is /data/ds/thispkg/filename; only a script outside any package gets /data/ds/filename. ':pkgname:filename' will create /data/ds/pkgname/filename.</explain>
     <explain>flags specifies if the keys of the new datafile are strings OR integers.</explain>
     <return>DataFile Reference. See the DataFile object documentation.</return>
     <error>"Error in descriptor"</error>
@@ -29,7 +29,7 @@
     <prototype>OpenDataFile( filespec )</prototype>
     <parameter name="filespec" value="String" />
     <explain>Opens a datafile for access.</explain>
-    <explain>filespec is in normal package descriptor format. 'filename' or '::filename' will open the data file /data/ds/filename. ':pkgname:filename' will open /data/ds/pkgname/filename.</explain>
+    <explain>filespec is in normal package descriptor format. '::filename' will open the data file /data/ds/filename. A bare 'filename' in a packaged script means ':thispkg:filename', so it is /data/ds/thispkg/filename; only a script outside any package gets /data/ds/filename. ':pkgname:filename' will open /data/ds/pkgname/filename.</explain>
     <return>DataFile Reference. See the DataFile object documentation.</return>
     <error>"Datafile does not exist"</error>
     <error>"Error in descriptor"</error>
@@ -42,7 +42,7 @@
     <prototype>UnloadDataFile( filespec )</prototype>
     <parameter name="filespec" value="String" />
     <explain>Unloads a datafile</explain>
-    <explain>filespec is in normal package descriptor format. 'filename' or '::filename' will unload the data file /data/ds/filename. ':pkgname:filename' will unload /data/ds/pkgname/filename.</explain>
+    <explain>filespec is in normal package descriptor format. '::filename' will unload the data file /data/ds/filename. A bare 'filename' in a packaged script means ':thispkg:filename', so it is /data/ds/thispkg/filename; only a script outside any package gets /data/ds/filename. ':pkgname:filename' will unload /data/ds/pkgname/filename.</explain>
     <return>1 on success</return>
     <error>"Unable to find data store file"</error>
     <error>"Invalid parameter type"</error>
