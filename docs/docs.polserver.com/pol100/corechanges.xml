@@ -2,9 +2,15 @@
 <ESCRIPT>
 	<header>
 		<topic>Latest Core Changes</topic>
-		<datemodified>01-01-2027</datemodified>
+		<datemodified>01-02-2027</datemodified>
 	</header>
 	<version name="POL100.3.0">
+		<entry>
+			<date>01-02-2027</date>
+			<author>AsYlum:</author>
+			<change type="Fixed">Unpack() returned a wrong real and lost the error when an error followed a real, such as<br/>
+in { 7.6, error{ errortext := &quot;oh no&quot; } }</change>
+		</entry>
 		<entry>
 			<date>01-01-2027</date>
 			<author>AsYlum:</author>

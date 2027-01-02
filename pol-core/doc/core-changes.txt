@@ -1,4 +1,7 @@
 -- POL100.3.0 --
+01-02-2027 AsYlum:
+    Fixed: Unpack() returned a wrong real and lost the error when an error followed a real, such as
+           in { 7.6, error{ errortext := "oh no" } }
 01-01-2027 AsYlum:
     Fixed: a script blocked in Wait_For_Event() could occasionally wake up to a second after its
            event arrived. On Linux a scheduled task could run late in the same way.
