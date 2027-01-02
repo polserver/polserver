@@ -1,0 +1,15 @@
+include "packtst";
+
+// A packed real has no terminator, and both an exponent and a packed error start with "e".
+var err := error{ errortext := "oh no" };
+
+test_pack( { -7.6, err }, "a2:r-7.6e1:S9:errortextS5:oh no" );
+test_pack( { 5.0, err }, "a2:r5e1:S9:errortextS5:oh no" );
+test_pack( { 1.5e-7, err }, "a2:r1.5e-07e1:S9:errortextS5:oh no" );
+test_pack( dictionary{ 7.6 -> err }, "d1:r7.6e1:S9:errortextS5:oh no" );
+test_pack( { 7.6, 1.5e+20, 3 }, "a3:r7.6r1.5e+20i3" );
+
+// Malformed reals
+print( unpack( "r" ) );
+print( unpack( "rabc" ) );
+print( unpack( "r7.6e" ) );

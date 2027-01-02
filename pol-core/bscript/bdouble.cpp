@@ -4,6 +4,7 @@
  */
 
 #include "bscript/bdouble.h"
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <iterator>
@@ -45,63 +46,48 @@ void Double::packonto( std::string& str ) const
 
 BObjectImp* Double::unpack( std::istream& is )
 {
-  double dv;
-#if !__APPLE__ && !__ANDROID__
-  if ( is >> dv )
-#else
-  // well this (and the pack format) is terrible:
-  // 1) the pack format depends on operator>>(double) magically reading a whole double,
-  //    but stopping without an error if it's followed by something else
-  // 2) on osx, operator>>(double) reports an error if the double is followed
-  //    by something else
-  // 3) the pack format is ambiguous, mostly, if an error follows a double
-  // 4) fortunately, nobody will probably ever really run a server on osx
-  // 5) our options are a bit limited in peeking at an iostream, I think
-  // so:
-  //    4.5e-16   a double
-  //    4.5e+16   a double
-  //    4.5e62...  a double, followed by an error with 62 elements
-  //                 - note that technically, this could be a double, but it seems
-  //                   that the double formatter is being nice and always including - or +
-  std::string tmp;
-  tmp.reserve( 16 );
-  while ( !is.eof() )
+  // A packed real has no terminator, so a following packed error ("e1:...") looks like an
+  // exponent. packonto() always writes the sign of an exponent, and an error never has one.
+  std::string text;
+  // A second peek() at the end of the input would set failbit.
+  auto next = [&] { return is.good() ? is.peek() : std::char_traits<char>::eof(); };
+  auto take_digits = [&]
   {
-    char ch = is.peek();
-    if ( std::isdigit( ch ) || ch == '.' || ch == '-' || ch == '+' )
+    while ( std::isdigit( next() ) )
+      text.push_back( static_cast<char>( is.get() ) );
+  };
+  auto take_sign = [&]
+  {
+    if ( next() == '-' || next() == '+' )
+      text.push_back( static_cast<char>( is.get() ) );
+  };
+
+  take_sign();
+  take_digits();
+  if ( next() == '.' )
+  {
+    text.push_back( static_cast<char>( is.get() ) );
+    take_digits();
+  }
+  if ( next() == 'e' )
+  {
+    is.get();
+    if ( next() == '-' || next() == '+' )
     {
-      tmp.push_back( is.get() );
+      text.push_back( 'e' );
+      take_sign();
+      take_digits();
     }
     else
-    {
-      if ( ch == 'e' )  // might be an exponent, or an error struct following the double (sadface)
-      {
-        is.get();  // the 'e'
-
-        if ( std::isdigit( is.peek() ) )  // assume it's followed by an error struct
-        {
-          is.unget();
-        }
-        else  // assume it's an exponent
-        {
-          tmp.push_back( ch );        // the e
-          tmp.push_back( is.get() );  // the '+' or '-'
-          while ( !is.eof() && std::isdigit( is.peek() ) )
-          {
-            tmp.push_back( is.get() );
-          }
-        }
-      }
-      break;
-    }
+      is.unget();
   }
-  ISTRINGSTREAM is2( tmp );
-  if ( is2 >> dv )
-#endif
-  {
+
+  double dv;
+  ISTRINGSTREAM number( text );
+  if ( number >> dv )
     return new Double( dv );
-  }
 
+  is.setstate( std::ios::failbit );
   return new BError( "Error extracting Real value" );
 }
 
